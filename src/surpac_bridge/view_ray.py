@@ -96,4 +96,5 @@ def make_view_ray(viewport, pixel, bounds, image_size):
         raise ValueError("Computed view ray is not finite")
     return {"origin": list(origin), "direction": list(direction),
             "viewport_coordinates": [vx, vy], "plane_point": list(point),
-            "source": "orthographic_viewport_snapshot", "surface_intersection": False}
+            "source": "orthographic_viewport_snapshot", "surface_intersection": False,
+            "origin_reference": "BEFORE_MESH_BOUNDS_NOT_CAMERA"}

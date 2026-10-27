@@ -83,6 +83,7 @@ def _trace(params, rows, artifact, origin, direction, max_distance=None):
     return dict(result, session_id=params.session_id, inspection_command_id=params.inspection_command_id,
                 triangles_artifact=artifact, triangles_sha256=params.expected_triangles_sha256,
                 identity_semantics="SCL_GET_ID_NOT_GRAPHICAL_SELECTION_INDEX",
+                distance_reference="RAY_ORIGIN_IN_PROJECT_UNITS",
                 native_gui_selection_changed=False,
                 scope="Geometry intersection against the saved native triangle snapshot, in project coordinate units",
                 limitations=["Not a native graphics selection; other layers, visibility, clipping and later edits are not checked",
@@ -110,6 +111,7 @@ def perform_pixel(params: PixelInput, root, sessions) -> dict:
     result.update(capture_command_id=params.capture_command_id, image_artifact=image["artifact"],
                   image_sha256=params.expected_image_sha256, pixel=list(params.pixel), ray=ray)
     result["limitations"].append("The image and mesh are separate snapshots; visual hit equivalence is not verified")
+    result["limitations"].append("Pixel-ray hit distances start at the computed ray origin before the mesh bounds, not at the camera")
     return result
 
 
@@ -123,5 +125,5 @@ def register(mcp, root: Path, sessions):
 
     @mcp.tool(name="surpac_trace_mesh_pixel", annotations=hints)
     async def trace_pixel(params: PixelInput) -> dict:
-        """Trace a zero-based PNG pixel through an orthographic native viewport capture into one inspected DTM snapshot from the same session. Supply both exact SHA256 values. Returns candidate intersections, not a native pick: layer visibility, clipping, occlusion and later changes are not checked. Perspective views are not supported. This never moves the mouse or changes GUI selection."""
+        """Trace a zero-based PNG pixel through an orthographic native viewport capture into one inspected DTM snapshot from the same session. Supply both exact SHA256 values. Hit distances start at the computed ray origin before the mesh, NOT at the camera. Returns candidate intersections, not a native pick: layer visibility, clipping, occlusion and later changes are not checked. Perspective views are not supported. This never moves the mouse or changes GUI selection."""
         return await asyncio.to_thread(perform_pixel, params, root, sessions)

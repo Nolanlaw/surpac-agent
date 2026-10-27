@@ -70,6 +70,7 @@ class MeshQueryTests(unittest.TestCase):
         self.assertEqual(tuple(out["hits"][0]["hit_xyz"]), (2.0, 2.0, 0.0))
         self.assertEqual(out["identity_semantics"], "SCL_GET_ID_NOT_GRAPHICAL_SELECTION_INDEX")
         self.assertFalse(out["native_gui_selection_changed"])
+        self.assertEqual(out["distance_reference"], "RAY_ORIGIN_IN_PROJECT_UNITS")
         pixel = PixelInput(**self.common, capture_command_id="capture",
                            expected_image_sha256=self.picture_hash, pixel=[19.5, 79.5])
         out = perform_pixel(pixel, self.root, self.sessions)
@@ -77,6 +78,7 @@ class MeshQueryTests(unittest.TestCase):
         for actual, expected in zip(out["hits"][0]["hit_xyz"], [2.0, 2.0, 0.0]):
             self.assertAlmostEqual(actual, expected, places=8)
         self.assertFalse(out["native_gui_selection_changed"])
+        self.assertEqual(out["ray"]["origin_reference"], "BEFORE_MESH_BOUNDS_NOT_CAMERA")
 
     def test_changed_mesh_or_wrong_receipt_is_rejected(self):
         params = RayInput(**self.common, origin=[2.0, 2.0, 10.0], direction=[0.0, 0.0, -1.0])
