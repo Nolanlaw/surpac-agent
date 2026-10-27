@@ -1,0 +1,157 @@
+# Run only in a NEW owned plotting process. Never source in a user's work session.
+# The process exits after writing its scoped native receipt; no viewport handle
+# is reused across AUTOPLOT/plot-preview mode changes.
+namespace eval ::sc_section_plot {
+proc trace {message} {
+    set out [open [file join [file dirname [file normalize [info script]]] native_plot_trace.tsv] a]
+    fconfigure $out -encoding utf-8 -translation lf
+    puts $out "[clock seconds]\t$message"
+    close $out
+}
+proc run {directory delivery section prefix} {
+    cd $directory
+    trace "started"
+    SclPause 2
+    trace "startup_layout_settled"
+    set plot_before [SclSystemOption get plot_editor]
+    trace "plot_option_read"
+    set code [catch {
+        if {[file exists native_plot_receipt.tsv] || [llength [glob -nocomplain ${prefix}*.dwf]] > 0} {
+            error "Plot output exists; reconcile rather than repeat"
+        }
+        foreach {filename suffix colour} {
+            section_world_points.str world ""
+            section_projected_intervals.str intervals yellow
+            section_envelope_slices.str envelope cyan
+            section_annotations.str annotations ""
+        } {
+            if {$suffix eq "annotations" && ![file isfile $filename]} {continue}
+            trace "load:$filename"
+            set vp [SclViewport getActive]
+            SclCreateSwa layer sc_plot_${delivery}_${suffix}
+            $layer SclSwaOpenFile [file join $directory $filename]
+            trace "export:$filename"
+            $layer SclSwaSaveStringFile [file join $directory [string map {.str _readback.str} $filename]] "binary=off|header=Companion_section_readback,,Verification_copy"
+            if {$suffix eq "world"} {
+                SclDestroy layer
+                continue
+            }
+            $vp SclSetActiveLayer $layer
+            $layer SclGetStrings strings
+            if {$colour ne ""} {$strings SclDraw "style=ssi_method=line,HGS_color=line=$colour"}
+            if {$suffix eq "annotations"} {
+                $strings SclDraw "range=3" "style=ssi_method=d1^,HGS_color=text=yellow,HGS_text_font=name=roman|size=0.012 sru"
+                foreach {range colour} {4 green 5 magenta 10 blue 11 grey} {
+                    $strings SclDraw "range=$range" "style=ssi_method=line,HGS_color=line=$colour"
+                }
+                $strings SclDraw "range=6" "style=ssi_method=d1<,HGS_color=text=white,HGS_text_font=name=roman|size=0.011 sru"
+                foreach {range colour} {8 green 9 magenta 12 grey 13 blue} {
+                    $strings SclDraw "range=$range" "style=ssi_method=d2<,HGS_color=text=$colour,HGS_text_font=name=roman|size=0.011 sru"
+                }
+                trace "annotation_text_drawn"
+            }
+        }
+        set vp [SclViewport getActive]
+        SclViewport zoomAll $vp
+        SclViewport getTargetPosition $vp x y z
+        SclViewport getCameraPosition $vp ex ey ez
+        set distance [expr {sqrt(pow($ex-$x,2)+pow($ey-$y,2)+pow($ez-$z,2))}]
+        SclViewport setCameraPosition $vp $x $y [expr {$z+max(100.0,$distance)}]
+        SclViewport setCameraUpVector $vp 0 1 0
+        SclViewport zoomAll $vp
+        if {[file isfile section_annotations.str]} {
+            set capture_status [SclFunction "GIF DUMP" {
+                frm00321={
+                    {_action="apply" _pause="0" _error="abort" _missing="cancel"
+                     filename="section_preview" file_type="png" copy_type="viewport"}
+                }
+            }]
+            if {$capture_status != $::SCL_OK || ![file isfile section_preview.png]} {error "Native section preview failed"}
+            trace "annotation_preview_saved"
+        }
+        SclSystemOption set plot_editor surpac
+        trace "autoplot"
+        set status [ SclFunction "AUTOPLOT" {
+          frm01120={
+            {
+              _action=apply
+              _pause=0
+              outputPrefix="{{output_prefix}}"
+              fit="Fit to Screen"
+              autogroup="Yes"
+              minscale="{{minscale}}"
+              uniform_scale="Yes"
+              sheet="{{sheet}}"
+              orient="{{orient}}"
+              drawsp="DEFAULT"
+              grid="{{grid}}"
+              border_id="{{border_id}}"
+              title="{{title}}"
+              unit="M"
+              xref=""
+              yref=""
+              include_plan_strip="No"
+              include_note="No"
+              create_batched_sections="No"
+              section_ref_corner_source="Relative"
+              image_plot="No"
+              font="Default"
+              bold_font="N"
+              italic_font="N"
+              underline_font="N"
+              height="0.18"
+              legend_item_height="1"
+              legend_margin="0.25"
+            }
+          }
+          frm00232={
+            {
+              _action=apply
+              _pause=0
+              line1="{{title_line1}}"
+              line2="{{title_line2}}"
+              line3="{{title_line3}}"
+            }
+          }
+          frm00219={
+            {
+              _action=apply
+              _pause=0
+              ygli="{{ygli}}"
+              yline="F"
+              xgli="{{xgli}}"
+              xline="F"
+            }
+          }
+        }]
+        trace "autoplot_returned:$status"
+        if {$status != $::SCL_OK} {error "AUTOPLOT returned $status"}
+        set plots [glob -nocomplain ${prefix}*.dwf]
+        if {[llength $plots] != 1} {error "Expected one DWF, got $plots"}
+        set result [list [lindex $plots 0] [file size [lindex $plots 0]]]
+    } message]
+    if {$code != 0} {trace "error:$message"}
+    set restore_errors {}
+    if {[catch {SclSystemOption set plot_editor $plot_before} e]} {lappend restore_errors $e}
+    set out [open [file join $directory native_plot_receipt.tsv] {WRONLY CREAT EXCL}]
+    fconfigure $out -encoding utf-8 -translation lf
+    foreach {key val} [list delivery_id $delivery section_id $section pid [pid] \
+        plot_editor_before $plot_before plot_editor_after [SclSystemOption get plot_editor] \
+        restore_errors $restore_errors execution_scope dedicated_plot_process \
+        work_session_changed no] {
+        puts $out "$key\t$val"
+    }
+    if {$code == 0 && [llength $restore_errors] == 0} {
+        puts $out "state\tcompleted"
+        puts $out "dwf_file\t[lindex $result 0]"
+        puts $out "dwf_bytes\t[lindex $result 1]"
+    } else {
+        puts $out "state\tfailed"
+        puts $out "error\t$message"
+    }
+    close $out
+    if {$code != 0 || [llength $restore_errors] != 0} {exit 1}
+    exit 0
+}
+}
+::sc_section_plot::run [file dirname [file normalize [info script]]] {{{delivery_id}}} {{{section_id}}} {{{output_prefix}}}

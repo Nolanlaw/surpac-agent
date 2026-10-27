@@ -1,0 +1,725 @@
+"""Pure, bounded, inert parser for vendor GuidoForm definitions.
+
+This module extracts declared fields, literal bounds/defaults, enum choices,
+and table structures from Surpac Guido form definitions without executing,
+evaluating, or sourcing Tcl scripts.
+"""
+
+from __future__ import annotations
+import re
+from typing import Any, Dict, List, Optional, Tuple, Union
+
+MAX_SOURCE_LENGTH: int = 1_000_000  # 1 MB maximum source length
+MAX_NESTING_DEPTH: int = 32         # Maximum container nesting depth
+MAX_FIELD_COUNT: int = 10_000       # Maximum declared fields per form
+
+
+def iter_commands(text):
+    """Separate literal Tcl command text without evaluation or substitutions.
+
+    This is a reader for the installed Guido declaration subset, not a Tcl
+    interpreter. Nested script words stay intact, so callback text cannot become
+    a top-level -command property. Unsupported/incomplete trailing text is omitted.
+    """
+    start, start_line, line = None, 1, 1
+    braces, brackets, quoted, i = 0, 0, False, 0
+    while i < len(text):
+        char = text[i]
+        if start is None:
+            if char.isspace():
+                line += char == "\n"
+                i += 1
+                continue
+            if char == "#":
+                while True:
+                    end = text.find("\n", i)
+                    if end < 0:
+                        i = len(text)
+                        break
+                    comment = text[i:end].rstrip("\r")
+                    i = end
+                    if (len(comment) - len(comment.rstrip("\\"))) % 2 == 0:
+                        break
+                    # Tcl's backslash-newline pre-pass also extends comments.
+                    line += 1
+                    i += 1
+                continue
+            start, start_line = i, line
+        if char == "\\" and i + 1 < len(text):
+            line += text[i + 1] == "\n"
+            i += 2
+            continue
+        if braces:
+            braces += (char == "{") - (char == "}")
+        elif char == '"':
+            quoted = not quoted
+        elif not quoted:
+            if char == "{" and (i == start or text[i - 1].isspace()):
+                braces = 1
+            elif char == "[":
+                brackets += 1
+            elif char == "]" and brackets:
+                brackets -= 1
+        if char in "\n;" and not (braces or brackets or quoted):
+            yield start_line, text[start:i].strip()
+            start = None
+        line += char == "\n"
+        i += 1
+    if start is not None and not (braces or brackets or quoted):
+        yield start_line, text[start:].strip()
+
+
+class _Token:
+    __slots__ = ("type", "value", "line")
+
+    def __init__(self, token_type: str, value: str, line: int):
+        self.type = token_type
+        self.value = value
+        self.line = line
+
+    def __repr__(self) -> str:
+        return f"Token({self.type}, {self.value!r}, line={self.line})"
+
+
+def _tokenize(text: str) -> List[_Token]:
+    """Lex inert Tcl text into tokens, stripping comments and preserving quotes/braces."""
+    tokens: List[_Token] = []
+    i = 0
+    line = 1
+    length = len(text)
+
+    while i < length:
+        ch = text[i]
+
+        # Whitespace
+        if ch in (" ", "\t", "\r"):
+            i += 1
+            continue
+        if ch == "\n":
+            line += 1
+            i += 1
+            continue
+
+        # Comments: '#' outside quotes continues to end of line
+        if ch == "#":
+            while i < length and text[i] != "\n":
+                i += 1
+            continue
+
+        # Braces
+        if ch == "{":
+            tokens.append(_Token("lbrace", "{", line))
+            i += 1
+            continue
+        if ch == "}":
+            tokens.append(_Token("rbrace", "}", line))
+            i += 1
+            continue
+
+        # Double-quoted string
+        if ch == '"':
+            start_line = line
+            i += 1
+            chars: List[str] = []
+            while i < length and text[i] != '"':
+                if text[i] == "\\" and i + 1 < length:
+                    chars.append(text[i + 1])
+                    i += 2
+                else:
+                    if text[i] == "\n":
+                        line += 1
+                    chars.append(text[i])
+                    i += 1
+            if i >= length:
+                raise ValueError(f"Unterminated quoted value at line {start_line}")
+            i += 1  # consume closing quote
+            tokens.append(_Token("string", "".join(chars), start_line))
+            continue
+
+        # Semicolon (command separator in Tcl)
+        if ch == ";":
+            tokens.append(_Token("semi", ";", line))
+            i += 1
+            continue
+
+        # Naked word
+        start_line = line
+        start_i = i
+        while i < length and text[i] not in (" ", "\t", "\r", "\n", "{", "}", '"', "#", ";"):
+            i += 1
+        word = text[start_i:i]
+        tokens.append(_Token("word", word, start_line))
+
+    return tokens
+
+
+def _parse_literal(val_str: Any) -> Any:
+    """Parse literal integer, float, boolean, or string.
+
+    Dynamic expressions ($var, [cmd]) return None (not literal).
+    """
+    if not isinstance(val_str, str):
+        return val_str
+    if "$" in val_str or "[" in val_str:
+        return None
+    lower = val_str.lower()
+    if lower == "true":
+        return True
+    if lower == "false":
+        return False
+    if re.match(r"^[+-]?\d+$", val_str):
+        try:
+            return int(val_str)
+        except ValueError:
+            pass
+    if re.match(r"^[+-]?\d+\.\d+$", val_str):
+        try:
+            return float(val_str)
+        except ValueError:
+            pass
+    # Strip quotes if wrapped
+    if len(val_str) >= 2 and ((val_str[0] == '"' and val_str[-1] == '"') or (val_str[0] == "'" and val_str[-1] == "'")):
+        return val_str[1:-1]
+    return val_str
+
+
+def _match_form_id(actual: str, expected: str) -> bool:
+    """Check if actual form id matches expected form id (case-insensitive, optional 'frm' prefix)."""
+    if not actual or not expected:
+        return False
+    act = actual.strip().lower()
+    exp = expected.strip().lower()
+    if act == exp:
+        return True
+    act_core = act[3:] if act.startswith("frm") else act
+    exp_core = exp[3:] if exp.startswith("frm") else exp
+    return act_core == exp_core
+
+
+def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[str, Any]:
+    """Parse a GuidoForm definition into declared metadata without Tcl execution.
+
+    Args:
+        text: The source text containing a GuidoForm definition.
+        expected_form_id: Optional expected form identifier (e.g. '01234' or 'frm01234').
+
+    Returns:
+        dict: Structured form metadata including fields, tables, unsupported constructs,
+              and completeness indicator.
+    """
+    if not isinstance(text, str):
+        raise TypeError("Source text must be a string")
+    if len(text) > MAX_SOURCE_LENGTH:
+        raise ValueError(f"Source text size {len(text)} exceeds limit {MAX_SOURCE_LENGTH}")
+
+    tokens = _tokenize(text)
+
+    # Check structure before accepting any declaration. Reuse the same inert
+    # command reader as menu discovery so callbacks, data and continued comments
+    # cannot become top-level GuidoForm commands.
+    brace_depth = 0
+    for idx, tok in enumerate(tokens):
+        brace_depth += (tok.type == "lbrace") - (tok.type == "rbrace")
+        if brace_depth < 0:
+            raise ValueError(f"Unmatched closing brace at line {tok.line}")
+        if brace_depth > MAX_NESTING_DEPTH + 2:
+            raise ValueError(f"Maximum nesting depth ({MAX_NESTING_DEPTH}) exceeded")
+    if brace_depth:
+        raise ValueError("Unterminated braced form source")
+
+    form_idx = -1
+    for origin, command in iter_commands(text):
+        if re.match(r"GuidoForm(?:\s|$)", command):
+            tokens = _tokenize(command)
+            for tok in tokens:
+                tok.line += origin - 1
+            form_idx = 0
+            break
+
+    if form_idx == -1:
+        return {
+            "form_id": None,
+            "fields": {},
+            "tables": {},
+            "unsupported": [{"type": "no_form_found", "message": "No GuidoForm declaration found in input text"}],
+            "complete": False,
+        }
+
+    # Form ID
+    if form_idx + 1 >= len(tokens):
+        return {
+            "form_id": None,
+            "fields": {},
+            "tables": {},
+            "unsupported": [{"type": "syntax_error", "message": "GuidoForm without identifier"}],
+            "complete": False,
+        }
+
+    form_id_tok = tokens[form_idx + 1]
+    form_id_raw = form_id_tok.value
+    if "$" in form_id_raw or "[" in form_id_raw:
+        return {
+            "form_id": None,
+            "fields": {},
+            "tables": {},
+            "unsupported": [{"type": "dynamic_form_id", "raw": form_id_raw, "line": form_id_tok.line}],
+            "complete": False,
+        }
+
+    form_id = form_id_raw
+
+    # Check expected_form_id
+    if expected_form_id is not None:
+        if not _match_form_id(form_id, expected_form_id):
+            return {
+                "form_id": form_id,
+                "expected_form_id": expected_form_id,
+                "fields": {},
+                "tables": {},
+                "unsupported": [
+                    {
+                        "type": "form_id_mismatch",
+                        "expected": expected_form_id,
+                        "found": form_id,
+                        "message": f"Expected form ID '{expected_form_id}', but found '{form_id}'",
+                    }
+                ],
+                "complete": False,
+            }
+
+    # Locate opening brace of GuidoForm body
+    cur = form_idx + 2
+    if cur >= len(tokens) or tokens[cur].type != "lbrace":
+        return {
+            "form_id": form_id,
+            "fields": {},
+            "tables": {},
+            "unsupported": [{"type": "syntax_error", "message": "Missing opening brace for GuidoForm"}],
+            "complete": False,
+        }
+    cur += 1  # Skip opening brace
+
+    fields: Dict[str, Dict[str, Any]] = {}
+    tables: Dict[str, Dict[str, Any]] = {}
+    unsupported: List[Dict[str, Any]] = []
+    total_field_count = 0
+
+    def parse_container_options(
+        parent_label: Optional[str], parent_tip: Optional[str], depth: int
+    ) -> Dict[str, List[Any]]:
+        nonlocal cur, total_field_count
+        if depth > MAX_NESTING_DEPTH:
+            raise ValueError(f"Maximum nesting depth ({MAX_NESTING_DEPTH}) exceeded")
+
+        options: Dict[str, List[Any]] = {}
+        current_label = parent_label
+        current_tip = parent_tip
+
+        while cur < len(tokens) and tokens[cur].type != "rbrace":
+            tok = tokens[cur]
+
+            # Skip semicolons
+            if tok.type == "semi":
+                cur += 1
+                continue
+
+            # Option: word starting with - followed by letter or underscore
+            if tok.type == "word" and tok.value.startswith("-") and len(tok.value) > 1 and (tok.value[1].isalpha() or tok.value[1] == "_"):
+                opt_name = tok.value
+                opt_line = tok.line
+                cur += 1
+                args: List[Any] = []
+
+                while cur < len(tokens):
+                    next_tok = tokens[cur]
+                    if next_tok.type == "rbrace":
+                        break
+                    if next_tok.type == "semi":
+                        cur += 1
+                        break
+                    if next_tok.type == "word" and next_tok.value.startswith("-") and len(next_tok.value) > 1 and (next_tok.value[1].isalpha() or next_tok.value[1] == "_"):
+                        break
+                    if next_tok.type == "word" and next_tok.value.startswith("Guido"):
+                        break
+
+                    if next_tok.type == "lbrace":
+                        # Braced argument list, e.g. -strings {NN IDW OK}
+                        cur += 1
+                        braced_items: List[str] = []
+                        while cur < len(tokens) and tokens[cur].type != "rbrace":
+                            braced_items.append(tokens[cur].value)
+                            cur += 1
+                        if cur < len(tokens) and tokens[cur].type == "rbrace":
+                            cur += 1
+                        args.extend(braced_items)
+                    else:
+                        args.append(next_tok.value)
+                        cur += 1
+
+                # Check for dynamic constructs in option arguments
+                is_dynamic = False
+                for a in args:
+                    if isinstance(a, str) and ("$" in a or "[" in a):
+                        is_dynamic = True
+                        unsupported.append({
+                            "type": "dynamic_option",
+                            "option": opt_name,
+                            "raw": a,
+                            "line": opt_line,
+                        })
+                if not is_dynamic:
+                    options[opt_name] = args
+                    if opt_name == "-label" and args:
+                        current_label = args[0]
+                    elif opt_name == "-tip" and args:
+                        current_tip = args[0]
+                continue
+
+            # Widget declaration
+            if tok.type == "word" and tok.value.startswith("Guido"):
+                widget_type = tok.value
+                widget_line = tok.line
+                cur += 1
+                if cur >= len(tokens):
+                    break
+                name_tok = tokens[cur]
+                widget_name = name_tok.value
+                cur += 1
+
+                # Dynamic widget name check
+                if "$" in widget_name or "[" in widget_name:
+                    unsupported.append({
+                        "type": "dynamic_widget_name",
+                        "raw": widget_name,
+                        "line": widget_line,
+                    })
+                    # Skip its body if present
+                    if cur < len(tokens) and tokens[cur].type == "lbrace":
+                        skip_depth = 1
+                        cur += 1
+                        while cur < len(tokens) and skip_depth > 0:
+                            if tokens[cur].type == "lbrace":
+                                skip_depth += 1
+                            elif tokens[cur].type == "rbrace":
+                                skip_depth -= 1
+                            cur += 1
+                    continue
+
+                if cur < len(tokens) and tokens[cur].type == "lbrace":
+                    cur += 1  # Enter widget body
+                    parse_widget(widget_type, widget_name, widget_line, current_label, current_tip, depth + 1)
+                    if cur < len(tokens) and tokens[cur].type == "rbrace":
+                        cur += 1  # Exit widget body
+                continue
+
+            # Unexpected token
+            unsupported.append({
+                "type": "unexpected_token",
+                "token": tok.value,
+                "line": tok.line,
+            })
+            cur += 1
+
+        return options
+
+    def parse_widget(
+        widget_type: str,
+        widget_name: str,
+        widget_line: int,
+        parent_label: Optional[str],
+        parent_tip: Optional[str],
+        depth: int,
+    ) -> None:
+        nonlocal cur, total_field_count
+
+        # Visual containers (GuidoPanel, GuidoScrollPane)
+        if widget_type in ("GuidoPanel", "GuidoScrollPane"):
+            parse_container_options(parent_label, parent_tip, depth)
+            return
+
+        # Visual labels and fillers are purely cosmetic
+        if widget_type in ("GuidoLabel", "GuidoFiller"):
+            # Their content is display data, not a parent for input widgets.
+            remaining = 0
+            while cur < len(tokens):
+                if tokens[cur].type == "rbrace" and not remaining:
+                    break
+                remaining += (tokens[cur].type == "lbrace") - (tokens[cur].type == "rbrace")
+                cur += 1
+            return
+
+        # Button group panel with nested radio buttons
+        if widget_type == "GuidoButtonGroupPanel":
+            radio_values: List[str] = []
+            radio_labels: List[str] = []
+            default_radio_val: Optional[str] = None
+            panel_options: Dict[str, List[Any]] = {}
+
+            while cur < len(tokens) and tokens[cur].type != "rbrace":
+                tok = tokens[cur]
+                if tok.type == "word" and tok.value.startswith("-") and len(tok.value) > 1 and (tok.value[1].isalpha() or tok.value[1] == "_"):
+                    opt_name = tok.value
+                    cur += 1
+                    args: List[Any] = []
+                    while cur < len(tokens):
+                        n_tok = tokens[cur]
+                        if n_tok.type in ("rbrace", "semi"):
+                            break
+                        if n_tok.type == "word" and n_tok.value.startswith("-") and len(n_tok.value) > 1 and (n_tok.value[1].isalpha() or n_tok.value[1] == "_"):
+                            break
+                        if n_tok.type == "word" and n_tok.value.startswith("Guido"):
+                            break
+                        args.append(n_tok.value)
+                        cur += 1
+                    panel_options[opt_name] = args
+                    continue
+
+                if tok.type == "word" and tok.value == "GuidoRadioButton":
+                    cur += 1
+                    r_name = tokens[cur].value if cur < len(tokens) else "radio"
+                    cur += 1
+                    if cur < len(tokens) and tokens[cur].type == "lbrace":
+                        cur += 1
+                        r_opts = parse_container_options(parent_label, parent_tip, depth + 1)
+                        caption = r_opts["-caption"][0] if "-caption" in r_opts and r_opts["-caption"] else r_name
+                        sel_val = r_opts["-selected_value"][0] if "-selected_value" in r_opts and r_opts["-selected_value"] else caption
+                        radio_labels.append(caption)
+                        radio_values.append(sel_val)
+                        if "-default" in r_opts and r_opts["-default"] and r_opts["-default"][0].lower() == "true":
+                            default_radio_val = sel_val
+                        if cur < len(tokens) and tokens[cur].type == "rbrace":
+                            cur += 1
+                    continue
+                cur += 1
+
+            total_field_count += 1
+            if total_field_count > MAX_FIELD_COUNT:
+                raise ValueError(f"Maximum field count ({MAX_FIELD_COUNT}) exceeded")
+
+            eff_label = panel_options["-label"][0] if "-label" in panel_options and panel_options["-label"] else parent_label
+            eff_tip = panel_options["-tip"][0] if "-tip" in panel_options and panel_options["-tip"] else parent_tip
+
+            fields[widget_name] = {
+                "name": widget_name,
+                "kind": "enum",
+                "widget": "GuidoButtonGroupPanel",
+                "values": radio_values,
+                "labels": radio_labels,
+                "line": widget_line,
+                "label": eff_label,
+                "tip": eff_tip,
+                "default": default_radio_val,
+            }
+            return
+
+        # ComboBox (always an enum)
+        if widget_type == "GuidoComboBox":
+            opts = parse_container_options(parent_label, parent_tip, depth)
+            values: List[str] = []
+            if "-value_in" in opts:
+                values = opts["-value_in"]
+            elif "-values" in opts:
+                values = opts["-values"]
+            elif "-strings" in opts:
+                values = opts["-strings"]
+
+            labels = opts.get("-strings", values)
+            def_val = _parse_literal(opts["-default"][0]) if "-default" in opts and opts["-default"] else None
+
+            total_field_count += 1
+            if total_field_count > MAX_FIELD_COUNT:
+                raise ValueError(f"Maximum field count ({MAX_FIELD_COUNT}) exceeded")
+
+            fields[widget_name] = {
+                "name": widget_name,
+                "kind": "enum",
+                "widget": "GuidoComboBox",
+                "values": values,
+                "labels": labels,
+                "line": widget_line,
+                "label": opts["-label"][0] if "-label" in opts and opts["-label"] else parent_label,
+                "tip": opts["-tip"][0] if "-tip" in opts and opts["-tip"] else parent_tip,
+                "default": def_val,
+                "null": _parse_literal(opts["-null"][0]) if "-null" in opts and opts["-null"] else None,
+                "display_length": _parse_literal(opts["-display_length"][0]) if "-display_length" in opts and opts["-display_length"] else None,
+            }
+            return
+
+        # GuidoField
+        if widget_type == "GuidoField":
+            opts = parse_container_options(parent_label, parent_tip, depth)
+            is_enum = bool("-strings" in opts or "-values" in opts or "-value_in" in opts)
+
+            total_field_count += 1
+            if total_field_count > MAX_FIELD_COUNT:
+                raise ValueError(f"Maximum field count ({MAX_FIELD_COUNT}) exceeded")
+
+            field_dict: Dict[str, Any] = {
+                "name": widget_name,
+                "kind": "enum" if is_enum else "field",
+                "widget": "GuidoField",
+                "line": widget_line,
+                "label": opts["-label"][0] if "-label" in opts and opts["-label"] else parent_label,
+                "tip": opts["-tip"][0] if "-tip" in opts and opts["-tip"] else parent_tip,
+                "format": opts["-format"][0] if "-format" in opts and opts["-format"] else None,
+                "default": _parse_literal(opts["-default"][0]) if "-default" in opts and opts["-default"] else None,
+                "low_bound": _parse_literal(opts["-low_bound"][0]) if "-low_bound" in opts and opts["-low_bound"] else None,
+                "high_bound": _parse_literal(opts["-high_bound"][0]) if "-high_bound" in opts and opts["-high_bound"] else None,
+                "max_length": _parse_literal(opts["-max_length"][0]) if "-max_length" in opts and opts["-max_length"] else None,
+                "display_length": _parse_literal(opts["-display_length"][0]) if "-display_length" in opts and opts["-display_length"] else None,
+                "null": _parse_literal(opts["-null"][0]) if "-null" in opts and opts["-null"] else None,
+                "translate": opts["-translate"][0] if "-translate" in opts and opts["-translate"] else None,
+                "link": opts["-link"][0] if "-link" in opts and opts["-link"] else None,
+            }
+
+            if is_enum:
+                vals = opts.get("-values", opts.get("-value_in", opts.get("-strings", [])))
+                field_dict["values"] = vals
+                field_dict["labels"] = opts.get("-strings", vals)
+
+            fields[widget_name] = field_dict
+            return
+
+        # File browser field
+        if widget_type == "GuidoFileBrowserField":
+            opts = parse_container_options(parent_label, parent_tip, depth)
+            total_field_count += 1
+            if total_field_count > MAX_FIELD_COUNT:
+                raise ValueError(f"Maximum field count ({MAX_FIELD_COUNT}) exceeded")
+
+            fields[widget_name] = {
+                "name": widget_name,
+                "kind": "file",
+                "widget": "GuidoFileBrowserField",
+                "line": widget_line,
+                "label": opts["-label"][0] if "-label" in opts and opts["-label"] else parent_label,
+                "tip": opts["-tip"][0] if "-tip" in opts and opts["-tip"] else parent_tip,
+                "file_mask": opts["-file_mask"][0] if "-file_mask" in opts and opts["-file_mask"] else None,
+                "file_access": opts["-file_access"][0] if "-file_access" in opts and opts["-file_access"] else None,
+                "format": opts["-format"][0] if "-format" in opts and opts["-format"] else None,
+                "link": opts["-link"][0] if "-link" in opts and opts["-link"] else None,
+                "null": _parse_literal(opts["-null"][0]) if "-null" in opts and opts["-null"] else None,
+                "max_length": _parse_literal(opts["-max_length"][0]) if "-max_length" in opts and opts["-max_length"] else None,
+                "display_length": _parse_literal(opts["-display_length"][0]) if "-display_length" in opts and opts["-display_length"] else None,
+                "translate": opts["-translate"][0] if "-translate" in opts and opts["-translate"] else None,
+            }
+            return
+
+        # Checkbox field
+        if widget_type == "GuidoCheckBox":
+            opts = parse_container_options(parent_label, parent_tip, depth)
+            total_field_count += 1
+            if total_field_count > MAX_FIELD_COUNT:
+                raise ValueError(f"Maximum field count ({MAX_FIELD_COUNT}) exceeded")
+
+            fields[widget_name] = {
+                "name": widget_name,
+                "kind": "checkbox",
+                "widget": "GuidoCheckBox",
+                "line": widget_line,
+                "label": opts["-label"][0] if "-label" in opts and opts["-label"] else parent_label,
+                "tip": opts["-tip"][0] if "-tip" in opts and opts["-tip"] else parent_tip,
+                "default": _parse_literal(opts["-default"][0]) if "-default" in opts and opts["-default"] else None,
+            }
+            return
+
+        # GuidoTable: must report table structure and NOT flatten columns to scalar fields
+        if widget_type == "GuidoTable":
+            table_opts: Dict[str, List[Any]] = {}
+            columns: Dict[str, Dict[str, Any]] = {}
+
+            while cur < len(tokens) and tokens[cur].type != "rbrace":
+                tok = tokens[cur]
+                if tok.type == "word" and tok.value.startswith("-") and len(tok.value) > 1 and (tok.value[1].isalpha() or tok.value[1] == "_"):
+                    opt_name = tok.value
+                    cur += 1
+                    args: List[Any] = []
+                    while cur < len(tokens):
+                        n_tok = tokens[cur]
+                        if n_tok.type in ("rbrace", "semi"):
+                            break
+                        if n_tok.type == "word" and n_tok.value.startswith("-") and len(n_tok.value) > 1 and (n_tok.value[1].isalpha() or n_tok.value[1] == "_"):
+                            break
+                        if n_tok.type == "word" and n_tok.value.startswith("Guido"):
+                            break
+                        args.append(_parse_literal(n_tok.value))
+                        cur += 1
+                    table_opts[opt_name] = args
+                    continue
+
+                if tok.type == "word" and tok.value.startswith("Guido"):
+                    col_type = tok.value
+                    col_line = tok.line
+                    cur += 1
+                    col_name = tokens[cur].value if cur < len(tokens) else "col"
+                    cur += 1
+                    if cur < len(tokens) and tokens[cur].type == "lbrace":
+                        cur += 1
+                        col_opts = parse_container_options(parent_label, parent_tip, depth + 1)
+                        if col_type not in ("GuidoLabel", "GuidoFiller"):
+                            is_col_enum = bool(col_type == "GuidoComboBox" or "-strings" in col_opts or "-values" in col_opts or "-value_in" in col_opts)
+                            c_dict: Dict[str, Any] = {
+                                "name": col_name,
+                                "kind": "enum" if is_col_enum else "field",
+                                "widget": col_type,
+                                "line": col_line,
+                                "label": col_opts["-label"][0] if "-label" in col_opts and col_opts["-label"] else None,
+                                "format": col_opts["-format"][0] if "-format" in col_opts and col_opts["-format"] else None,
+                                "default": _parse_literal(col_opts["-default"][0]) if "-default" in col_opts and col_opts["-default"] else None,
+                                "max_length": _parse_literal(col_opts["-max_length"][0]) if "-max_length" in col_opts and col_opts["-max_length"] else None,
+                                "display_length": _parse_literal(col_opts["-display_length"][0]) if "-display_length" in col_opts and col_opts["-display_length"] else None,
+                                "tip": col_opts["-tip"][0] if "-tip" in col_opts and col_opts["-tip"] else None,
+                            }
+                            if is_col_enum:
+                                vals = col_opts.get("-values", col_opts.get("-value_in", col_opts.get("-strings", [])))
+                                c_dict["values"] = vals
+                                c_dict["labels"] = col_opts.get("-strings", vals)
+                            columns[col_name] = c_dict
+                        if cur < len(tokens) and tokens[cur].type == "rbrace":
+                            cur += 1
+                    continue
+                cur += 1
+
+            tables[widget_name] = {
+                "name": widget_name,
+                "line": widget_line,
+                "instances": table_opts.get("-instances"),
+                "interactive": table_opts.get("-interactive", [None])[0],
+                "position": table_opts.get("-position", [None])[0],
+                "columns": columns,
+            }
+            unsupported.append({
+                "type": "table",
+                "name": widget_name,
+                "line": widget_line,
+                "message": f"Table '{widget_name}' requires multi-row / structured handling",
+            })
+            return
+
+        # Unsupported / unknown widget
+        unsupported.append({
+            "type": "unknown_widget",
+            "widget": widget_type,
+            "name": widget_name,
+            "line": widget_line,
+        })
+        parse_container_options(parent_label, parent_tip, depth)
+
+    # Parse top-level form options and children
+    form_options = parse_container_options(None, None, 1)
+    form_label = form_options["-label"][0] if "-label" in form_options and form_options["-label"] else None
+    form_tip = form_options["-tip"][0] if "-tip" in form_options and form_options["-tip"] else None
+    form_help_id = _parse_literal(form_options["-help_id"][0]) if "-help_id" in form_options and form_options["-help_id"] else None
+
+    complete = (len(unsupported) == 0 and bool(form_id))
+
+    return {
+        "form_id": form_id,
+        "label": form_label,
+        "tip": form_tip,
+        "help_id": form_help_id,
+        "fields": fields,
+        "tables": tables,
+        "unsupported": unsupported,
+        "complete": complete,
+    }

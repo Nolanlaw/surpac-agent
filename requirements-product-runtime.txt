@@ -1,0 +1,4 @@
+# Private CPython application payload; no global Python/PATH installation.
+-r requirements-companion.txt
+scipy==1.15.0
+PyKrige==1.7.3

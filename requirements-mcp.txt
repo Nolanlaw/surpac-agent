@@ -1,0 +1,2 @@
+# Explicit v1 maintenance line for session/initialize clients. Not an unpinned v2 migration.
+mcp==1.28.0

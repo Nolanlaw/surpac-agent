@@ -1,0 +1,34 @@
+{
+  "schema": "surpac-pinned-provider/v1",
+  "provider": "Microsoft winappCli",
+  "tag": "v0.7.1",
+  "commit": "e3cd0b94f3e7b776ac51ba0564f4908094e979b5",
+  "release_url": "https://github.com/microsoft/winappCli/releases/tag/v0.7.1",
+  "asset": "winappcli-v0.7.1-x64.zip",
+  "asset_bytes": 99013508,
+  "asset_sha256": "d925d1e32cdc320b6d271f653fd2cd3c05b5d7558deb20d1b548bead77900fcf",
+  "authenticode": {
+    "file": "winapp.exe",
+    "status": "Valid",
+    "signer": "Microsoft Corporation"
+  },
+  "files": [
+    {
+      "path": "winapp.exe",
+      "sha256": "bf29f665ab4a030f20cd34a9121276301871ee89fd9c13118c7221563858d692",
+      "size_bytes": 45080104
+    },
+    {
+      "path": "libSkiaSharp.dll",
+      "sha256": "016d87c41463f6fabd55baa41bda5b699491e0c4ec64b816bc3f1621b4049c1b",
+      "size_bytes": 13529864
+    },
+    {
+      "path": "libHarfBuzzSharp.dll",
+      "sha256": "7ddabbcb6f631b08bf7ffd88df53cf4f3aca58ce41e4d44896d80ea4099dd384",
+      "size_bytes": 2083672
+    }
+  ],
+  "dependencies_not_recompiled": true,
+  "live_guest_tested": false
+}

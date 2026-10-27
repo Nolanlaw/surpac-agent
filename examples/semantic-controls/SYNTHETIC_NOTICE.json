@@ -1,0 +1,9 @@
+{
+  "synthetic": true,
+  "purpose": "Semantic control and preservation roundtrip; not measured geology",
+  "point_count": 13,
+  "source_sha256": "440842c44d0233d46b5d1d2881ff9594770d58dcf8824f4219060570c4daf78b",
+  "note": "Design String number changes the setting for subsequent creation; it does not renumber this existing geometry.",
+  "distributed_geometry": "points.csv",
+  "distributed_sha256": "f51c293c2b8be1da5a4dc787abc6b024c43f3df2f0727a4615addbb0b9f9120f"
+}

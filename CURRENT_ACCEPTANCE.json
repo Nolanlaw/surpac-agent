@@ -1,0 +1,20 @@
+{
+  "version": "0.4.8",
+  "distribution": "0.4.8-private.1",
+  "scope": "Windows x64, Surpac 2020; engineering release",
+  "desktop": {
+    "Codex": "Original desktop chat: native OBJECT REPORT, verified saved solid and independent output checks",
+    "DSH": "Original desktop chat: native string summary, save and actual saved-file reopen; 9 points and D1-D100 verified"
+  },
+  "native_section": "A3 native DWF and STR verified through a fresh native reopen",
+  "privacy_revision": "Original course source location unrecorded; project-local copy root retained",
+  "installer_revision": "Bounded retry for transient Windows directory sharing conflicts",
+  "tests": {
+    "selected_source_suite": 262,
+    "failures": 0,
+    "errors": 0
+  },
+  "human_trial": "DEFERRED_BY_USER",
+  "external_machine": "NOT_VERIFIED",
+  "data_missingness": "Density, QAQC, geology and unstated units remain unknown when absent"
+}

@@ -1,0 +1,6 @@
+# Additional project-private GUI dependencies. Existing product runtime is preserved.
+pywinauto==0.6.9
+comtypes==1.4.17
+pillow==13.0.0
+pywin32==312
+six==1.17.0

@@ -1,0 +1,4 @@
+hole_id,y,x,z,max_depth,hole_path,drill_type
+DH001,3000000.0,500000.0,1200.0,150.0,Exploration,DDH
+DH002,3000200.0,500050.0,1220.0,100.0,Infill,RC
+0003,3000500.0,500100.0,1250.0,120.0,Exploration,DDH

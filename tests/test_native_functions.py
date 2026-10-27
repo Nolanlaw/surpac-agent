@@ -1,0 +1,496 @@
+"""Real catalogue/serializer/coordination; only the owned native process is doubled."""
+import asyncio
+from dataclasses import asdict
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import tkinter
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools")]
+from surpac_bridge.native_functions import NativeFunctionService, body_for, parse_catalogue, pending_function
+from surpac_bridge.session import SessionIdentity
+from surpac_bridge.help_library import HelpLibrary
+from native_functions_mcp import register
+from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
+
+METADATA = '''"_FUNCTION.CREATE DTM._FORM.frm00126.0._FIELD.location" LAST_VALUE
+"_FUNCTION.CREATE DTM._FORM.frm00126.0._FIELD.check_distance" LAST_VALUE
+"_FUNCTION.CREATE DTM._FORM.frm00126.0._FIELD.table.0.name" LAST_VALUE
+"_FUNCTION.CREATE DTM._FORM.frm00200.0._FIELD.enabled" CONSTANT "Y"
+"_FUNCTION.MACRO PLAYBACK._FORM.frm00100.0._FIELD.file_name" LAST_VALUE
+'''
+
+
+class FunctionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.cwd = self.root / "runs/copy"
+        self.cwd.mkdir(parents=True)
+        self.catalogue = self.root / "sysdefaults.ssi"
+        self.catalogue.write_text(METADATA, encoding="utf8")
+        self.identity = asdict(SessionIdentity("native-owned", 123, 456, str(self.root / "surpac2.exe"), "2020", 5000))
+        self.binding = dict(session_id="sp-owner", identity=self.identity, cwd=str(self.cwd))
+        self.release = threading.Event()
+        self.entered = threading.Event()
+        self.calls = []
+        self.failure = None
+        owner = self
+
+        class Controls:
+            lock = threading.RLock()
+            def _directory(self, sid):
+                path = owner.root / "runs/java-controls" / sid
+                path.mkdir(parents=True, exist_ok=True)
+                return path
+            def _serial(self, sid):
+                return self.lock
+            def begin(self, sid):
+                owner.calls.append(("begin", sid))
+
+        class Client:
+            def request(self, script):
+                owner.calls.append(("native", script))
+                owner.entered.set()
+                if owner.failure:
+                    raise owner.failure
+                owner.release.wait(2)
+                return "TCLRESULTBEGIN\n0TCLRESULTEND\n"
+
+        self.controls = Controls()
+        self.service = NativeFunctionService(self.root, self.controls, self.catalogue, lambda identity: Client())
+        self.sha = hashlib.sha256(self.catalogue.read_bytes()).hexdigest()
+        self.addCleanup(self.release.set)
+        self.addCleanup(lambda: [t.join(3) for t in self.service._threads.values()])
+        self.owned = patch("surpac_bridge.native_functions.owned_binding", return_value=(self.binding, {"java_accessibility_enabled": True}))
+        self.owned.start()
+        self.addCleanup(self.owned.stop)
+        self.process = patch("surpac_bridge.native_functions._process_identity", return_value=(123, 456, self.identity["executable"]))
+        self.process.start()
+        self.addCleanup(self.process.stop)
+
+    def open(self, command="form-one", **kwargs):
+        return self.service.open("sp-owner", command, "CREATE DTM", self.sha, **kwargs)
+
+    def complete(self, command="form-one", code=0, result="0"):
+        path = self.root / "runs/java-controls/sp-owner/functions" / command
+        (path / "native-result.json").write_text(json.dumps(dict(session_id="sp-owner", command_id=command,
+            function_name="CREATE DTM", catalog_sha256=self.sha, catch_code=code, result_utf8_hex=result.encode().hex())), encoding="utf8")
+
+    def parameter_source(self):
+        help_root = self.root / "official-help"
+        help_root.mkdir(exist_ok=True)
+        page = help_root / "function.htm"
+        page.write_text('<html><title>Function</title><pre>SclFunction "CREATE DTM" { '
+                        'points=table {x y z} {{"1" "2" "3"}} }</pre></html>', encoding="utf8")
+        library = HelpLibrary(self.root, help_root, version="Surpac 2020")
+        library.build_index()
+        self.service.help_library = library
+        return {"document_id": "function.htm", "source_sha256": hashlib.sha256(page.read_bytes()).hexdigest()}
+
+    def test_pinned_table_and_repeated_forms_reach_one_native_request(self):
+        source = self.parameter_source()
+        described = self.service.catalog("CREATE DTM", parameter_source=source)["matches"][0]
+        self.assertEqual(described["parameter_schema"]["parameters"], {"points": {"columns": ["x", "y", "z"]}})
+        self.assertEqual(described["parameter_source"], source)
+        forms = {"frm00126": [{"location": "one", "check_distance": 0.005}, {"location": "two"}],
+                 "frm00200": {"enabled": "Y"}}
+        data = {"points": {"columns": ["x", "y", "z"], "rows": [[1, 2, 3], [4, 5, 6]]}}
+        opened = self.open(forms=forms, parameters=data, parameter_source=source, mode="apply")
+        self.assertTrue(self.entered.wait(2))
+        same = self.open(forms=forms, parameters=data, parameter_source=source, mode="apply")
+        self.assertEqual(opened["intent"], same["intent"])
+        self.assertEqual(len([call for call in self.calls if call[0] == "native"]), 1)
+        with self.assertRaisesRegex(ValueError, "another intent"):
+            self.open(forms=forms, parameters=data, parameter_source=source, mode="interactive")
+        self.assertEqual(opened["parameter_evidence"]["source_sha256"], source["source_sha256"])
+        self.complete()
+        self.release.set()
+
+    def test_official_command_missing_from_defaults_is_discovered_and_submitted_once(self):
+        help_root = self.root / 'official-help'
+        help_root.mkdir()
+        page = help_root / 'designer.htm'
+        page.write_text('<html><title>Designer</title><p>In the Function Chooser , type '
+                        'PRIMITIVE GEOMETRY DESIGNER OPEN and press ENTER, and then click.</p></html>', encoding='utf8')
+        self.service.help_library = HelpLibrary(self.root, help_root, version='Surpac 2020')
+        self.service.help_library.build_index()
+        source = dict(document_id='designer.htm', source_sha256=hashlib.sha256(page.read_bytes()).hexdigest())
+        name = 'PRIMITIVE GEOMETRY DESIGNER OPEN'
+        self.assertEqual(self.service.catalog(name)['total_matches'], 0)
+        described = self.service.catalog(name, command_source=source)['matches'][0]
+        self.assertEqual(described['function_name'], name)
+        self.assertEqual(described['command_evidence']['source_sha256'], source['source_sha256'])
+        with self.assertRaisesRegex(ValueError, 'eligible'):
+            self.service.open('sp-owner', 'no-source', name, self.sha)
+        opened = self.service.open('sp-owner', 'documented', name, self.sha, command_source=source)
+        self.assertTrue(self.entered.wait(2))
+        self.assertEqual(opened['intent']['command_source'], source)
+        same = self.service.open('sp-owner', 'documented', name, self.sha, command_source=source)
+        self.assertEqual(same['intent'], opened['intent'])
+        self.assertEqual(len([c for c in self.calls if c[0] == 'native']), 1)
+        self.release.set()
+
+    def test_official_command_proof_does_not_enable_blocked_route_or_drift(self):
+        help_root = self.root / 'official-help'
+        help_root.mkdir()
+        page = help_root / 'command.htm'
+        page.write_text('<html><p>Function Name: MACRO PLAYBACK</p></html>', encoding='utf8')
+        self.service.help_library = HelpLibrary(self.root, help_root, version='Surpac 2020')
+        self.service.help_library.build_index()
+        source = dict(document_id='command.htm', source_sha256=hashlib.sha256(page.read_bytes()).hexdigest())
+        with self.assertRaisesRegex(ValueError, 'eligible'):
+            self.service.catalog('MACRO PLAYBACK', command_source=source)
+        with self.assertRaisesRegex(ValueError, 'eligible'):
+            self.service.open('sp-owner', 'blocked-official', 'MACRO PLAYBACK', self.sha, command_source=source)
+        page.write_text('<html><p>Function Name: NEW GEOMETRY TOOL</p></html>', encoding='utf8')
+        with self.assertRaisesRegex(ValueError, 'changed|drift'):
+            self.service.catalog('NEW GEOMETRY TOOL', command_source=source)
+        self.assertEqual(self.calls, [])
+
+    def test_repeated_form_file_escape_is_rejected_before_native_submission(self):
+        with self.assertRaisesRegex(ValueError, "owned work-copy"):
+            self.open(forms={"frm00126": [{"location": "safe"}, {"location": "../original"}]}, mode="apply")
+        self.assertEqual(self.calls, [])
+
+    def test_new_tables_without_official_source_are_rejected_before_native_submission(self):
+        with self.assertRaises(ValueError):
+            self.open(parameters={"points": {"columns": ["x", "y", "z"], "rows": [[1, 2, 3]]}}, mode="apply")
+        self.assertEqual(self.calls, [])
+
+    def test_catalogue_is_incomplete_metadata_and_system_routes_are_marked(self):
+        result = self.service.catalog("DTM")
+        self.assertEqual(result["functions_discovered"], 2)
+        self.assertTrue(result["metadata_is_not_full_schema"])
+        self.assertEqual(result["catalog_sha256"], self.sha)
+        self.assertFalse(self.service.catalog("MACRO")["matches"][0]["open_supported"])
+
+    def test_installed_command_aliases_discover_functions_without_saved_form_fields(self):
+        (self.root / "commands.mst").write_text('"ZA" "ZOOM ALL"\n"ZOOM" "ZOOM ALL"\n"bad" "[exec calc]"\n"script" "USER.TCL"\n', encoding="utf8")
+        result = self.service.catalog("ZA")
+        self.assertEqual(result["functions_discovered"], 3)
+        self.assertEqual(result["matches"][0]["function_name"], "ZOOM ALL")
+        self.assertEqual(result["matches"][0]["forms"], {})
+        self.assertIn("ZA", result["matches"][0]["aliases"])
+        self.assertEqual(result["matches"][0]["invocation"], "NATIVE_DEFAULT_UI")
+        self.assertEqual(self.service.catalog("USER.TCL")["total_matches"], 0)
+        self.assertEqual(body_for("ZOOM ALL", None, {"ZOOM ALL": {}}),
+                         '_action="display"\n_error="display"\n_missing="display"')
+        with self.assertRaises(ValueError):
+            body_for("ZOOM ALL", {"invented_form": {}}, {"ZOOM ALL": {}})
+
+    def test_alias_source_changes_invalidate_the_discovered_function_identity(self):
+        alias = self.root / "commands.mst"
+        alias.write_text('"ZA" "ZOOM ALL"\n', encoding="utf8")
+        first = self.service.catalog("ZOOM")
+        self.assertNotEqual(first["catalog_sha256"], self.sha)
+        alias.write_text('"ZA" "ZOOM IN"\n', encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "metadata changed"):
+            self.service.open("sp-owner", "old-alias", "ZOOM ALL", first["catalog_sha256"])
+        self.assertEqual(self.calls, [])
+
+    def test_chinese_aliases_are_searchable_without_renaming_the_native_function(self):
+        (self.root / "commandsCN.mst").write_bytes('"全图显示" "ZOOM ALL"\n'.encode("gb18030"))
+        result = self.service.catalog("全图显示")
+        self.assertEqual(result["matches"][0]["function_name"], "ZOOM ALL")
+        self.assertIn("全图显示", result["matches"][0]["aliases"])
+
+    def install_ui_resource(self, text):
+        """Use the real installed share layout; no Surpac process is needed to discover it."""
+        metadata = self.root / "share/etc/sysdefaults.ssi"
+        metadata.parent.mkdir(parents=True, exist_ok=True)
+        metadata.write_text(METADATA, encoding="utf8")
+        self.service.catalogue_path = metadata
+        path = self.root / "share/resource/scripts/toolbars/tools.tcl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf8")
+        return path
+
+    def test_native_toolbar_tip_finds_a_command_absent_from_the_alias_registry(self):
+        source = self.install_ui_resource('''GuidoButton normalmode {
+-icon "icons/tool_orbit.png"
+-command server "TOOL MODE TRADITIONAL"
+-tip "Orbit view tool"
+}
+''')
+        result = self.service.catalog("Orbit view")
+        self.assertEqual(result["total_matches"], 1)
+        item = result["matches"][0]
+        self.assertEqual(item["function_name"], "TOOL MODE TRADITIONAL")
+        self.assertEqual(item["forms"], {})
+        self.assertEqual(item["invocation"], "NATIVE_DEFAULT_UI")
+        origin = item["ui_sources"][0]
+        self.assertEqual(origin["path"], "toolbars/tools.tcl")
+        self.assertEqual(origin["line"], 3)
+        self.assertEqual(origin["sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+        self.assertFalse(result["licence_or_module_proof"])
+
+    def test_nested_menu_labels_stay_with_their_own_literal_server_command(self):
+        self.install_ui_resource('''set menu_items {
+GuidoMenu parent {
+-label "Container"
+GuidoMenuItem one {
+-label "平面图"
+-command server "PLAN"
+}
+GuidoMenuItem two {
+-label "剖面图"
+-command server "SECTION"
+}
+}
+}
+''')
+        self.assertEqual(self.service.catalog("平面图")["matches"][0]["function_name"], "PLAN")
+        self.assertEqual(self.service.catalog("剖面图")["matches"][0]["function_name"], "SECTION")
+        self.assertEqual(self.service.catalog("Container")["total_matches"], 0)
+
+    def test_ui_callbacks_client_commands_and_argument_templates_are_not_invented_as_defaults(self):
+        self.install_ui_resource('''# -command server "COMMENT COMMAND"
+GuidoButton scripted {
+-command {puts {
+-command server "CALLBACK TEXT"
+}}
+}
+GuidoButton client {
+-command client "VIEWER" "VIEWER SEEK TARGET"
+}
+GuidoButton substituted {
+-command server "TOOL $mode"
+}
+GuidoButton preset {
+-command server "TOOL SELECTION TOGGLE" "{ set='small',context='graphics' }"
+}
+GuidoButton blocked {
+-tip "Leave application"
+-command server "EXIT"
+}
+''')
+        for query in ("COMMENT COMMAND", "CALLBACK TEXT", "VIEWER", "TOOL", "preset"):
+            with self.subTest(query=query):
+                self.assertEqual(self.service.catalog(query)["total_matches"], 0)
+        item = self.service.catalog("Leave application")["matches"][0]
+        self.assertEqual(item["function_name"], "EXIT")
+        self.assertFalse(item["open_supported"])
+        with self.assertRaisesRegex(ValueError, "eligible"):
+            body_for("EXIT", None, {"EXIT": {}})
+
+    def test_changed_ui_resource_invalidates_the_catalogue_before_native_execution(self):
+        path = self.install_ui_resource('''GuidoButton normalmode {
+-command server "TOOL MODE TRADITIONAL"
+-tip "Orbit view tool"
+}
+''')
+        first = self.service.catalog("Orbit")
+        path.write_text(path.read_text(encoding="utf8").replace("Orbit view tool", "Normal viewing"), encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "metadata changed"):
+            self.service.open("sp-owner", "old-resource", "TOOL MODE TRADITIONAL", first["catalog_sha256"])
+        self.assertEqual(self.calls, [])
+
+    def test_continued_comments_and_multiline_property_text_do_not_create_actions(self):
+        self.install_ui_resource(r'''GuidoButton commented {
+# disabled action \
+-command server "CONTINUED COMMENT"
+-tip {An explanatory block:
+-command server "BRACED TEXT"
+}
+}
+''')
+        self.assertEqual(self.service.catalog("CONTINUED COMMENT")["total_matches"], 0)
+        self.assertEqual(self.service.catalog("BRACED TEXT")["total_matches"], 0)
+
+    def test_bad_data_is_rejected_before_native_side_effects(self):
+        for forms in ({"frm99999": {}}, {"frm00126": {"invented": "value"}}, {"frm00126": {"_action": "apply"}},
+                      {"frm00126": {"table.0.name": "value"}}, {"frm00126": {"location": "[exec calc]"}},
+                      {"frm00126": {"location": "../original.str"}}, {"frm00126": {"check_distance": float("nan")}},
+                      {"frm00126": {"location": "a;exit"}}, {"frm00126": {"location": "a\nexit"}}):
+            with self.subTest(forms=forms), self.assertRaises(ValueError):
+                self.open(forms=forms)
+        self.assertEqual(self.calls, [])
+        with self.assertRaisesRegex(ValueError, "eligible"):
+            self.service.open("sp-owner", "blocked", "MACRO PLAYBACK", self.sha)
+        self.assertEqual(self.calls, [])
+
+    def test_catalogue_pages_reach_every_match_without_mixing_source_generations(self):
+        first = self.service.catalog("", limit=1)
+        second = self.service.catalog("", limit=1, offset=first["next_offset"], expected_catalog_sha256=first["catalog_sha256"])
+        self.assertEqual(first["total_matches"], 2)
+        self.assertTrue(first["truncated"])
+        self.assertEqual(first["matches"][0]["function_name"], "CREATE DTM")
+        self.assertEqual(second["matches"][0]["function_name"], "MACRO PLAYBACK")
+        self.assertIsNone(second["next_offset"])
+        self.assertFalse(second["truncated"])
+        with self.assertRaisesRegex(ValueError, "Later catalogue pages require"):
+            self.service.catalog(offset=1)
+        self.catalogue.write_text(METADATA + '\n"_FUNCTION.ZOOM ALL._FORM.frm99999.0._FIELD.x" LAST_VALUE', encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "catalogue changed"):
+            self.service.catalog(offset=1, expected_catalog_sha256=first["catalog_sha256"])
+        self.assertEqual(self.calls, [])
+
+    def test_source_drift_and_unknown_function_are_not_sent(self):
+        with self.assertRaisesRegex(ValueError, "metadata changed"):
+            self.service.open("sp-owner", "drift", "CREATE DTM", "0" * 64)
+        with self.assertRaisesRegex(ValueError, "eligible"):
+            self.service.open("sp-owner", "unknown", "SHELL RUN", self.sha)
+        self.assertEqual(self.calls, [])
+
+    def test_exact_intent_deduplicates_and_a_second_function_is_not_started(self):
+        first = self.open()
+        self.assertTrue(self.entered.wait(1))
+        self.assertEqual(first["state"], "SUBMITTED")
+        self.assertEqual(self.open()["state"], "SUBMITTED")
+        with self.assertRaisesRegex(ValueError, "another intent"):
+            self.open(forms={"frm00126": {"location": "changed.str"}})
+        with self.assertRaisesRegex(ValueError, "pending"):
+            self.open("second")
+        self.assertEqual(len([c for c in self.calls if c[0] == "native"]), 1)
+        self.assertTrue(pending_function(self.root, "sp-owner"))
+        self.complete()
+        self.assertFalse(pending_function(self.root, "sp-owner"))
+        terminal=self.service.get("sp-owner", "form-one")
+        self.assertEqual(terminal["state"], "RETURNED_OK")
+        self.assertIn('observation_id',terminal['next_action'])
+        self.release.set()
+
+    def test_timeout_is_unknown_until_independent_receipt_is_reconciled(self):
+        self.failure = TimeoutError("may already have executed")
+        self.open()
+        self.service._threads[("sp-owner", "form-one")].join(2)
+        self.assertEqual(self.service.get("sp-owner", "form-one")["state"], "UNKNOWN")
+        self.open()
+        self.assertEqual(len([c for c in self.calls if c[0] == "native"]), 1)
+        self.complete(code=1, result="-1")
+        self.assertEqual(self.service.get("sp-owner", "form-one")["state"], "RETURNED_ERROR_OR_CANCELLED")
+
+    def test_completed_native_receipt_survives_busy_control_reconciliation(self):
+        self.open()
+        self.assertTrue(self.entered.wait(1))
+        self.complete()
+        self.release.set()
+        self.service._threads[("sp-owner", "form-one")].join(3)
+        directory=self.root/'runs/java-controls/sp-owner/functions/form-one'
+        record=json.loads((directory/'command.json').read_text(encoding='utf8'))
+        with patch.object(self.controls,'_serial',side_effect=ValueError('CONTROL_CHANNEL_BUSY: another observation')):
+            self.service._run(directory,record,directory/'function.tcl')
+        reconciled=self.service.get('sp-owner','form-one')
+        self.assertEqual(reconciled['state'],'RETURNED_OK')
+        self.assertTrue((directory/'native-result.json').is_file())
+
+    def test_output_files_are_observed_once_and_missing_old_baseline_is_not_invented(self):
+        self.open()
+        (self.cwd / "terrain.dtm").write_bytes(b"new native artifact")
+        (self.cwd / "native_view.png").write_bytes(b"image file metadata; decoder validation is a separate tool")
+        self.complete()
+        result = self.service.get("sp-owner", "form-one")
+        self.assertCountEqual([(r["change"], r["artifact"].split("/")[-1]) for r in result["files_observed_since_open"]], [("created", "terrain.dtm"), ("created", "native_view.png")])
+        (self.cwd / "later.dtm").write_bytes(b"another operation")
+        self.assertEqual(self.service.get("sp-owner", "form-one")["files_observed_since_open"], result["files_observed_since_open"])
+        older = {k: v for k, v in result.items() if k not in {"before_files", "files_observed_since_open", "file_observation_boundary"}}
+        self.service._capture_files(older)
+        self.assertEqual(older["files_observed_since_open"], [])
+        self.assertIn("No pre-function snapshot", older["file_observation_boundary"])
+        self.release.set()
+
+    def test_foreign_receipt_and_changed_generated_macro_cannot_be_accepted(self):
+        self.open()
+        self.complete()
+        path = self.root / "runs/java-controls/sp-owner/functions/form-one/native-result.json"
+        bad = json.loads(path.read_text())
+        bad["session_id"] = "someone-else"
+        path.write_text(json.dumps(bad))
+        with self.assertRaisesRegex(ValueError, "receipt identity changed"):
+            self.service.get("sp-owner", "form-one")
+        self.complete()
+        macro = path.with_name("function.tcl")
+        macro.write_text("changed source")
+        with self.assertRaisesRegex(ValueError, "source changed"):
+            self.service.get("sp-owner", "form-one")
+        self.release.set()
+
+    def test_generated_macro_runs_actual_tcl_and_forces_every_known_form_interactive(self):
+        forms = parse_catalogue(METADATA)
+        body = body_for("CREATE DTM", {"frm00126": {"location": "owned.str", "check_distance": .005}}, forms)
+        self.assertEqual(body.count('_action="display"'), 3)
+        self.assertTrue(body.startswith('_action="display"\n_error="display"\n_missing="display"\n'))
+        directory = self.root / "macro-test"
+        directory.mkdir()
+        record = dict(session_id="sp-owner", command_id="macro", function_name="CREATE DTM", catalog_sha256=self.sha, owned_cwd=str(self.cwd))
+        code = self.service._macro(directory, record, body)
+        interpreter = tkinter.Tcl()
+        captured = []
+        interpreter.createcommand("SclFunction", lambda fn, params: (captured.append((fn, params)), "0")[1])
+        previous = os.getcwd()
+        try:
+            interpreter.call("cd", str(self.cwd))
+            interpreter.eval(code)
+        finally:
+            interpreter.call("cd", previous)
+        result = json.loads((directory / "native-result.json").read_text())
+        self.assertEqual(result["catch_code"], 0)
+        self.assertEqual(result["result_utf8_hex"], "30")
+        self.assertEqual(captured, [("CREATE DTM", body)])
+
+    def test_mcp_strict_schema_and_native_read_write_annotations(self):
+        async def run():
+            server = FastMCP("functions-test")
+            with patch("native_functions_mcp.NativeFunctionService", return_value=self.service):
+                register(server, self.root, self.controls)
+            tools = {t.name: t for t in await server.list_tools()}
+            self.assertEqual(len(tools), 3)
+            self.assertFalse(tools["surpac_function_open"].annotations.readOnlyHint)
+            schema = tools["surpac_function_open"].inputSchema
+            self.assertIn("catalog_sha256", json.dumps(schema))
+            self.assertNotIn('"script"', json.dumps(schema))
+            result = await server._tool_manager.call_tool("surpac_function_catalog", {"params": {"query": "DTM"}},
+                context=server.get_context(), convert_result=False)
+            self.assertEqual(result["matches"][0]["function_name"], "CREATE DTM")
+        asyncio.run(run())
+
+    def test_automatic_apply_does_not_inherit_uninspected_file_locations(self):
+        for values in ({}, {"check_distance": .005}):
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, "file-location"):
+                self.service.open("sp-owner", "missing-location", "CREATE DTM", self.sha,
+                                  forms={"frm00126": values}, mode="apply")
+        self.assertEqual(self.calls, [])
+
+    def test_mcp_table_and_repeated_form_payload_reaches_service_without_coercion(self):
+        async def run():
+            server = FastMCP("parameter-boundary-test")
+            with patch("native_functions_mcp.NativeFunctionService", return_value=self.service):
+                register(server, self.root, self.controls)
+            payload = dict(session_id="sp-owner", command_id="table-parameter",
+                           function_name="CREATE DTM", catalog_sha256=self.sha,
+                           forms={"frm00126": [{"location": "first"}, {"location": "second"}]},
+                           parameters={"points": {"columns": ["x", "y", "z"],
+                                                  "rows": [[1, 2.5, "3.0"]]}},
+                           parameter_source={"document_id": "function.htm", "source_sha256": "a" * 64},
+                           mode="apply")
+            with patch.object(self.service, "open", return_value={"state": "SUBMITTED"}) as opened:
+                result = await server._tool_manager.call_tool("surpac_function_open", {"params": payload},
+                    context=server.get_context(), convert_result=False)
+                self.assertEqual(result["state"], "SUBMITTED")
+                self.assertEqual(opened.call_args.kwargs, payload)
+                for invalid in (
+                    {**payload, "parameters": {"points": {"columns": ["x"], "rows": [[True]]}}},
+                    {**payload, "parameters": {"points": {"columns": ["x"], "rows": [[float("inf")]]}}},
+                    {**payload, "parameters": {"points": {"columns": ["x"], "rows": [[1]], "script": "x"}}},
+                    {**payload, "parameter_source": {**payload["parameter_source"], "script": "x"}},
+                    {**payload, "mode": "execute"},
+                ):
+                    with self.subTest(invalid=invalid), self.assertRaises(ToolError):
+                        await server._tool_manager.call_tool("surpac_function_open", {"params": invalid},
+                            context=server.get_context(), convert_result=False)
+                self.assertEqual(opened.call_count, 1)
+        asyncio.run(run())
+
+
+if __name__ == "__main__":
+    unittest.main()

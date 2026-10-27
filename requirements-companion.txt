@@ -1,0 +1,5 @@
+# Local pilot input and deliverable dependencies; install only in project .venv.
+-r requirements-mcp.txt
+openpyxl==3.1.5
+numpy==2.2.6
+matplotlib==3.10.9

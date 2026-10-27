@@ -1,0 +1,10 @@
+hole_id,sample_id,from,to,lithology
+DH001,,0.0,20.0,Overburden
+DH001,,20.0,90.0,Basalt
+DH001,,90.0,150.0,Andesite
+DH002,,0.0,10.0,Overburden
+DH002,,10.0,65.0,Granite
+DH002,,65.0,100.0,Diorite
+0003,,0.0,15.0,Overburden
+0003,,15.0,80.0,Sandstone
+0003,,80.0,120.0,Siltstone

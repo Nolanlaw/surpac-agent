@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "surpac-agent",
+  "version": "0.4.8",
+  "description": "Native Surpac2020 tools, local official help retrieval, semantic Java controls and optional isolated physical GUI.",
+  "author": {
+    "name": "Surpac Companion Team"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Surpac Agent",
+        "shortDescription": "Surpac tools for your Agent",
+        "longDescription": "Interactive geological modeling, drillhole database intake, interpretation string editing, and session companion for GEOVIA Surpac.",
+        "developerName": "Surpac Companion Team",
+        "category": "Scientific Research",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": "帮我处理这个 Surpac 项目：先检查输入和可用能力，再在工作副本中完成任务，交付真实文件和核验说明。"
+      }
+    }
+  }
+}

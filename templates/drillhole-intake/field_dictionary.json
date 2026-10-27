@@ -1,0 +1,149 @@
+{
+  "version": "2.2.0",
+  "description": "Standard drillhole data dictionary and Chinese column alias mapping for Surpac Companion intake",
+  "tables": {
+    "collar": {
+      "description": "Drillhole collar locations and total depths (开孔坐标与终孔深度)",
+      "required_fields": ["hole_id", "x", "y", "z", "max_depth"],
+      "optional_fields": ["hole_path", "drill_type"],
+      "fields": {
+        "hole_id": {
+          "type": "string",
+          "description": "Drillhole identifier (钻孔编号/孔号). Must preserve text formatting and leading zeros (e.g. '0001' != '1').",
+          "aliases": ["孔号", "钻孔号", "钻孔编号", "孔名", "hole_id", "holeid", "hole", "bmid", "drillhole"]
+        },
+        "x": {
+          "type": "float",
+          "description": "Easting coordinate (X坐标/东坐标). Finite number.",
+          "aliases": ["X", "X坐标", "东坐标", "经距", "easting", "east", "x_coord"]
+        },
+        "y": {
+          "type": "float",
+          "description": "Northing coordinate (Y坐标/北坐标). Finite number.",
+          "aliases": ["Y", "Y坐标", "北坐标", "纬距", "northing", "north", "y_coord"]
+        },
+        "z": {
+          "type": "float",
+          "description": "Elevation coordinate (Z坐标/孔口高程/标高). Finite number.",
+          "aliases": ["Z", "Z坐标", "高程", "孔口高程", "标高", "elevation", "elev", "rl", "z_coord"]
+        },
+        "max_depth": {
+          "type": "float",
+          "description": "Total drillhole depth (终孔深度/孔深). Finite number > 0.",
+          "aliases": ["孔深", "总孔深", "终孔深度", "终孔深", "孔长", "max_depth", "depth", "total_depth", "length", "eoh"]
+        },
+        "hole_path": {
+          "type": "string",
+          "description": "Optional trajectory description or hole path (钻孔设计用途/轨迹).",
+          "aliases": ["孔轨迹", "设计轨迹", "hole_path", "path"]
+        },
+        "drill_type": {
+          "type": "string",
+          "description": "Drilling method/type (钻探类型/工艺, e.g. DDH, RC).",
+          "aliases": ["钻孔类型", "钻探类型", "drill_type", "type"]
+        }
+      }
+    },
+    "survey": {
+      "description": "Drillhole deviation survey measurements (测斜数据)",
+      "required_fields": ["hole_id", "depth", "dip", "azimuth"],
+      "optional_fields": [],
+      "fields": {
+        "hole_id": {
+          "type": "string",
+          "description": "Drillhole identifier matching collar table.",
+          "aliases": ["孔号", "钻孔号", "钻孔编号", "hole_id", "holeid", "hole"]
+        },
+        "depth": {
+          "type": "float",
+          "description": "Downhole survey station depth in meters (测点深度). Finite number >= 0 and <= collar max_depth.",
+          "aliases": ["深度", "测点深度", "测深", "depth", "station", "distance"]
+        },
+        "dip": {
+          "type": "float",
+          "description": "Drillhole dip angle (倾角). Convention must be explicitly declared (Surpac default: -90 for vertical down, 0 for horizontal, +90 for vertical up).",
+          "aliases": ["倾角", "井斜角", "dip", "inclination"]
+        },
+        "azimuth": {
+          "type": "float",
+          "description": "Drillhole azimuth angle (方位角). In degrees [0, 360] clockwise from North.",
+          "aliases": ["方位角", "方位", "磁方位", "真方位", "azimuth", "azi", "bearing"]
+        }
+      }
+    },
+    "lithology": {
+      "description": "Lithological intervals and rock type codes (岩性分层数据)",
+      "required_fields": ["hole_id", "from", "to", "lithology"],
+      "optional_fields": ["sample_id"],
+      "fields": {
+        "hole_id": {
+          "type": "string",
+          "description": "Drillhole identifier matching collar table.",
+          "aliases": ["孔号", "钻孔号", "钻孔编号", "hole_id", "holeid", "hole"]
+        },
+        "from": {
+          "type": "float",
+          "description": "Interval top depth in meters (起始深度/从). Finite number >= 0.",
+          "aliases": ["从", "起始深度", "自", "深度自", "从(m)", "from", "start", "depth_from"]
+        },
+        "to": {
+          "type": "float",
+          "description": "Interval bottom depth in meters (终止深度/至). Finite number > from and <= collar max_depth.",
+          "aliases": ["至", "终止深度", "到", "深度至", "至(m)", "to", "end", "depth_to"]
+        },
+        "lithology": {
+          "type": "string",
+          "description": "Rock type code or description (岩性代码/地层名称).",
+          "aliases": ["岩性", "岩性代码", "岩石名称", "分层岩性", "地层", "lithology", "rock", "lith", "code"]
+        },
+        "sample_id": {
+          "type": "string",
+          "description": "Optional geological sample identifier (样号/岩心编号).",
+          "aliases": ["样号", "样品编号", "岩心编号", "sample_id", "sample"]
+        }
+      }
+    },
+    "assay": {
+      "description": "Assay sample intervals and laboratory geochemical grades (化验分析数据)",
+      "required_fields": ["hole_id", "sample_id", "from", "to"],
+      "optional_fields": ["grade_columns"],
+      "fields": {
+        "hole_id": {
+          "type": "string",
+          "description": "Drillhole identifier matching collar table.",
+          "aliases": ["孔号", "钻孔号", "钻孔编号", "hole_id", "holeid", "hole"]
+        },
+        "sample_id": {
+          "type": "string",
+          "description": "Sample identifier (样品编号/分析样号). Must preserve text formatting.",
+          "aliases": ["样号", "样品编号", "化验样号", "分析样号", "sample_id", "sample", "sampleid"]
+        },
+        "from": {
+          "type": "float",
+          "description": "Sample interval top depth in meters (起始深度/从). Finite number >= 0.",
+          "aliases": ["从", "起始深度", "自", "深度自", "从(m)", "from", "start", "depth_from"]
+        },
+        "to": {
+          "type": "float",
+          "description": "Sample interval bottom depth in meters (终止深度/至). Finite number > from and <= collar max_depth.",
+          "aliases": ["至", "终止深度", "到", "深度至", "至(m)", "to", "end", "depth_to"]
+        }
+      }
+    }
+  },
+  "conventions": {
+    "dip_conventions": {
+      "SURPAC_STANDARD": "Surpac default: -90 is vertical downward, 0 is horizontal, +90 is vertical upward",
+      "POSITIVE_DOWN": "Inspect-only: positive downward. Explicit conversion and verification are required before the native path. Zenith angles are not currently supported."
+    },
+    "azimuth_conventions": {
+      "AZIMUTH_0_360_CW": "0 to 360 degrees clockwise from geographic or grid North"
+    },
+    "rules": {
+      "zero_vs_empty": "Empty cell means missing/untested; 0.0 means measured zero. Do NOT convert empty to 0.0.",
+      "qualifiers": "<X denotes below analytical detection limit of X; >X denotes above upper limit. Preserved as qualified assay observations, never replaced with numeric approximations.",
+      "leading_zeros": "Hole and sample IDs such as '0001' must remain strings. Do not convert to integer 1.",
+      "density_and_qaqc": "Density and QAQC status cannot be fabricated. If missing in source files, explicitly state NOT_PROVIDED / NOT_EVALUABLE."
+    }
+  }
+}
