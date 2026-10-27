@@ -81,6 +81,8 @@ class SessionCommandTests(unittest.TestCase):
         self.assertFalse(inspected["reference_triangle_match_verified"])
         self.assertFalse(inspected["geological_validity_verified"])
         self.assertEqual(inspected["triangle_count"], 1)
+        exported = self.root / inspected["triangles_artifact"]
+        self.assertEqual(inspected["triangles_sha256"], hashlib.sha256(exported.read_bytes()).hexdigest())
         self.assertEqual(inspected["surface_area_3d"], .5)
         self.assertEqual(inspected["degenerate_triangles"], 0)
         self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), digest)

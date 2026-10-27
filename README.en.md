@@ -4,6 +4,8 @@ Connect GEOVIA Surpac 2020 to a local MCP-capable agent. Describe the task in ch
 
 [Download](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.4.8-private.1) · [Chinese guide](USER_GUIDE.md) · [Development](docs/DEVELOPMENT.md) · [中文](README.md)
 
+The current source is the 0.4.9 candidate; the linked GitHub installer remains the published 0.4.8 release. See [validation](docs/VALIDATION.md) for their respective scope.
+
 ## Features
 
 - Inspect drillhole tables and report field, depth, survey, and interval problems.

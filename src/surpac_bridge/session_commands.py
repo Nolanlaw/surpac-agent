@@ -263,18 +263,40 @@ def verify_geometry(expected: list[dict], actual: list[dict], tolerance: float =
             "attributes_and_order_verified": True}
 
 
+MAX_NATIVE_MESH_BYTES = 128 * 1024 * 1024
+
+
+def mesh_snapshot_bytes(path: Path) -> bytes:
+    """Bound the exact native CSV snapshot before parsing or hashing it."""
+    with Path(path).open("rb") as stream:
+        data = stream.read(MAX_NATIVE_MESH_BYTES + 1)
+    if len(data) > MAX_NATIVE_MESH_BYTES:
+        raise ValueError("Mesh CSV exceeds the 128 MiB snapshot limit")
+    return data
+
+
 def mesh_rows(path: Path) -> list[tuple]:
-    fields = [f"{axis}{vertex}" for vertex in range(3) for axis in "xyz"]
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        rows = []
-        for row in csv.DictReader(stream):
-            ids = tuple(int(row[k]) for k in ("object_id", "trisolation_id", "triangle_id"))
-            xyz = tuple(float(row[k]) for k in fields)
-            if not all(math.isfinite(v) for v in xyz):
-                raise ValueError("Mesh verification has non-finite coordinates")
-            rows.append(ids + xyz)
-            if len(rows) > 200000:
-                raise ValueError("Mesh exceeds this adapter's verified triangle limit")
+        return _mesh_rows_from_stream(stream)
+
+
+def mesh_rows_bytes(data: bytes) -> list[tuple]:
+    """Parse the exact byte snapshot whose digest is reported to callers."""
+    with io.StringIO(data.decode("utf-8-sig"), newline="") as stream:
+        return _mesh_rows_from_stream(stream)
+
+
+def _mesh_rows_from_stream(stream) -> list[tuple]:
+    fields = [f"{axis}{vertex}" for vertex in range(3) for axis in "xyz"]
+    rows = []
+    for row in csv.DictReader(stream):
+        ids = tuple(int(row[k]) for k in ("object_id", "trisolation_id", "triangle_id"))
+        xyz = tuple(float(row[k]) for k in fields)
+        if not all(math.isfinite(v) for v in xyz):
+            raise ValueError("Mesh verification has non-finite coordinates")
+        rows.append(ids + xyz)
+        if len(rows) > 200000:
+            raise ValueError("Mesh exceeds this adapter's verified triangle limit")
     if not rows:
         raise ValueError("Mesh verification CSV contains no triangles")
     return rows
@@ -448,7 +470,8 @@ class SessionCommands:
             exported = path / "native-triangles.csv"
             native = self._native("create_mesh", {"layer": layer, "input_path": str(path / source.name),
                 "export_path": str(exported)}, path)
-            triangles = mesh_rows(exported)
+            triangle_bytes = mesh_snapshot_bytes(exported)
+            triangles = mesh_rows_bytes(triangle_bytes)
             if not triangles:
                 raise ValueError("Native DTM reopening returned no triangles")
             bounds = {a: [math.inf, -math.inf] for a in "xyz"}
@@ -474,7 +497,8 @@ class SessionCommands:
                 raise ValueError("Source mesh changed during native inspection")
             return dict(inspection=dict(session_id=self.session_id, layer=layer, native_reopen_verified=True,
                 verification_mode="FIRST_NATIVE_INSPECTION_WITHOUT_REFERENCE_TRIANGLES", triangle_count=len(triangles),
-                triangles_artifact=exported.relative_to(self.project).as_posix(), bounds=bounds, paired_str_bounds=source_bounds,
+                triangles_artifact=exported.relative_to(self.project).as_posix(),
+                triangles_sha256=hashlib.sha256(triangle_bytes).hexdigest(), bounds=bounds, paired_str_bounds=source_bounds,
                 paired_str_metadata_note=paired_str_note,
                 surface_area_3d=area3d, summed_projected_xy_area=area_xy, degenerate_triangles=degenerate,
                 units="Current project coordinate units; no CRS/unit conversion inferred", reference_triangle_match_verified=False,
