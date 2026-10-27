@@ -23,7 +23,7 @@ You need Windows x64, a working Surpac 2020 installation with the relevant modul
 .\Install.ps1 --target 'D:\SurpacAgent' --surpac-executable 'D:\Surpac\x64\bin\surpac2.exe'
 ```
 
-The target contains generated configuration snippets for Codex, DSH, and other MCP clients. Merge the relevant entry into the client's configuration and reload it. Ask the agent to check the version and execution route; the server reports **0.4.8**. The bundle includes a private Python runtime, but not Surpac, its licence, or mine datasets.
+The target contains generated configuration snippets for Codex, DSH, and other MCP clients. Merge the relevant entry into the client's configuration and reload it. Ask the agent to check the version and execution route; the published installer above reports **0.4.8**. A candidate build may report a different version. The bundle includes a private Python runtime, but not Surpac, its licence, or mine datasets.
 
 Try asking: “Open this string file as a new working copy, produce a three-decimal summary, save it, and verify the saved file by reopening it.”
 

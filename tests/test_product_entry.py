@@ -73,6 +73,7 @@ class ProductInputs(unittest.TestCase):
         self.assertIn('surpac_controls_get_launch', names)
         self.assertIn('surpac_trace_mesh_ray', names)
         self.assertIn('surpac_trace_mesh_pixel', names)
+        self.assertIn('surpac_measure_xyz', names)
         self.assertIn('surpac_get_artifact_info', names)
         self.assertIn('surpac_stage_mesh_pair', names)
 

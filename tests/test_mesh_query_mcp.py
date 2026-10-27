@@ -11,7 +11,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools"), str(ROOT / "tests")]
-from mesh_query_mcp import PixelInput, RayInput, perform_pixel, perform_ray
+from mesh_query_mcp import PixelInput, RayInput, MeasureInput, perform_pixel, perform_ray, measure_xyz
 from test_view_ray import viewport
 
 
@@ -29,6 +29,16 @@ class Sessions:
 
 
 class MeshQueryTests(unittest.TestCase):
+    def test_distance_calculation_preserves_project_units_and_rejects_overflow(self):
+        a = [3.252126002105907, 0.0, 9.344178372332543]
+        b = [3.2291666666666643, 0.0, 9.375]
+        result = measure_xyz(MeasureInput(point_a=a, point_b=b))
+        self.assertAlmostEqual(result['distance_project_units'], 0.038433108329707436, places=14)
+        self.assertEqual(result['coordinate_reference'], 'SAME_CARTESIAN_PROJECT_UNITS_REQUIRED')
+        self.assertNotIn('metres', result)
+        with self.assertRaises(ValueError):
+            measure_xyz(MeasureInput(point_a=[1e308,0.,0.], point_b=[-1e308,0.,0.]))
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

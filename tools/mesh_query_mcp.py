@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import math
 from pathlib import Path
 from typing import Annotated
 
@@ -38,6 +39,24 @@ class PixelInput(BaseModel):
     expected_image_sha256: Sha256
     pixel: list[Coordinate] = Field(min_length=2, max_length=2)
     max_hits: int = Field(default=20, ge=1, le=200)
+
+
+class MeasureInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    point_a: list[Coordinate] = Field(min_length=3, max_length=3)
+    point_b: list[Coordinate] = Field(min_length=3, max_length=3)
+
+
+def measure_xyz(params: MeasureInput) -> dict:
+    """Calculate Cartesian separation without assuming a coordinate unit."""
+    delta = [b - a for a, b in zip(params.point_a, params.point_b)]
+    distance = math.dist(params.point_a, params.point_b)
+    if not all(math.isfinite(value) for value in delta) or not math.isfinite(distance):
+        raise ValueError("Coordinate difference is too large to represent")
+    return dict(point_a=params.point_a, point_b=params.point_b,
+                delta_xyz=delta, distance_project_units=distance,
+                coordinate_reference="SAME_CARTESIAN_PROJECT_UNITS_REQUIRED",
+                limitation="No CRS or linear unit is inferred; inputs must share a Cartesian basis")
 
 
 def _receipt(sessions, session_id: str, command_id: str, action: str) -> dict:
@@ -117,6 +136,11 @@ def perform_pixel(params: PixelInput, root, sessions) -> dict:
 
 def register(mcp, root: Path, sessions):
     hints = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+
+    @mcp.tool(name="surpac_measure_xyz", annotations=hints)
+    async def measure(params: MeasureInput) -> dict:
+        """Calculate the 3D Euclidean separation and XYZ difference between two points. Inputs must already share the same Cartesian project coordinate basis. Distance is in project units; no CRS, datum, metre unit or geographic distance is inferred. Read-only and does not run Surpac."""
+        return measure_xyz(params)
 
     @mcp.tool(name="surpac_trace_mesh_ray", annotations=hints)
     async def trace_ray(params: RayInput) -> dict:

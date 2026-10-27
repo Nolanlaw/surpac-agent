@@ -29,6 +29,8 @@ Generic intake and an independent deposit profile are separate routes. A generic
 
 Preserve leading-zero IDs, zero, missing values, qualifiers, actual element columns and row lineage. A technical row ID is not a laboratory sample ID; observation coverage is not measured EOH. Missing density, QAQC, structure, units, datum and north reference stay explicit. Coordinate conversion is not reprojection. Never choose conventions merely to clear a gate.
 
+For a reported 3D distance between two coordinates in the same Cartesian basis, use `surpac_measure_xyz` or another deterministic calculation, not mental arithmetic. State project units unless a source establishes a physical unit; do not apply Euclidean distance to geographic degrees or incompatible coordinate bases.
+
 ## Independent deposit: inspect through report
 
 1. Inspect headers and provenance. Use surpac_inspect_deposit with exact source-column mappings, declared element units and source-supported length/dip/azimuth conventions. Use source_unit for an unverified grade unit and UNKNOWN where the schema permits it. Required unknown conventions must be resolved from sources, not guessed.

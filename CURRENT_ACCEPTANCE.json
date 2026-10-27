@@ -1,6 +1,6 @@
 {
   "version": "0.4.9",
-  "distribution": "0.4.9-local-candidate.2",
+  "distribution": "0.4.9-local-candidate.3",
   "scope": "Windows x64, Surpac 2020; engineering release",
   "desktop_0_4_8_baseline": {
     "Codex": "Original desktop chat: native OBJECT REPORT, verified saved solid and independent output checks",
@@ -10,12 +10,13 @@
   "native_mesh_0_4_9": "Synthetic DTM/STR copied and natively reopened; 44 triangles exported; analytic vertical ray intersects at Z=10 and Z=0",
   "codex_cli_0_4_9": "Fresh natural-language task combined artifact fingerprints, native work copy, DTM inspection, camera, screenshot and orthographic pixel-ray candidates; not an existing desktop chat",
   "dsh_headless_0_4_9": "Fresh DSH natural-language task produced native screenshot and ray hits; independently checked triangles and corrected the report's mislabeled ray-origin distances",
+  "dsh_headless_followup": "Another fresh task returned a verified nearest hit; an independently recalculated comparison distance and its unestablished unit were corrected separately",
   "desktop_0_4_9": "NOT_VERIFIED",
   "private_desktop_window_message": "One directed nonphysical click experiment queued but native point selection did not complete; GUI selection not established",
   "privacy_revision": "Original course source location unrecorded; project-local copy root retained",
   "installer_revision": "Bounded retry for transient Windows directory sharing conflicts",
   "tests": {
-    "selected_source_suite": 314,
+    "selected_source_suite": 315,
     "failures": 0,
     "errors": 0
   },
