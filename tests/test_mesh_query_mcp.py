@@ -35,6 +35,7 @@ class MeshQueryTests(unittest.TestCase):
         result = measure_xyz(MeasureInput(point_a=a, point_b=b))
         self.assertAlmostEqual(result['distance_project_units'], 0.038433108329707436, places=14)
         self.assertEqual(result['coordinate_reference'], 'SAME_CARTESIAN_PROJECT_UNITS_REQUIRED')
+        self.assertEqual(result['axis_orientation'], 'NOT_PROVIDED')
         self.assertNotIn('metres', result)
         with self.assertRaises(ValueError):
             measure_xyz(MeasureInput(point_a=[1e308,0.,0.], point_b=[-1e308,0.,0.]))

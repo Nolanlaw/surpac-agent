@@ -1,6 +1,6 @@
 {
   "version": "0.4.9",
-  "distribution": "0.4.9-local-candidate.3",
+  "distribution": "0.4.9-local-candidate.4",
   "scope": "Windows x64, Surpac 2020; engineering release",
   "desktop_0_4_8_baseline": {
     "Codex": "Original desktop chat: native OBJECT REPORT, verified saved solid and independent output checks",

@@ -56,7 +56,8 @@ def measure_xyz(params: MeasureInput) -> dict:
     return dict(point_a=params.point_a, point_b=params.point_b,
                 delta_xyz=delta, distance_project_units=distance,
                 coordinate_reference="SAME_CARTESIAN_PROJECT_UNITS_REQUIRED",
-                limitation="No CRS or linear unit is inferred; inputs must share a Cartesian basis")
+                axis_orientation="NOT_PROVIDED",
+                limitation="No CRS, linear unit or axis direction is inferred; inputs must share a Cartesian basis")
 
 
 def _receipt(sessions, session_id: str, command_id: str, action: str) -> dict:
@@ -139,7 +140,7 @@ def register(mcp, root: Path, sessions):
 
     @mcp.tool(name="surpac_measure_xyz", annotations=hints)
     async def measure(params: MeasureInput) -> dict:
-        """Calculate the 3D Euclidean separation and XYZ difference between two points. Inputs must already share the same Cartesian project coordinate basis. Distance is in project units; no CRS, datum, metre unit or geographic distance is inferred. Read-only and does not run Surpac."""
+        """Calculate the 3D Euclidean separation and XYZ difference between two points. Inputs must already share the same Cartesian project coordinate basis. Distance is in project units; no CRS, datum, metre unit, axis direction or geographic distance is inferred. Do not call negative X west or positive Z up unless a source establishes the directions. Read-only and does not run Surpac."""
         return measure_xyz(params)
 
     @mcp.tool(name="surpac_trace_mesh_ray", annotations=hints)
