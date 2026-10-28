@@ -1,20 +1,197 @@
 {
-  "version": "0.4.8",
-  "distribution": "0.4.8-private.1",
+  "version": "0.4.10",
+  "distribution": "0.4.10-local-candidate.1",
   "scope": "Windows x64, Surpac 2020; engineering release",
-  "desktop": {
+  "desktop_0_4_8_baseline": {
     "Codex": "Original desktop chat: native OBJECT REPORT, verified saved solid and independent output checks",
     "DSH": "Original desktop chat: native string summary, save and actual saved-file reopen; 9 points and D1-D100 verified"
   },
   "native_section": "A3 native DWF and STR verified through a fresh native reopen",
+  "native_mesh_0_4_9": "Synthetic DTM/STR copied and natively reopened; 44 triangles exported; analytic vertical ray intersects at Z=10 and Z=0",
+  "codex_cli_0_4_9": "Fresh natural-language task combined artifact fingerprints, native work copy, DTM inspection, camera, screenshot and orthographic pixel-ray candidates; not an existing desktop chat",
+  "dsh_headless_0_4_9": "Fresh DSH natural-language task produced native screenshot and ray hits; independently checked triangles and corrected the report's mislabeled ray-origin distances",
+  "dsh_headless_followup": "Another fresh task returned a verified nearest hit; an independently recalculated comparison distance and its unestablished unit were corrected separately",
+  "desktop_0_4_9": "PARTIAL: original DSH .5 measurement task VERIFIED; Codex .5 process connected, new tool invocation pending user-deferred client reload after project filter repair.",
+  "measurement_report_0_4_9_5": {
+    "source_delta_tests": 24,
+    "source_delta_failures": 0,
+    "source_stdio_mcp": "PASS: 92 tools; create, saved-byte verification, tamper rejection and exact restoration",
+    "dsh_headless": "PASS for measurement values, unknown physical units, unknown axis directions and saved report",
+    "dsh_commentary_correction": "reused:false came from creation, not from the verification response; original final text retained",
+    "desktop_chat": {
+      "DSH": "VERIFIED: original desktop session turn 9; create, original-input SHA verification and actual report file read; Main independent verification passed",
+      "Codex": "PENDING_USER_DEFERRED_REOPEN"
+    }
+  },
+  "sandbox_gui_20261028": {
+    "state": "BLOCKED_BY_GUEST_APPLICATION_CONTROL",
+    "executable_signature": "HashMismatch",
+    "events": [
+      3077,
+      3089
+    ],
+    "physical_pick_and_drag": "NOT_VERIFIED",
+    "diagnostic_vm_stopped": true,
+    "security_policy_modified": false,
+    "clean_installer_followup": {
+      "outer_msi_authenticode": "Valid",
+      "product_version": "7.2.22022.0",
+      "blocked_component": "SurpacSetupCustomActions.dll",
+      "action": "UnzipComponents",
+      "policy": "VerifiedAndReputableDesktop",
+      "code_integrity_event": 3077,
+      "correlated_signature_event": 3089,
+      "total_signature_count": 0,
+      "msi_error": 1723,
+      "msi_exit_code": 1603,
+      "state": "BLOCKED_BY_GUEST_APPLICATION_CONTROL",
+      "diagnostic_vm_stopped": true,
+      "online_comparison": {
+        "state": "BLOCKED_BY_THE_SAME_UNSIGNED_COMPONENT",
+        "msi_exit_code": 1603,
+        "msi_error": 1723,
+        "blocked_component": "SurpacSetupCustomActions.dll",
+        "blocked_component_flat_sha256": "19FC5B02A591B86D4FE07ECB5BF31318AE91407525D159A2CB496506ABF85BFD",
+        "code_integrity_events": [
+          3077,
+          3089
+        ],
+        "network_probe_http_status": 200,
+        "cloud_reputation_decision": "NOT_INDEPENDENTLY_OBSERVED",
+        "guest_policy_hashes_unchanged": true,
+        "installed_executables": 0,
+        "diagnostic_vm_stopped_and_absent_from_list": true,
+        "earlier_invalid_path_attempt": "Error 1324; corrected the Windows path before evaluating the online installation. Original failure retained."
+      },
+      "required_next_input": "Vendor-supported Surpac 2020 media or deployment that is accepted by the unchanged guest policy; guest licence remains unverified"
+    }
+  },
+  "private_desktop_window_message": "One directed nonphysical click experiment queued but native point selection did not complete; GUI selection not established",
   "privacy_revision": "Original course source location unrecorded; project-local copy root retained",
   "installer_revision": "Bounded retry for transient Windows directory sharing conflicts",
   "tests": {
-    "selected_source_suite": 262,
+    "scope": "2026-10-28 .5 full source suite after explicit UTF-8 decoding in the helper-import test",
+    "selected_source_suite": 326,
     "failures": 0,
-    "errors": 0
+    "errors": 0,
+    "default_locale_section_suite": 11,
+    "initial_full_run": "326 tests; one helper-import test failed because UTF-8 child output was decoded using the parent Windows locale. Original failure retained; no assertion weakened.",
+    "historical_0_4_9_4_passed": 315
+  },
+  "original_chat_observation_20261028": {
+    "Codex_current_call": "0.4.9-local-candidate.5 / 92 advertised tools after user restart; current turn exposes 85 bindings",
+    "DSH_last_recorded_call": "2026-10-28 original desktop turn 9: 0.4.9-local-candidate.5, 92 tools; measurement report saved and verified",
+    "new_desktop_acceptance": "DSH VERIFIED for .5 measurement; Codex new tool invocation pending",
+    "DSH_window_observed_during_environment_diagnosis": true,
+    "DSH_persistence_last_modified": "2026-10-27T15:30:18.318Z",
+    "project_tool_filter_repair": {
+      "old_count": 85,
+      "new_count": 92,
+      "project_configs": 2,
+      "added_only_advertised_missing_tools": true,
+      "unrelated_fields_unchanged": true,
+      "server_runtime_changed": false,
+      "global_config_written_by_this_agent": false,
+      "new_tool_original_chat_invocation": "PENDING_HOST_TOOL_DIRECTORY_REFRESH"
+    }
+  },
+  "protected_configuration_check_20261028": "Final check after normal-user Setup trial and owned Sandbox shutdown: all eight tracked files match pre-run SHA-256",
+  "immutable_distribution_note": "The .5 ZIP and installed manifests retain their original hashes. This source validation record includes later evidence; unchanged report runtime files were compared with both installations. See docs/VALIDATION.md.",
+  "provided_media_check_20261028": {
+    "normal_msi_bytes": 738504704,
+    "normal_msi_sha256": "0c86f5ba04ff3e09f9075fa2b7e6a3e1e83f4aad745d53cfbc2b390d754a6a39",
+    "matches_previously_tested_msi": true,
+    "authenticode_of_identical_msi": "Valid",
+    "new_installation_attempt": false,
+    "archive_members_executed": false,
+    "source_zip_rehashed_unchanged": true,
+    "temporary_nested_archive_removed_bytes": 817746776,
+    "result": "User-provided ZIP contains the same MSI already blocked in offline and online Sandbox tests; it does not provide a different installer revision. Only the generated temporary RAR was removed. Original desktop acceptance remains pending."
   },
   "human_trial": "DEFERRED_BY_USER",
   "external_machine": "NOT_VERIFIED",
-  "data_missingness": "Density, QAQC, geology and unstated units remain unknown when absent"
+  "data_missingness": "Density, QAQC, geology and unstated units remain unknown when absent",
+  "normal_guest_setup_20261028": {
+    "state": "BLOCKED_BY_UNSIGNED_VENDOR_COMPONENT_AFTER_NORMAL_SETUP",
+    "host": {
+      "os": "Windows 11 Pro 26H2 26300.9711",
+      "sac": "Off",
+      "policy_enforced": false
+    },
+    "guest": {
+      "os": "Windows 11 Enterprise 24H2 26100.9711",
+      "sac_registry_state": 1,
+      "normal_interactive_session": 1
+    },
+    "system_catalog_repair": {
+      "scope": "one existing genuine Microsoft catalog in disposable guest",
+      "automatic_signature_after": "Valid",
+      "security_policy_unchanged": true,
+      "guest_discarded": true
+    },
+    "vendor_setup": {
+      "signature": "Valid",
+      "normal_homepage_displayed": true,
+      "actual_guest_install_click": true,
+      "host_input_used": false
+    },
+    "blocked_component": "SurpacSetupCustomActions.dll",
+    "blocked_flat_sha256": "19FC5B02A591B86D4FE07ECB5BF31318AE91407525D159A2CB496506ABF85BFD",
+    "block_records": [
+      95,
+      91
+    ],
+    "signature_counts": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "product_registered": false,
+    "physical_pick_and_drag": "NOT_VERIFIED",
+    "diagnostic_vm_stopped": true,
+    "instances_after_stop": 0,
+    "protected_host_files_matched": 8,
+    "msi_administrative_image_executed": false,
+    "acceptance_contract_unchanged": true,
+    "evidence_location": "Local sandbox-report-fix/environment-diff; not included as raw host logs in distribution"
+  },
+  "protected_configuration_after_user_restart": "Before restart, all 8 matched. At project filter repair: 6 untouched files still match, 1 project configuration intentionally changed, 1 global Codex file drifted outside these writes and was preserved. Parent project filter also updated with all other fields unchanged.",
+  "dsh_original_desktop_0_4_9_5": {
+    "state": "VERIFIED",
+    "turn": 9,
+    "report_id": "dsh-original-measurement-05-01",
+    "input_sha256": "ff29158247520e97cbc999a4891b98aea1a10841f6d6bec585daed7d96773cd0",
+    "report_sha256": "e2682073fe5564ebf18362dca6644d187a7bb517d7711513ef2e0f7860b1d3a0",
+    "distance_project_units": 0.038433108329707436,
+    "physical_unit": "NOT_PROVIDED",
+    "axis_orientation": "NOT_PROVIDED",
+    "actual_mcp_create_and_verify": true,
+    "actual_saved_report_read": true,
+    "independent_verification": true,
+    "new_native_surpac_model_or_gui_task": false,
+    "evidence": "Local sandbox-report-fix/dsh-original-desktop-05-evaluation.json; raw host session not distributed",
+    "session_identity": "Retained in local task evidence only, excluded from distribution"
+  },
+  "viewport_editing_0_4_10": {
+    "state": "VERIFIED_NATIVE_ENGINEERING_FLOW",
+    "orthographic_vertex_addressing": true,
+    "main_native_point_trial": true,
+    "model_native_segment_trial": true,
+    "source_suite_tests": 342,
+    "source_suite_failures": 0,
+    "model_provider": "Gemini 3.8 Flash High",
+    "model_tool_calls": "Scoped MCP only; model chose sequence and schemas; no new macro or implementation generated",
+    "model_composition": "VERIFIED_WITH_INDEPENDENT_SAVED_FILE_CHECK",
+    "source_files_preserved": true,
+    "descriptions_D1_D100_preserved": true,
+    "host_physical_input": false,
+    "native_saved_coordinate_rounding_project_units": 0.000036450231572837666,
+    "saved_screen_y_shift_pixels": -20.0026416700033,
+    "physical_unit": "NOT_PROVIDED",
+    "precision_wording": "Fresh model task consumed persistence and corrected the lossless-coordinate claim; prior text retained as local evidence",
+    "existing_desktop_chat_new_revision": "NOT_YET_RELOADED",
+    "prior_desktop_evidence": "REUSED_UNCHANGED_BASELINE",
+    "evidence_scope": "Synthetic engineering geometry. Original .5 DSH and .4.8 Codex acceptances remain separate historical evidence."
+  }
 }

@@ -22,10 +22,14 @@ from surpac_bridge.execution_environment import require_isolated_gui
 
 INSTRUCTIONS="""Use these tools from the user's existing chat. No Companion panel is required.
 First inspect capabilities relevant to the request. Stage explicitly selected external input files with surpac_stage_inputs; preserve originals. Use returned project-relative paths, inspect CSV/XLSX fields, unit/dip/north conventions and source evidence. Never infer missing density, QAQC, lab IDs, survey, geology or assay units. Unknown means unknown.
+For an external DTM with its same-named STR, use surpac_stage_mesh_pair to copy both together while preserving their filenames. For an existing project artifact, use surpac_get_artifact_info to obtain its SHA256 and paired STR fingerprint without a shell. Neither step by itself proves native geometry validity.
+When reporting a three-dimensional separation calculated from two XYZ coordinates in the same Cartesian basis, use surpac_measure_xyz or another deterministic calculation; do not estimate by mental arithmetic. For a delivered measurement report, use surpac_report_measurement, then surpac_verify_measurement_report with its original input_sha256, and deliver the verified artifact or its exact report_text. The saved Markdown, calculation JSON and receipt are checked against deterministic recomputation, so unknown units and axis directions cannot be rewritten in an accepted report. Do not replace this artifact with model-written numerical prose. Report project units unless a source establishes the physical unit. Do not describe a negative X change as west or a positive Z change as up without a sourced axis convention. Do not use this Euclidean calculation as a geographic distance or if the coordinate bases differ. This verification does not validate arbitrary surrounding chat text or the provenance of caller-supplied coordinates.
 For a newly opened work copy, use returned native_file_input (Location input, ID1) when invoking file tools. working_input_artifact is the byte-preserved source copy in the owned directory. Do not copy files with host filesystem tools merely to satisfy Location/ID naming; older sessions without native_file_input retain their original filename and must be reconciled separately.
 Independent deposits compose inspect -> plan -> exact-plan submit -> reconcile -> report. Updates create a new source-bound profile from disjoint new holes and/or explicit unambiguous reassay rows; rebuild a separate native model and compare versions. Never invent laboratory identity or EOH. A sourced closed mesh or an explicitly correlated single-lens contact interpretation is required; geometry is not inferred from grades alone. Finite native IDW and spherical ordinary kriging accept declared scenarios, including axis-aligned anisotropy. An ordinary-kriging variogram must have explicit evidence/nomination, range, total sill and nugget fraction; it is never silently fitted or called optimal. Source-bound sections export STR and run native AUTOPLOT in a dedicated process; reconcile before reporting completion. No arbitrary rotated fabric or unrestricted expert commands. Source_unit is never percent. No density-based tonnage or contained metal is inferred.
 For live geometry discover and bind the explicit native PID, open an existing staged STR work copy, or create native point/polyline objects from explicitly supplied local-metre coordinates. Generated geometry is user-supplied or synthetic, not measured geological observations. Re-read current objects and digests, preview the advertised move/extend/translate/rotate/reverse/insert/remove operation, apply only that exact candidate, then save and reopen. Rotation needs its explicit axis, signed angle and XYZ pivot. Restore creates a branch retaining later work. Compose typed steps using task tools where available. No arbitrary Tcl or shell injection.
 Locate points/segments/strings with surpac_query_geometry using native IDs, XYZ proximity/bounds and exact description values. It reads all geometry, supplies a fresh edit target, and leaves native selection unchanged. point_index is local to its segment, always paired with string_id and segment_index. Use expect_count for a unique intended match and expected_digest on later pages. Query coordinates use the declared project basis, without inferring units/CRS.
+For a DTM, first use surpac_inspect_mesh_artifact on an explicit source copy. surpac_trace_mesh_ray then finds intersections in its SHA-bound native triangle snapshot. surpac_trace_mesh_pixel combines the same snapshot with an orthographic capture from the same session, returning candidates along the view ray. Hit distances are measured from the computed ray origin just before the mesh bounds, not from the camera. Check all hits and truncation: SclGetId triangle IDs are not SclSelectTriangle's zero-based indices. Snapshots may differ from the current model; layer visibility, clipping, occlusion, native selection and geological correctness are not established by this query.
+To edit a String vertex addressed in the native image, capture with layer and expected_digest, then use surpac_query_view_vertices with the exact capture ID/image SHA and original image pixel. Inspect overlapping candidates rather than silently picking the first. Compose surpac_preview_change with operation=drag_point_in_view, the chosen segment-local identity, the same capture proof, end_pixel and an explicit VIEW_PLANE/X/Y/Z/XY/YZ/XZ constraint. The candidate is created in native Surpac and read back before apply; save_copy reopens the actual export. This does not send physical input or change GUI selection. The conversion uses project coordinate units and retains locked coordinates, descriptions and closing vertices. A view-based geometric address does not establish visibility through other layers or clipping.
 See the actual native 3D viewport with surpac_capture_view: it returns Surpac-rendered PNG pixels, their SHA and native camera frame, without Java controls, physical input or Sandbox. A new command ID creates a new snapshot; reusing the same ID returns its original image. Use surpac_read_image_artifact for a previously generated source-hash-bound PNG, including native plot/statistics images. These images are visual evidence, not actionable host GUI observations or geometry/grade validation. Preserve scientific unknowns and verify actual data separately.
 For a task not wrapped by a domain tool, search installed official help and surpac_function_catalog. For a table or new parameter, read the exact command example, then query its canonical function name with parameter_source={document_id,source_sha256}; use the returned parameter_schema. Invoke surpac_function_open with literal parameters/tables, ordered lists of repeated forms and the same source. mode=apply submits explicit supplied values without mouse input; omitted known forms remain interactive. No arbitrary Tcl/script input. Observe any actual form, reconcile function_get, then end controls and verify native objects/save/reopen before continuing. The registry includes native functions without stored fields. Agent composition is not limited to saved recipes. DIGITISER uses the current native plane/elevation: inspect actual XYZ and do not assume table objectz is final Z. A saved file preserves the native result, which must also match the requested geometry. Do not guess enum values from a field name. File tools can append an ID to a Location; use the official naming rule and inspect actual outputs. Physical input remains an optional isolated-environment fallback, never a requirement for native/semantic work.
 Attribute preservation: native SMOOTH STRINGS was observed clearing D1-D100 on every vertex of the processed string. The official CONTOUR SMOOTH retain option copies the first description to the whole segment; it does not preserve distinct per-point IDs. For straight-line densification with unique original descriptions, use native point insertion on a fresh source-bound copy, deriving midpoints from actual native endpoints and preserving original vertices/fields. Generated points are interpolated, not observations; do not invent descriptions. Save/reopen checks compare the current layer with persisted data, not with the pre-edit original. Compare all original point descriptions separately.
@@ -51,6 +55,90 @@ class StageInput(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
     batch_id: str=Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$')
     files: dict[Annotated[str,Field(pattern=r'^[a-z][a-z0-9_]{0,39}$')],str]=Field(min_length=1,max_length=24,description='Meaning -> explicitly selected absolute file path. CSV/XLSX drillhole tables, ASCII STR, STL or mesh CSV. Original bytes stay unchanged.')
+
+class ArtifactInfoInput(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    artifact: str=Field(min_length=1,max_length=512)
+
+class MeshPairStageInput(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    batch_id: str=Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$')
+    dtm_path: str=Field(min_length=1,max_length=1024)
+
+def artifact_info(params: ArtifactInfoInput, root: Path=ROOT):
+    root=Path(root).resolve()
+    relative=Path(params.artifact)
+    if relative.is_absolute() or not relative.parts or '..' in relative.parts or relative.parts[0] not in {'runs','deliverables'}:
+        raise ValueError('Choose a project-relative artifact under runs or deliverables')
+    path=(root/relative).resolve(strict=True)
+    allowed=(root/relative.parts[0]).resolve()
+    if not allowed.is_relative_to(root) or not path.is_relative_to(allowed) or not path.is_file():
+        raise ValueError('Artifact path is outside its project or is not a file')
+    def metadata(file):
+        before=file.stat()
+        checksum=sha(file)
+        after=file.stat()
+        if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
+            raise ValueError('Artifact changed while calculating its SHA256')
+        return dict(artifact=file.relative_to(root).as_posix(),sha256=checksum,size_bytes=after.st_size)
+    result=metadata(path)
+    result.update(scope='PROJECT_ARTIFACT',geometry_or_geological_validity_verified=False)
+    if path.suffix.lower()=='.dtm':
+        companion=path.with_suffix('.str')
+        if companion.is_file():
+            companion=companion.resolve(strict=True)
+            if not companion.is_relative_to(allowed):
+                raise ValueError('Paired STR resolves outside the selected project area')
+            result['paired_str']=metadata(companion)
+        else:
+            result['paired_str']=None
+    return result
+
+def stage_mesh_pair(params: MeshPairStageInput, root: Path=ROOT):
+    root=Path(root).resolve()
+    original=Path(params.dtm_path)
+    if not original.is_absolute() or original.suffix.lower()!='.dtm':
+        raise ValueError('Select an absolute DTM path')
+    original=original.resolve(strict=True)
+    companion=original.with_suffix('.str').resolve(strict=True)
+    if not original.is_file() or not companion.is_file() or companion.parent!=original.parent:
+        raise ValueError('The DTM and same-named STR must be regular files in one directory')
+    if original.stat().st_size+companion.stat().st_size>512*1024*1024:
+        raise ValueError('Selected DTM/STR pair exceeds 512 MiB')
+    directory=root/'runs/input-batches'/params.batch_id
+    if not directory.resolve().is_relative_to(root/'runs/input-batches'):
+        raise ValueError('Mesh batch directory escapes this installation')
+    sources=(original,companion)
+    source_hashes={p.name:sha(p) for p in sources}
+    receipt_path=directory/'receipt.json'
+    if directory.exists():
+        if not receipt_path.is_file():
+            raise ValueError('An unfinished batch exists; preserve it and use a new batch ID')
+        old=json.loads(receipt_path.read_text(encoding='utf8'))
+        if old.get('schema')!='surpac-mesh-pair/v1' or old.get('source_path')!=str(original) \
+                or old.get('source_hashes')!=source_hashes:
+            raise ValueError('Existing mesh batch or source changed; use a new batch ID')
+        for key in ('dtm','paired_str'):
+            item=old[key]
+            target=(root/item['artifact']).resolve()
+            if not target.is_relative_to(directory.resolve()) or not target.is_file() or sha(target)!=item['sha256']:
+                raise ValueError('Existing mesh batch copy changed; use a new batch ID')
+        return dict(old,reused=True)
+    directory.mkdir(parents=True,exist_ok=False)
+    copies=[]
+    for source in sources:
+        target=directory/source.name
+        with source.open('rb') as src,target.open('xb') as dst:
+            shutil.copyfileobj(src,dst)
+        if sha(source)!=source_hashes[source.name] or sha(target)!=source_hashes[source.name]:
+            raise ValueError('Mesh source changed during copying; preserve the unfinished batch')
+        copies.append(dict(artifact=target.relative_to(root).as_posix(),sha256=source_hashes[source.name],size_bytes=target.stat().st_size))
+    receipt=dict(schema='surpac-mesh-pair/v1',batch_id=params.batch_id,source_path=str(original),
+                 source_hashes=source_hashes,dtm=copies[0],paired_str=copies[1],originals_preserved=True,
+                 native_reopen_verified=False,reused=False)
+    with receipt_path.open('x',encoding='utf8') as stream:
+        json.dump(receipt,stream,ensure_ascii=False,indent=2,allow_nan=False)
+    return receipt
 
 def stage_files(params: StageInput, root: Path=ROOT):
     directory=root/'runs/input-batches'/params.batch_id
@@ -98,7 +186,7 @@ def stage_files(params: StageInput, root: Path=ROOT):
 async def capabilities() -> dict:
     """Inspect the current installation and advertised product scope, without opening Surpac. File presence is not a licence or module check."""
     exe=surpac_executable(ROOT)
-    return dict(product='Surpac Agent',version='0.4.8',root=str(ROOT),
+    return dict(product='Surpac Agent',version='0.4.10',build='0.4.10-local-candidate.1',root=str(ROOT),
         execution_boundary=require_isolated_gui(ROOT) if (ROOT/'execution.local.json').is_file() else {'mode':'native_host_private_desktop','host_input_enabled':False,'sandbox_required':False},
         python=str(scientific_python(ROOT)),surpac_executable=str(exe),surpac_present=exe.is_file(),
         executable_sha256=await asyncio.to_thread(sha,exe) if exe.is_file() else None,
@@ -106,7 +194,7 @@ async def capabilities() -> dict:
         tool_arguments='Tools with a params argument require exactly one params object. Use the advertised input schema; do not guess file_path or edit adapter source.',
         open_copy_example={'params':{'run_id':'a-fresh-launch-id','artifact':'runs/input-batches/your-batch/your-file.str'}},
         string_description_support='D1-D100, documented total512-character description limit; original bytes retained and nonempty fields checked. Never strip fields to bypass a refusal.',
-        supported=['native_3d_viewport_inline_png','source_hash_bound_image_artifact_readback','installed_official_help_retrieval','java_semantic_window_controls','observed_combo_list_and_popup_selection','source_bound_native_form_discovery_and_interactive_open','source_bound_native_parameter_tables','ordered_repeated_native_forms','explicit_native_parameter_apply','installed_english_and_chinese_command_registry_discovery','native_geometry_query_by_identity_proximity_bounds_and_description','native_view_presets_and_explicit_camera_frame','input_copy_csv_xlsx_str_stl','drillhole_qc_normalization','native_session_and_interpretation','native_point_polyline_drawing','segment_translation_rotation_reversal','vertex_insertion_removal','typed_finite_composition','closed_single_body_or_contact_hypothesis','native_database_desurvey_solids_block_model','idw','spherical_ordinary_kriging','axis_aligned_anisotropy','grouped_fixed_parameter_validation','sample_cap_sensitivity','new_holes_and_explicit_reassay_profile_version','source_bound_version_comparison_and_exact_cell_deltas','source_bound_native_section_and_dwf','native_xy_terrain_dtm_breaklines_and_contours','source_bound_cutoff_block_reports','explicit_per_cell_density_engineering_reports'],
+        supported=['object_bound_view_vertex_addressing','constrained_view_point_and_segment_edits','native_3d_viewport_inline_png','snapshot_bound_native_mesh_ray_queries','orthographic_snapshot_pixel_mesh_candidates','project_artifact_fingerprints','paired_dtm_str_input_copy','source_hash_bound_image_artifact_readback','installed_official_help_retrieval','java_semantic_window_controls','observed_combo_list_and_popup_selection','source_bound_native_form_discovery_and_interactive_open','source_bound_native_parameter_tables','ordered_repeated_native_forms','explicit_native_parameter_apply','installed_english_and_chinese_command_registry_discovery','native_geometry_query_by_identity_proximity_bounds_and_description','native_view_presets_and_explicit_camera_frame','input_copy_csv_xlsx_str_stl','drillhole_qc_normalization','native_session_and_interpretation','native_point_polyline_drawing','segment_translation_rotation_reversal','vertex_insertion_removal','typed_finite_composition','closed_single_body_or_contact_hypothesis','native_database_desurvey_solids_block_model','idw','spherical_ordinary_kriging','axis_aligned_anisotropy','grouped_fixed_parameter_validation','sample_cap_sensitivity','new_holes_and_explicit_reassay_profile_version','source_bound_version_comparison_and_exact_cell_deltas','source_bound_native_section_and_dwf','native_xy_terrain_dtm_breaklines_and_contours','source_bound_cutoff_block_reports','explicit_per_cell_density_engineering_reports'],
         not_implemented=['unrestricted_Surpac_commands','arbitrary_rotated_anisotropy','nested_or_nonspherical_variograms','automatic_optimal_variogram_fit','arbitrary_multilens_or_fault_interpretation','automatic_density_estimation','resource_or_reserve_certification'],
         native_configuration_isolation='New owned sessions, model jobs and plot jobs use per-run SSI_ETC/SSI_PROFILES startup logicals. Pre-existing user windows retain their own startup settings; the bridge does not close them.',
         no_global_configuration_writes=True,originals_preserved=True)
@@ -115,6 +203,16 @@ async def capabilities() -> dict:
 async def stage_inputs(params: StageInput) -> dict:
     """Copy selected external project inputs into a fresh hash-checked batch. Returns paths for subsequent intake/model tools; never edits original files or guesses their meanings."""
     return await asyncio.to_thread(stage_files,params)
+
+@mcp.tool(name='surpac_get_artifact_info',annotations=hints(True))
+async def get_artifact_info(params: ArtifactInfoInput) -> dict:
+    """Read SHA256 and size for one explicitly selected project-relative file under runs/ or deliverables/. For a DTM also report its same-named STR and fingerprint if present. Use before inspect_mesh_artifact when the source hash is not already known; no terminal needed. Does not validate geological content or mutate the file."""
+    return await asyncio.to_thread(artifact_info,params)
+
+@mcp.tool(name='surpac_stage_mesh_pair',annotations=hints(False))
+async def stage_pair(params: MeshPairStageInput) -> dict:
+    """Copy one explicitly selected absolute DTM and its same-named STR into a fresh project batch, preserving filenames, hashes and originals. Returns project-relative paths and SHA256. The DTM may contain a filename reference, so never rename the pair or edit its header. Native compatibility must still be checked by inspect_mesh_artifact; no geological validity is inferred."""
+    return await asyncio.to_thread(stage_mesh_pair,params)
 
 @mcp.resource('surpac://workflow',mime_type='text/markdown')
 def workflow() -> str:
@@ -158,6 +256,8 @@ from native_functions_mcp import register as register_native_functions
 native_functions_service=register_native_functions(mcp,ROOT,java_controls_service)
 from geometry_query_mcp import register as register_geometry_query
 register_geometry_query(mcp,session_service)
+from mesh_query_mcp import register as register_mesh_query
+register_mesh_query(mcp,ROOT,session_service)
 from native_capture_mcp import register as register_native_capture
 register_native_capture(mcp,ROOT,session_service)
 from gui_mcp_tools import register as register_gui

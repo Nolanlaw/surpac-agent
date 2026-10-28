@@ -87,7 +87,7 @@ class TestSectionAnnotations(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'columns.str'
             write_native_string(path, rows)
-            self.assertEqual(verify_geometry(rows, read_native_string(path))['max_xyz_error_m'], 0)
+            self.assertEqual(verify_geometry(rows, read_native_string(path))['max_xyz_error_project_units'], 0)
 
     def test_trajectory_interpolation_piecewise_linear(self):
         # Trajectory check points: depth 0 at (100, 200, 50), depth 100 at (100, 200, -50)

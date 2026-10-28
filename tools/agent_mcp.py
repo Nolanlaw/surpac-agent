@@ -132,7 +132,7 @@ class AgentMCP(FastMCP):
         return listed
 
     def status(self):
-        return dict(schema="surpac-execution-routing/v1", version="0.4.8", mode="native_first",
+        return dict(schema="surpac-execution-routing/v1", version="0.4.10", mode="native_first",
             native_host=dict(state="AVAILABLE_WITHOUT_SANDBOX", root=str(self.root),
                 native_tool_prefix="surpac_", data_tool_prefix="intake_", licence_and_modules="REQUIRE_NATIVE_VERIFICATION"),
             semantic_controls=dict(tool_prefix="surpac_controls_", physical_input=False, sandbox_required=False,
@@ -141,6 +141,11 @@ class AgentMCP(FastMCP):
                 execution="asynchronous native function plus observed Java controls; copied work directory only"),
             geometry_addressing=dict(tool="surpac_query_geometry", physical_input=False,
                 execution="fresh native String geometry -> identity/proximity/bounds/description query -> digest-bound edit target"),
+            viewport_editing=dict(tool="surpac_query_view_vertices", physical_input=False, sandbox_required=False,
+                execution="object-bound native capture -> screen-space vertex candidates -> constrained native preview -> apply -> saved-file reopen",
+                preview_operation="drag_point_in_view"),
+            mesh_addressing=dict(tools=["surpac_trace_mesh_ray", "surpac_trace_mesh_pixel"], physical_input=False,
+                execution="inspected native triangle snapshot and optional orthographic viewport snapshot; no GUI selection"),
             native_vision=dict(tool="surpac_capture_view", physical_input=False, sandbox_required=False,
                 source="Surpac2020 GIF DUMP native PNG; exact pixels/SHA, camera and viewport-plane framing"),
             isolated_gui=dict(optional=True, configured=(self.root / "executor.local.json").is_file(),
@@ -187,7 +192,7 @@ class AgentMCP(FastMCP):
             if raw.isError:
                 return raw
             data = dict(raw.structuredContent or {})
-            data.update(version="0.4.8", execution=self.status(), tool_count=len(await self.list_tools()),
+            data.update(version="0.4.10", execution=self.status(), tool_count=len(await self.list_tools()),
                 workflow=dict(tool="surpac_get_workflow", resource="surpac://workflow"),
                 default_execution="native_host", gui_execution="optional_isolated_worker",
                 artifact_roots=dict(native=str(self.root / "runs"), gui=str(self.root / "isolated" / "worker" / "runs")))

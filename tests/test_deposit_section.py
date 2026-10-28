@@ -22,7 +22,8 @@ class DepositSections(unittest.TestCase):
                     "runpy.run_path(sys.argv[1],run_name='section_entry_probe');"
                     "print(sys.modules['deposit_validation_mcp'].__file__)")
             completed = subprocess.run([sys.executable, '-I', '-X', 'utf8', '-c', code,
-                str(Path(module.__file__).resolve()), str(other)], capture_output=True, text=True)
+                str(Path(module.__file__).resolve()), str(other)], capture_output=True, text=True,
+                encoding='utf8')
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertEqual(Path(completed.stdout.strip()).resolve(),
                              Path(module.__file__).resolve().with_name('deposit_validation_mcp.py'))

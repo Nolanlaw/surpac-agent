@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "surpac-agent",
-  "version": "0.4.8",
+  "version": "0.4.10",
   "description": "Native Surpac2020 tools, local official help retrieval, semantic Java controls and optional isolated physical GUI.",
   "author": {
     "name": "Surpac Companion Team"

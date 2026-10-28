@@ -1,4 +1,24 @@
+
+## 0.4.10 — native view editing
+
+- Address vertices in an object-bound native orthographic capture; retain overlapping depth candidates.
+- Preview a point move or Segment translation from an image destination with explicit axis/plane constraints.
+- Preserve locked coordinates, D1–D100 and closing vertices; use the existing native apply/save/reopen flow.
+- Keep original files and layers and reject stale geometry or changed capture bytes.
+- Report generic geometry tolerances in project units and expose native export rounding separately from exact coordinate preservation.
+- Natural-language Gemini MCP composition and independent saved-file checks passed; 342 source tests passed.
+- Native Surpac2020 point edit, export and actual saved-file reopen verified without physical input.
+
 # 更新记录
+
+## 0.4.9
+
+- 可以把指定的 DTM 和同名 STR 一起复制到工作区，保留文件名及原件，并查询工作区文件的 SHA256；Agent 无需借助终端取得模型指纹。
+- 原生重开 DTM 后，可按三维射线查询三角面，也可将正交视图截图中的位置转换为射线并查找交点。结果绑定实际截图和三角网快照，标明截断、并列交点以及原生 ID 的含义。
+- 视图射线查询不修改 Surpac 的图形选择；图层遮挡、裁剪、之后的编辑及专业地质解释需要另行检查。
+- 像素射线的距离以包围盒前的射线起点为基准；回执明确标识，避免误称为相机距离。
+- 对同一笛卡尔坐标系的两个 XYZ 坐标提供确定性的三维距离计算；返回项目坐标单位，不猜测米制和坐标轴的地理方向。
+- 测量报告直接由计算结果生成 Markdown、JSON 和回执，保存后实际读回。核验时用原始输入指纹重新计算，修改单位、距离或方位后，即使同时改写旁边的校验值也不能通过。
 
 ## 0.4.8-private.1
 

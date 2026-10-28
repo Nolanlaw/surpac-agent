@@ -259,22 +259,45 @@ def verify_geometry(expected: list[dict], actual: list[dict], tolerance: float =
         error = max(error, *(abs(left[k] - right[k]) for k in "xyz"))
     if error > tolerance:
         raise ValueError(f"Native coordinate error {error} exceeds {tolerance}")
-    return {"point_count": len(a), "max_xyz_error_m": error, "tolerance_m": tolerance,
+    return {"point_count": len(a), "max_xyz_error_project_units": error,
+            "tolerance_project_units": tolerance, "coordinate_units": "PROJECT_UNITS",
             "attributes_and_order_verified": True}
 
 
+MAX_NATIVE_MESH_BYTES = 128 * 1024 * 1024
+
+
+def mesh_snapshot_bytes(path: Path) -> bytes:
+    """Bound the exact native CSV snapshot before parsing or hashing it."""
+    with Path(path).open("rb") as stream:
+        data = stream.read(MAX_NATIVE_MESH_BYTES + 1)
+    if len(data) > MAX_NATIVE_MESH_BYTES:
+        raise ValueError("Mesh CSV exceeds the 128 MiB snapshot limit")
+    return data
+
+
 def mesh_rows(path: Path) -> list[tuple]:
-    fields = [f"{axis}{vertex}" for vertex in range(3) for axis in "xyz"]
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        rows = []
-        for row in csv.DictReader(stream):
-            ids = tuple(int(row[k]) for k in ("object_id", "trisolation_id", "triangle_id"))
-            xyz = tuple(float(row[k]) for k in fields)
-            if not all(math.isfinite(v) for v in xyz):
-                raise ValueError("Mesh verification has non-finite coordinates")
-            rows.append(ids + xyz)
-            if len(rows) > 200000:
-                raise ValueError("Mesh exceeds this adapter's verified triangle limit")
+        return _mesh_rows_from_stream(stream)
+
+
+def mesh_rows_bytes(data: bytes) -> list[tuple]:
+    """Parse the exact byte snapshot whose digest is reported to callers."""
+    with io.StringIO(data.decode("utf-8-sig"), newline="") as stream:
+        return _mesh_rows_from_stream(stream)
+
+
+def _mesh_rows_from_stream(stream) -> list[tuple]:
+    fields = [f"{axis}{vertex}" for vertex in range(3) for axis in "xyz"]
+    rows = []
+    for row in csv.DictReader(stream):
+        ids = tuple(int(row[k]) for k in ("object_id", "trisolation_id", "triangle_id"))
+        xyz = tuple(float(row[k]) for k in fields)
+        if not all(math.isfinite(v) for v in xyz):
+            raise ValueError("Mesh verification has non-finite coordinates")
+        rows.append(ids + xyz)
+        if len(rows) > 200000:
+            raise ValueError("Mesh exceeds this adapter's verified triangle limit")
     if not rows:
         raise ValueError("Mesh verification CSV contains no triangles")
     return rows
@@ -343,8 +366,14 @@ class SessionCommands:
         return self._command(command_id, {"action": action, "arguments": arguments},
             lambda path: {"native": self._native(action, arguments, path)})
 
-    def capture_view(self, command_id: str) -> dict:
+    def capture_view(self, command_id: str, layer: str | None = None,
+                     expected_digest: str | None = None) -> dict:
         """Persist one native viewport image in this command's reserved directory."""
+        if (layer is None) != (expected_digest is None):
+            raise ValueError("Supply both layer and expected_digest to bind a geometry capture")
+        intent = {"action": "capture_view", "scope": "active_3d_viewport_png"}
+        if layer is not None:
+            intent["target"] = dict(session_id=self.session_id, layer=layer, digest=expected_digest)
         def work(path):
             from .image_artifacts import MAX_FILE_BYTES, read_png, read_png_transport
             if (self.project / "execution.local.json").exists():
@@ -357,6 +386,9 @@ class SessionCommands:
                 from .java_controls import owned_binding
                 owned_binding(self.project, self.session_id)
                 reader = read_png
+            before = self._object(layer, path) if layer is not None else None
+            if before is not None and before["digest"] != expected_digest:
+                raise ValueError("Stale geometry digest; read the object before capturing")
             image = path / "viewport.png"
             if not image.resolve().is_relative_to(path.resolve()) or image.exists():
                 raise ValueError("Capture image reservation changed; reconcile without overwriting")
@@ -372,9 +404,15 @@ class SessionCommands:
                 raise ValueError("Native viewport PNG exceeds the image transport limit; retained for inspection")
             image_sha = hashlib.sha256(data).hexdigest()
             metadata, _ = reader(self.project, image.relative_to(self.project).as_posix(), image_sha)
-            return dict(image=metadata, viewport=outputs,
+            result = dict(image=metadata, viewport=outputs,
                 observation_scope="SURPAC_NATIVE_ACTIVE_3D_VIEWPORT", geometry_modified=False)
-        return self._command(command_id, {"action": "capture_view", "scope": "active_3d_viewport_png"}, work)
+            if before is not None:
+                after = self._object(layer, path)
+                if after["digest"] != before["digest"]:
+                    raise ValueError("Geometry changed during capture; preserve this image and take a fresh capture")
+                result["captured_object"] = {key: before[key] for key in ("session_id", "layer", "digest")}
+            return result
+        return self._command(command_id, intent, work)
 
     def load_copy(self, command_id: str, source: Path) -> dict:
         source = Path(source).resolve()
@@ -415,7 +453,8 @@ class SessionCommands:
                 raise ValueError("Mesh source changed during import")
             return {"loaded":{"session_id":self.session_id,"layer":native["layer"],
                 "triangle_count":len(actual),"exported":str(exported.relative_to(self.project)),
-                "checks":{"triangle_ids_verified":True,"max_xyz_error_m":error,"tolerance_m":.001}},
+                "checks":{"triangle_ids_verified":True,"max_xyz_error_project_units":error,
+                          "tolerance_project_units":.001,"coordinate_units":"PROJECT_UNITS"}},
                 "original_preserved":True,"source_hashes":hashes}
         return self._command(command_id,{"action":"load_mesh_copy","source":str(source),"hashes":hashes},work)
 
@@ -448,7 +487,8 @@ class SessionCommands:
             exported = path / "native-triangles.csv"
             native = self._native("create_mesh", {"layer": layer, "input_path": str(path / source.name),
                 "export_path": str(exported)}, path)
-            triangles = mesh_rows(exported)
+            triangle_bytes = mesh_snapshot_bytes(exported)
+            triangles = mesh_rows_bytes(triangle_bytes)
             if not triangles:
                 raise ValueError("Native DTM reopening returned no triangles")
             bounds = {a: [math.inf, -math.inf] for a in "xyz"}
@@ -474,7 +514,8 @@ class SessionCommands:
                 raise ValueError("Source mesh changed during native inspection")
             return dict(inspection=dict(session_id=self.session_id, layer=layer, native_reopen_verified=True,
                 verification_mode="FIRST_NATIVE_INSPECTION_WITHOUT_REFERENCE_TRIANGLES", triangle_count=len(triangles),
-                triangles_artifact=exported.relative_to(self.project).as_posix(), bounds=bounds, paired_str_bounds=source_bounds,
+                triangles_artifact=exported.relative_to(self.project).as_posix(),
+                triangles_sha256=hashlib.sha256(triangle_bytes).hexdigest(), bounds=bounds, paired_str_bounds=source_bounds,
                 paired_str_metadata_note=paired_str_note,
                 surface_area_3d=area3d, summed_projected_xy_area=area_xy, degenerate_triangles=degenerate,
                 units="Current project coordinate units; no CRS/unit conversion inferred", reference_triangle_match_verified=False,
@@ -692,16 +733,40 @@ class SessionCommands:
             selected = [r for r in rows if r["string_id"] == sid and r["segment_index"] == seg]
             if not selected:
                 raise ValueError("Segment not found")
-            if operation == "move_point":
+            view_drag = None
+            movement = parameters
+            if operation in {"drag_point_in_view", "drag_segment_in_view"}:
+                from .viewport_editing import capture_context
+                from .viewport_geometry import drag_vertex
+                viewport, image_size = capture_context(self, target,
+                    parameters["capture_command_id"], parameters["expected_image_sha256"])
+                view_drag = drag_vertex(rows, viewport, image_size,
+                    dict(string_id=sid, segment_index=seg, point_index=parameters["point_index"]),
+                    parameters["end_pixel"], constraint=parameters.get("constraint", "VIEW_PLANE"))
+                movement = view_drag["change"]
+                view_drag["scope"] = "segment" if operation == "drag_segment_in_view" else "point"
+            if operation == "drag_segment_in_view":
+                for point in selected:
+                    for axis, displacement in zip("xyz", view_drag["delta_xyz"]):
+                        value = point[axis] + displacement
+                        if not math.isfinite(value):
+                            raise ValueError("Translated segment coordinates are not finite")
+                        point[axis] = value
+            elif operation in {"move_point", "drag_point_in_view"}:
                 index = int(parameters["point_index"])
                 points = [r for r in selected if r["point_index"] == index]
                 if len(points) != 1:
                     raise ValueError("Point identity is ambiguous or absent")
+                # A ring has two stored closing vertices; move their coordinates
+                # together while retaining each vertex's own descriptions.
+                if _is_closed_segment(selected) and index in {selected[0]["point_index"], selected[-1]["point_index"]}:
+                    points = [selected[0], selected[-1]]
                 for axis in "xyz":
-                    value = float(parameters[axis])
+                    value = float(movement[axis])
                     if not math.isfinite(value):
                         raise ValueError("Non-finite coordinate")
-                    points[0][axis] = value
+                    for point in points:
+                        point[axis] = value
             elif operation == "extend_open_segment":
                 if len(selected) < 2 or all(selected[0][k] == selected[-1][k] for k in "xyz"):
                     raise ValueError("Only non-degenerate open segments can be extended")
@@ -853,8 +918,12 @@ class SessionCommands:
                 raise ValueError("Unsupported explicit geometry operation")
             layer = "sc_p_" + hashlib.sha256((self.session_id + command_id).encode()).hexdigest()[:12]
             candidate = self._load_verify(layer, rows, path)
-            return dict(base=base, candidate=candidate, preview_id=command_id,
-                        geological_status="INTERPRETATION_CANDIDATE_NOT_REVIEWED")
+            result = dict(base=base, candidate=candidate, preview_id=command_id,
+                          geological_status="INTERPRETATION_CANDIDATE_NOT_REVIEWED")
+            if view_drag is not None:
+                result["view_drag"] = dict(view_drag, capture_command_id=parameters["capture_command_id"],
+                    image_sha256=parameters["expected_image_sha256"], physical_input_used=False)
+            return result
         return self._command(command_id, intent, work)
 
     def apply(self, command_id: str, preview_id: str) -> dict:
@@ -902,8 +971,19 @@ class SessionCommands:
             if hashlib.sha256(exported.read_bytes()).hexdigest() != exported_sha:
                 raise ValueError("Saved native file changed during reopening")
             reopened.update(source=saved["exported"], source_sha256=exported_sha)
+            error = reopened["checks"]["max_xyz_error_project_units"]
+            persistence = dict(coordinate_units="PROJECT_UNITS", physical_unit="NOT_PROVIDED",
+                exact_coordinate_roundtrip=error == 0., max_xyz_error_project_units=error,
+                tolerance_project_units=reopened["checks"]["tolerance_project_units"],
+                authoritative_coordinates="reopened.geometry",
+                attributes_and_order_verified=True,
+                report_text=(f"Saved and natively reopened {len(reopened['geometry'])} points. "
+                    f"Maximum coordinate roundtrip error: {error:.12g} project coordinate units. "
+                    "Descriptions and point order verified. Use reopened.geometry for persisted coordinates. "
+                    + ("Coordinates were retained exactly." if error == 0. else
+                       "Coordinate rounding occurred; do not report an exact or lossless coordinate roundtrip.")))
             return dict(saved=saved, reopened=reopened,
-                        original_preserved=True, native_reopen_verified=True)
+                        persistence=persistence, original_preserved=True, native_reopen_verified=True)
         return self._command(command_id, {"action": "save_copy", "target": target}, work)
 
 

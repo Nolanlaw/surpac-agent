@@ -2,12 +2,16 @@
 
 把 Surpac 2020 接入支持本地 MCP 的 Agent。在聊天里描述工作目标，Agent 可以查本机手册、操作 Surpac 工作副本，并交付原生文件和检查结果。
 
-[下载安装包](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.4.8-private.1) · [使用指南](USER_GUIDE.md) · [开发与测试](docs/DEVELOPMENT.md) · [English](README.en.md)
+[下载安装包](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.4.10-private.1) · [使用指南](USER_GUIDE.md) · [开发与测试](docs/DEVELOPMENT.md) · [English](README.en.md)
+
+当前工程版为 0.4.10。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
 
 ## 能做什么
 
 - 检查钻孔表中的孔号、深度、测斜、区间和字段问题，保留原始值。
 - 查看和编辑线串、点与图层，保存工作副本并从实际文件重新打开核对。
+- 源码候选版可在原生三维截图中定位顶点，按轴或平面约束移动点、平移整段线；全程不占主机鼠标。见[视图编辑](docs/VIEWPORT_EDITING.md)。
+- 源码候选版支持成对导入 DTM/STR，读取文件指纹，并结合原生截图查询三角面的射线交点。
 - 查找本机官方帮助、原生命令和表单字段，让 Agent 组合操作；新任务不必预先录制专用宏。
 - 在支持的输入和解释条件下，生成或更新矿体与块模型，进行估值、分组验证和版本比较。
 - 从已核验模型生成原生剖面、可编辑 STR、DWF、PNG 和来源明细。
@@ -18,7 +22,7 @@
 
 需要 Windows x64、已安装且能够运行所需功能的 **GEOVIA Surpac 2020**，以及支持本地 stdio MCP 的 Agent。当前工程版已在本机 Codex 和 DSH 原聊天中实际使用；其他 MCP 客户端可以按其配置方式接入。
 
-1. 从 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.4.8-private.1) 下载 `SurpacAgent-0.4.8-private.1-Windows-x64.zip` 并完整解压。
+1. 从 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.4.10-private.1) 下载 `SurpacAgent-0.4.10-Windows-x64.zip` 并完整解压。
 2. 在解压目录打开 PowerShell，使用一个**尚不存在的安装目录**，并把 Surpac 路径替换成你电脑上的 `surpac2.exe`：
 
    ```powershell
@@ -26,7 +30,7 @@
    ```
 
 3. 安装目录会生成 `codex.config.toml`、`dsh.cordis.patch.yml` 和 `mcp.json`。将相应条目合并到你使用的客户端配置中，保留已有服务；具体步骤见 [使用指南](USER_GUIDE.md)。
-4. 让客户端加载新连接，在聊天中说：“检查 Surpac 插件版本和执行路线。” 本版后端应返回 **0.4.8**。
+4. 让客户端加载新连接，在聊天中说：“检查 Surpac 插件版本和执行路线。” 上述已发布安装包的后端应返回 **0.4.8**；候选源码或候选包返回的版本可能不同。
 
 安装包自带独立 Python，不包含 Surpac 软件、授权或矿区原始数据。
 

@@ -10,10 +10,58 @@ from mcp.server.fastmcp.exceptions import ToolError
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from product_mcp_server import StageInput, stage_files
+from product_mcp_server import ArtifactInfoInput, MeshPairStageInput, StageInput, artifact_info, stage_files, stage_mesh_pair
 import product_mcp_server as product
 
 class ProductInputs(unittest.TestCase):
+    def test_inspect_selected_project_dtm_reports_actual_pair_fingerprints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            data=root/'runs'/'model'
+            data.mkdir(parents=True)
+            (data/'body.dtm').write_bytes(b'body.str,native DTM')
+            (data/'body.str').write_bytes(b'native STR')
+            result=artifact_info(ArtifactInfoInput(artifact='runs/model/body.dtm'),root)
+            import hashlib
+            self.assertEqual(result['sha256'],hashlib.sha256(b'body.str,native DTM').hexdigest())
+            self.assertEqual(result['paired_str']['sha256'],hashlib.sha256(b'native STR').hexdigest())
+            self.assertEqual(result['paired_str']['artifact'],'runs/model/body.str')
+            with self.assertRaises(ValueError):
+                artifact_info(ArtifactInfoInput(artifact='../outside.dtm'),root)
+
+    def test_stage_real_named_dtm_pair_without_touching_originals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            original=root/'external'
+            original.mkdir()
+            dtm=original/'deposit1.dtm'
+            pair=original/'deposit1.str'
+            dtm.write_bytes(b'deposit1.str,fixture DTM')
+            pair.write_bytes(b'fixture paired STR')
+            app=root/'app'
+            app.mkdir()
+            params=MeshPairStageInput(batch_id='mesh-01',dtm_path=str(dtm))
+            result=stage_mesh_pair(params,app)
+            self.assertEqual(result['dtm']['artifact'],'runs/input-batches/mesh-01/deposit1.dtm')
+            self.assertEqual((app/result['dtm']['artifact']).read_bytes(),dtm.read_bytes())
+            self.assertEqual((app/result['paired_str']['artifact']).read_bytes(),pair.read_bytes())
+            self.assertTrue(stage_mesh_pair(params,app)['reused'])
+            pair.write_bytes(b'changed input')
+            with self.assertRaisesRegex(ValueError,'changed'):
+                stage_mesh_pair(params,app)
+            self.assertEqual((app/result['paired_str']['artifact']).read_bytes(),b'fixture paired STR')
+
+    def test_mesh_stage_requires_a_real_pair_before_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            dtm=root/'missingpair.dtm'
+            dtm.write_bytes(b'dtm')
+            app=root/'app'
+            app.mkdir()
+            with self.assertRaises((ValueError,FileNotFoundError)):
+                stage_mesh_pair(MeshPairStageInput(batch_id='no-pair',dtm_path=str(dtm)),app)
+            self.assertFalse((app/'runs/input-batches/no-pair').exists())
+
     def test_legacy_portable_entry_reuses_the_same_agent_instead_of_a_stale_copy(self):
         import runpy
         import agent_mcp
@@ -23,6 +71,11 @@ class ProductInputs(unittest.TestCase):
         self.assertIn('surpac_describe_tool', names)
         self.assertIn('surpac_help_read', names)
         self.assertIn('surpac_controls_get_launch', names)
+        self.assertIn('surpac_trace_mesh_ray', names)
+        self.assertIn('surpac_trace_mesh_pixel', names)
+        self.assertIn('surpac_measure_xyz', names)
+        self.assertIn('surpac_get_artifact_info', names)
+        self.assertIn('surpac_stage_mesh_pair', names)
 
     def test_portable_plan_schema_admits_only_available_actions(self):
         async def check():
