@@ -366,12 +366,16 @@ class HelpLibrary:
     SQLite search index and manifest under <project_root>/runs/help-library.
     """
 
-    def __init__(self, project_root: Path | str, help_root: Path | str, version: str = "2020") -> None:
+    def __init__(self, project_root: Path | str, help_root: Path | str, version: str = "2020", *, tutorial_root=None) -> None:
         self.project_root = Path(project_root).resolve()
         self.help_root = Path(help_root).resolve()
         self.version = str(version).strip()
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}", self.version):
             raise ValueError("version must be a short filename-safe version label")
+        from .native_tutorials import NativeTutorialLibrary
+        if tutorial_root is None and tuple(p.lower() for p in self.help_root.parts[-3:]) == ("share", "refman", "english"):
+            tutorial_root = self.help_root.parents[2] / "demo_data/tutorials"
+        self.tutorials = NativeTutorialLibrary(tutorial_root, self.version)
 
         self.db_dir = self.project_root / "runs" / "help-library"
         if not self.db_dir.resolve().is_relative_to(self.project_root):
@@ -671,6 +675,8 @@ class HelpLibrary:
         Maps Chinese user queries to English technical aliases, safely tokenizes literals,
         weights title and path matches, and verifies that matching documents have not drifted.
         """
+        if isinstance(query, str) and query.casefold().startswith("tutorial:"):
+            return self.tutorials.search(query[len("tutorial:"):], limit)
         self._ensure_valid_index()
         bounded_limit = max(1, min(int(limit), 100))
 
@@ -838,6 +844,8 @@ class HelpLibrary:
         Refuses stale citations if source bytes have drifted or do not match expected_sha256.
         Does not perform a full manual dump.
         """
+        if isinstance(document_id, str) and document_id.startswith("Tutorials/"):
+            return self.tutorials.read(document_id, start_line, max_lines, expected_sha256)
         self._ensure_valid_index()
 
         doc_id_str = str(document_id).strip()

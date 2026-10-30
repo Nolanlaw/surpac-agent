@@ -14,7 +14,7 @@ MAX_NESTING_DEPTH: int = 32         # Maximum container nesting depth
 MAX_FIELD_COUNT: int = 10_000       # Maximum declared fields per form
 
 
-def iter_commands(text):
+def iter_commands(text, issues=None):
     """Separate literal Tcl command text without evaluation or substitutions.
 
     This is a reader for the installed Guido declaration subset, not a Tcl
@@ -67,6 +67,8 @@ def iter_commands(text):
         i += 1
     if start is not None and not (braces or brackets or quoted):
         yield start_line, text[start:].strip()
+    elif start is not None and issues is not None:
+        issues.append(dict(line=start_line, reason="Incomplete trailing command"))
 
 
 class _Token:
@@ -96,8 +98,16 @@ def _tokenize(text: str) -> List[_Token]:
             i += 1
             continue
         if ch == "\n":
+            tokens.append(_Token("semi", "\n", line))
             line += 1
             i += 1
+            continue
+
+        # Tcl replaces an explicit backslash-newline with whitespace before
+        # reading commands. Preserve the source line without ending the command.
+        if ch == "\\" and (text.startswith("\n", i + 1) or text.startswith("\r\n", i + 1)):
+            i += 3 if text.startswith("\r\n", i + 1) else 2
+            line += 1
             continue
 
         # Comments: '#' outside quotes continues to end of line
@@ -146,6 +156,8 @@ def _tokenize(text: str) -> List[_Token]:
         start_line = line
         start_i = i
         while i < length and text[i] not in (" ", "\t", "\r", "\n", "{", "}", '"', "#", ";"):
+            if text[i] == "\\" and (text.startswith("\n", i + 1) or text.startswith("\r\n", i + 1)):
+                break
             i += 1
         word = text[start_i:i]
         tokens.append(_Token("word", word, start_line))
@@ -304,6 +316,29 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
     unsupported: List[Dict[str, Any]] = []
     total_field_count = 0
 
+    def skip_body() -> None:
+        """Consume an opaque widget body, leaving its closing brace to caller."""
+        nonlocal cur
+        remaining = 0
+        while cur < len(tokens):
+            if tokens[cur].type == "rbrace" and not remaining:
+                break
+            remaining += (tokens[cur].type == "lbrace") - (tokens[cur].type == "rbrace")
+            cur += 1
+
+    def skip_command() -> None:
+        """Ignore Tcl procedures/callback statements without reading their data."""
+        nonlocal cur
+        nesting = 0
+        while cur < len(tokens):
+            tok = tokens[cur]
+            if not nesting and tok.type == "rbrace":
+                break
+            cur += 1
+            if not nesting and tok.type == "semi":
+                break
+            nesting += (tok.type == "lbrace") - (tok.type == "rbrace")
+
     def parse_container_options(
         parent_label: Optional[str], parent_tip: Optional[str], depth: int
     ) -> Dict[str, List[Any]]:
@@ -346,10 +381,15 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
                         # Braced argument list, e.g. -strings {NN IDW OK}
                         cur += 1
                         braced_items: List[str] = []
-                        while cur < len(tokens) and tokens[cur].type != "rbrace":
-                            braced_items.append(tokens[cur].value)
-                            cur += 1
-                        if cur < len(tokens) and tokens[cur].type == "rbrace":
+                        nesting = 1
+                        while cur < len(tokens):
+                            item = tokens[cur]
+                            nesting += (item.type == "lbrace") - (item.type == "rbrace")
+                            if not nesting:
+                                cur += 1
+                                break
+                            if item.type != "semi":
+                                braced_items.append(item.value)
                             cur += 1
                         args.extend(braced_items)
                     else:
@@ -412,13 +452,14 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
                         cur += 1  # Exit widget body
                 continue
 
-            # Unexpected token
+            # Non-declaration Tcl commands are opaque, including all their
+            # braced data. A fake Guido widget inside a proc/if is not a field.
             unsupported.append({
-                "type": "unexpected_token",
+                "type": "unhandled_command",
                 "token": tok.value,
                 "line": tok.line,
             })
-            cur += 1
+            skip_command()
 
         return options
 
@@ -433,19 +474,14 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
         nonlocal cur, total_field_count
 
         # Visual containers (GuidoPanel, GuidoScrollPane)
-        if widget_type in ("GuidoPanel", "GuidoScrollPane"):
+        if widget_type in ("GuidoPanel", "GuidoScrollPane", "GuidoTabbedPane"):
             parse_container_options(parent_label, parent_tip, depth)
             return
 
         # Visual labels and fillers are purely cosmetic
         if widget_type in ("GuidoLabel", "GuidoFiller"):
             # Their content is display data, not a parent for input widgets.
-            remaining = 0
-            while cur < len(tokens):
-                if tokens[cur].type == "rbrace" and not remaining:
-                    break
-                remaining += (tokens[cur].type == "lbrace") - (tokens[cur].type == "rbrace")
-                cur += 1
+            skip_body()
             return
 
         # Button group panel with nested radio buttons
@@ -546,7 +582,7 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
             return
 
         # GuidoField
-        if widget_type == "GuidoField":
+        if widget_type in ("GuidoField", "GuidoBMAttributeBrowser"):
             opts = parse_container_options(parent_label, parent_tip, depth)
             is_enum = bool("-strings" in opts or "-values" in opts or "-value_in" in opts)
 
@@ -557,7 +593,7 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
             field_dict: Dict[str, Any] = {
                 "name": widget_name,
                 "kind": "enum" if is_enum else "field",
-                "widget": "GuidoField",
+                "widget": widget_type,
                 "line": widget_line,
                 "label": opts["-label"][0] if "-label" in opts and opts["-label"] else parent_label,
                 "tip": opts["-tip"][0] if "-tip" in opts and opts["-tip"] else parent_tip,
@@ -703,7 +739,9 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
             "name": widget_name,
             "line": widget_line,
         })
-        parse_container_options(parent_label, parent_tip, depth)
+        # Unknown widgets may contain executable scripts rather than layout.
+        # Keep their contents opaque; later known siblings remain discoverable.
+        skip_body()
 
     # Parse top-level form options and children
     form_options = parse_container_options(None, None, 1)

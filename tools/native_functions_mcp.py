@@ -2,6 +2,7 @@
 import asyncio
 from pathlib import Path
 from typing import Literal
+from typing import Any
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 from surpac_bridge.native_functions import NativeFunctionService
@@ -53,7 +54,7 @@ class FunctionOpenInput(FunctionGetInput):
     forms: dict[str, NativeFields | list[NativeFields]] | None = Field(default=None,
         description="Form ID to literal fields, or an ordered list of field maps for repeating forms. Nested tables need parameter_source.")
     parameters: NativeFields | None = Field(default=None,
-        description="Top-level literal parameters or {columns,rows} tables, declared by the exact official parameter_source.")
+        description="Top-level literal parameters/tables from parameter_source, or common graphical tables from function_catalog (select_point, digitise_point, window_drag, world_drag, select_triangle).")
     parameter_source: ParameterSource | None = None
     command_source: ParameterSource | None = Field(default=None,
         description="The same hash-pinned installed help command citation used in catalog. Required again when the command is absent from legacy registries. Does not enable scripts or global settings.")
@@ -61,12 +62,44 @@ class FunctionOpenInput(FunctionGetInput):
         description="apply submits explicit supplied data without mouse input; omitted known forms remain interactive. Native results still need readback.")
 
 
+class WorkspaceFile(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    source: str = Field(min_length=1, max_length=1024, description="Explicitly selected absolute source data file; preserved unchanged.")
+    source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}$")
+
+
+class WorkspaceInput(FunctionGetInput):
+    files: list[WorkspaceFile] = Field(min_length=1, max_length=64)
+    ddb_encoding: Literal["utf-8", "gb18030"] | None = Field(default=None,
+        description="Required for a local Access DDB/MDB pair; only the copied database name/directory headers are relocated. Targets must be same-named .ddb/.mdb.")
+
+
+class SclProgramInput(FunctionGetInput):
+    program: list[dict[str, Any]] = Field(min_length=1, max_length=100,
+        description="Data-only ordered calls: {id,command,args} OR {id,receiver:{ref:alias}|native_class,method,args}. Args are scalars or {literal:scalar/list}, {out:new_alias}, {ref:alias}, {var:existing_alias}. Optional store_result:new_alias and expect:exact_scalar. Refs exist only within THIS program; resolve native objects afresh each call. expect mismatches stop later steps.")
+    sources: list[ParameterSource] = Field(min_length=1, max_length=20,
+        description="Installed Content/Surpac/scl/ help citations naming every command/method, read with the exact SHA256. These admit names, not invented argument signatures.")
+    expected_targets: list[dict[str, str]] | None = Field(default=None, max_length=20,
+        description="For existing String geometry, supply fresh {layer,digest} targets. Native snapshots are checked under the writer lease BEFORE any program API call.")
+
+
 def register(mcp, root: Path, controls):
     service = NativeFunctionService(root, controls)
 
+    @mcp.tool(name="surpac_scl_call", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def scl_call(params: SclProgramInput) -> dict:
+        """Compose documented native SCL APIs without prewritten per-function macros. Read exact installed API help and supply SHA-bound citations. Refs/out/var/store_result are scoped to this ONE program; re-resolve objects in every later call. For existing String edits pass expected_targets and use expect on resolved layer/string IDs before writes. Stops on an actual API error or expect mismatch and preserves partial step receipts. Poll the SAME ID with function_get, observe/end controls, verify native objects and save/reopen. API success does not prove the requested geological result. Database access requires a staged local copy. No arbitrary Tcl/scripts, global settings, external connections or physical input; selectors use function_open coordinate tables."""
+        return public_record(await asyncio.to_thread(service.scl_call, **params.model_dump()))
+
+    @mcp.tool(name="surpac_session_stage_inputs", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def stage_inputs(params: WorkspaceInput) -> dict:
+        """Copy explicitly selected, SHA-bound data into this owned Surpac session. Supports native model/mesh/drillhole files. Same-named local Access DDB/MDB pairs have only copied connection headers relocated, with explicit DDB encoding; original files remain unchanged. Scripts, executable files, global settings and remote database connections are excluded. Call before opening database functions; then use returned native paths. No native function is executed by this staging step."""
+        return public_record(await asyncio.to_thread(service.stage_inputs, **params.model_dump()))
+
     @mcp.tool(name="surpac_function_catalog", annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def catalog(params: CatalogInput) -> dict:
-        """Discover installed native functions, form fields, literal choices, bounds and table columns. If a canonical command is absent from legacy defaults/menus, supply command_source={document_id,source_sha256} from installed help that explicitly names the exact command. That grants the name only; use actual interactive forms for undeclared fields. Exact SclFunction examples may separately add parameter_source. No Tcl evaluation. Metadata is not execution or licence proof. Global settings/scripts/database routes remain excluded."""
+        """Discover installed native functions, fields, choices, bounds, table columns and common graphical-input tables. Missing canonical names may use a pinned installed command_source; exact installed help/tutorial examples may add parameter_source. Database functions require a local DDB/MDB staged by session_stage_inputs. No Tcl evaluation, executable scripts or global settings. Discovery is not execution proof."""
         values = params.model_dump()
         if values['command_source'] is None:
             values.pop('command_source')

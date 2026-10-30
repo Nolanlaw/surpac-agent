@@ -11,6 +11,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "src"), str(ROOT)]
 
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
+from surpac_bridge import PRODUCT_VERSION
 import product_mcp_server as native
 from isolated_mcp import ControllerMCP, result
 
@@ -87,7 +88,7 @@ class AgentMCP(FastMCP):
             "Execution routing: ordinary native tools run locally on this installation's work copies. "
             "Sandbox is OPTIONAL and is not a prerequisite for native data checks, modelling, estimation, editing or reports. "
             "Never use host mouse/keyboard, foreground forcing, or human picking. "
-            "surpac_controls_* reads and operates supported Java accessible controls on owned native private-desktop copies without physical input; it is a native route, not a guest alias. "
+            "surpac_controls_* reads and operates supported Java accessible controls on owned native private-desktop copies without physical input; it is a native route, not a guest alias. surpac_scl_call composes installed documented APIs; function_open common native coordinate tables support picks/drags after correct viewport framing, without host input. "
             "surpac_ui_* and surpac_gui_* run only in the explicitly prepared isolated environment. "
             "The two environments have distinct sessions and artifact roots. Do not pass a native-host session ID to a GUI tool. "
             "If GUI is needed, save a native STR copy, stage that exact saved path with surpac_gui_stage_inputs, "
@@ -132,13 +133,18 @@ class AgentMCP(FastMCP):
         return listed
 
     def status(self):
-        return dict(schema="surpac-execution-routing/v1", version="0.4.10", mode="native_first",
+        return dict(schema="surpac-execution-routing/v1", version=PRODUCT_VERSION, mode="native_first",
             native_host=dict(state="AVAILABLE_WITHOUT_SANDBOX", root=str(self.root),
                 native_tool_prefix="surpac_", data_tool_prefix="intake_", licence_and_modules="REQUIRE_NATIVE_VERIFICATION"),
             semantic_controls=dict(tool_prefix="surpac_controls_", physical_input=False, sandbox_required=False,
                 requires="New owned private-desktop child with process-only Java accessibility; custom canvas coverage is not guaranteed"),
             native_forms=dict(tool_prefix="surpac_function_", discovery="installed native command/alias registries and optional saved form fields",
                 execution="asynchronous native function plus observed Java controls; copied work directory only"),
+            native_api=dict(tool='surpac_scl_call',physical_input=False,sandbox_required=False,
+                execution='SHA-bound installed SCL documentation -> data-only calls with per-program native object refs -> partial receipts -> native save/reopen'),
+            native_graphical_tables=dict(physical_input=False,sandbox_required=False,
+                kinds=['select_point','digitise_point','world_drag','window_drag','select_triangle'],
+                requires='Fresh native target; active working layer and actual viewport framing; requested result and saved-file verification'),
             geometry_addressing=dict(tool="surpac_query_geometry", physical_input=False,
                 execution="fresh native String geometry -> identity/proximity/bounds/description query -> digest-bound edit target"),
             viewport_editing=dict(tool="surpac_query_view_vertices", physical_input=False, sandbox_required=False,
@@ -192,7 +198,7 @@ class AgentMCP(FastMCP):
             if raw.isError:
                 return raw
             data = dict(raw.structuredContent or {})
-            data.update(version="0.4.10", execution=self.status(), tool_count=len(await self.list_tools()),
+            data.update(version=PRODUCT_VERSION, execution=self.status(), tool_count=len(await self.list_tools()),
                 workflow=dict(tool="surpac_get_workflow", resource="surpac://workflow"),
                 default_execution="native_host", gui_execution="optional_isolated_worker",
                 artifact_roots=dict(native=str(self.root / "runs"), gui=str(self.root / "isolated" / "worker" / "runs")))

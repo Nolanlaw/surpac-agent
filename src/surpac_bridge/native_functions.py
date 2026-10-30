@@ -18,14 +18,16 @@ from .java_controls import owned_binding
 from .runtime import surpac_executable
 from .session import NativeSessionClient, SessionIdentity, _process_identity
 from .native_parameters import literal_scalar as scalar, render_body
-from .native_parameter_sources import load_parameter_specs, load_command_source
+from .native_parameter_sources import load_parameter_specs, load_command_source, _load_help_source
 from .native_form_definitions import parse_guido_form, MAX_SOURCE_LENGTH
 from .native_form_definitions import iter_commands as _resource_commands
+from .native_graphics_parameters import GraphicsParameters, describe_graphics_parameters
 
 ENTRY = re.compile(r'^"_FUNCTION\.(.+?)\._FORM\.(frm\d+)\.\d+\._FIELD\.([^"\s]+)"', re.M)
 NAME = re.compile(r"[A-Z0-9][A-Z0-9 _/().-]{0,119}")
-BLOCKED = re.compile(r"\b(?:MACRO|PLAYBACK|SHELL|EXECUTE|SYSTEM|DEFAULTS?|PROFILES?|LICEN[CS]E|CONFIG(?:URATION)?|INSTALL|DIRECTORY|ENVIRONMENT|ODBC|SQL|DATABASE|DB|EXIT|QUIT)\b")
-TERMINAL = {"RETURNED_OK", "RETURNED_ERROR_OR_CANCELLED"}
+BLOCKED = re.compile(r"\b(?:MACRO|PLAYBACK|SHELL|EXECUTE|SYSTEM|DEFAULTS?|PROFILES?|LICEN[CS]E|CONFIG(?:URATION)?|INSTALL|DIRECTORY|ENVIRONMENT|ODBC|SQL)\b|^(?:EXIT|QUIT|EXIT SURPAC|SURPAC EXIT)$")
+DATABASE_FUNCTION = re.compile(r"\b(?:DATABASE|DB|DHL)\b")
+TERMINAL = {"RETURNED_OK", "RETURNED_ERROR_OR_CANCELLED", "REJECTED_BEFORE_NATIVE"}
 
 
 def identifier(value, length=80):
@@ -84,9 +86,13 @@ def declared_forms(functions, forms_dir):
             definition = dict(form_id=form, fields={}, tables={}, complete=False,
                               unsupported=[dict(type="unreadable_declaration", message=str(exc))])
         definition = dict(definition, source=dict(path=str(path), sha256=sha))
-        # Unknown/dynamic blocks are reference data, not additional parameters.
-        usable = not any(item["type"] != "table" for item in definition["unsupported"])
+        # Admit only the literal inputs actually extracted by the inert parser.
+        # Unrelated callbacks and unknown widgets are opaque; they no longer
+        # suppress safe sibling inputs. Their contents never declare parameters.
+        unusable = {"unreadable_declaration", "no_form_found", "syntax_error", "dynamic_form_id", "form_id_mismatch"}
+        usable = not any(item["type"] in unusable for item in definition["unsupported"])
         definition["literal_parameters_available"] = usable
+        definition["literal_parameter_scope"] = "LITERAL_DECLARATIONS_ONLY"
         definitions[form] = definition
         if usable:
             for forms in functions.values():
@@ -171,10 +177,10 @@ def parse_ui_commands(raw):
     return entries
 
 
-def body_for(function, forms, catalogue, parameters=None, parameter_specs=None, mode="interactive"):
+def body_for(function, forms, catalogue, parameters=None, parameter_specs=None, mode="interactive", *, finite_graphics=False):
     if not isinstance(function, str) or function not in catalogue or BLOCKED.search(function):
-        raise ValueError("Use an eligible installed form function; system/global settings, scripts and database routes are excluded")
-    return render_body(catalogue[function], forms, parameters, parameter_specs, mode)
+        raise ValueError("Use an eligible installed form function; system/global settings and executable scripts are excluded")
+    return render_body(catalogue[function], forms, parameters, parameter_specs, mode, finite_graphics=finite_graphics)
 
 
 def _literal_values(forms, parameters):
@@ -200,7 +206,7 @@ def _validate_locations(cwd, forms, parameters):
         if value.startswith("//"):
             raise ValueError("Native parameters cannot use network file locations")
         if (Path(value).is_absolute() or ".." in value.replace("\\", "/").split("/")
-                or re.search(r"(?:location|path|file|fname|file_name|filename|directory|loc)$", key, re.I)):
+                or re.search(r"(?:location|path|file|fname|file_name|filename|directory|loc|dbname|db_nam|dbcpname)$", key, re.I)):
             candidate = Path(value) if Path(value).is_absolute() else owned / value
             if not candidate.resolve().is_relative_to(owned):
                 raise ValueError("Native parameter file locations must stay within this owned work-copy directory")
@@ -220,9 +226,28 @@ def result_for(directory, record):
     if not isinstance(encoded, str) or len(encoded) > 65536 or not re.fullmatch(r"(?:[0-9a-fA-F]{2})*", encoded):
         raise ValueError("Native function receipt has invalid result encoding")
     decoded = bytes.fromhex(encoded).decode("utf8")
-    return dict(state="RETURNED_OK" if result["catch_code"] == 0 and decoded == "0" else "RETURNED_ERROR_OR_CANCELLED",
+    api = None
+    ok = result["catch_code"] == 0 and decoded == "0"
+    if record.get("native_kind") == "scl_api" and result["catch_code"] == 0:
+        api = json.loads(decoded)
+        if not isinstance(api, dict) or api.get("program_state") not in {"SUCCEEDED", "API_ERROR"} or not isinstance(api.get("steps"), list):
+            raise ValueError("Native API receipt does not have its expected result structure")
+        expected_ids = [step["id"] for step in record["intent"]["program"]]
+        if [step.get("id") for step in api["steps"]] != expected_ids[:len(api["steps"])]:
+            raise ValueError("Native API step receipts do not match this original program")
+        ok = api["program_state"] == "SUCCEEDED" and len(api["steps"]) == len(expected_ids)
+        for step in api["steps"]:
+            values = [step["result"]] + [item["value"] for item in step["outputs"]]
+            for value in values:
+                if not isinstance(value.get("value_utf8_hex"), str) or not re.fullmatch(r"(?:[0-9a-f]{2})*", value["value_utf8_hex"]):
+                    raise ValueError("Native API value has invalid UTF8 hex")
+                value["text"] = bytes.fromhex(value["value_utf8_hex"]).decode("utf8", errors="replace" if value.get("truncated") else "strict")
+    parsed = dict(state="RETURNED_OK" if ok else "RETURNED_ERROR_OR_CANCELLED",
                 catch_code=result["catch_code"], native_result=decoded[:2048], native_receipt=str(path),
                 result_is_not_artifact_or_geology_validation=True)
+    if api is not None:
+        parsed["api_result"] = api
+    return parsed
 
 
 def pending_function(root, session_id):
@@ -241,12 +266,113 @@ def pending_function(root, session_id):
 
 
 class NativeFunctionService:
-    def __init__(self, root, controls, catalogue_path=None, client_factory=None, help_library=None):
+    def __init__(self, root, controls, catalogue_path=None, client_factory=None, help_library=None, graphics_reader=None):
         self.root, self.controls = Path(root).resolve(), controls
         self.catalogue_path = Path(catalogue_path) if catalogue_path else surpac_executable(self.root).parents[2] / "share/etc/sysdefaults.ssi"
         self.client_factory = client_factory or (lambda identity: NativeSessionClient(identity, timeout=900))
         self._threads = {}
         self.help_library = help_library
+        self.graphics_reader = graphics_reader or self._read_graphics_object
+
+    def stage_inputs(self, session_id, command_id, files, ddb_encoding=None):
+        from .native_workspace import copy_inputs
+        from .session_commands import SessionCommands
+        binding, _ = owned_binding(self.root, session_id)
+        manager = SessionCommands(self.root, session_id, None)
+        return copy_inputs(self.root, manager, binding["cwd"], identifier(command_id), files,
+                           ddb_encoding=ddb_encoding)
+
+    def scl_call(self, session_id, command_id, program, sources, expected_targets=None):
+        """Submit a data-only documented SCL program on the same owned channel."""
+        from .native_scl_program import compile_program
+        from .help_library import CleanHTMLParser
+        directory = self._directory(session_id, command_id)
+        intent = dict(kind="scl_api", program=program, sources=sources)
+        if expected_targets is not None:
+            intent["expected_targets"] = expected_targets
+            if not isinstance(expected_targets, list) or len(expected_targets) > 20:
+                raise ValueError("Supply at most20 fresh native String target digests")
+            for target in expected_targets:
+                if (not isinstance(target, dict) or set(target) != {"layer", "digest"}
+                        or not isinstance(target["layer"], str) or not target["layer"]
+                        or not re.fullmatch(r"[0-9a-f]{64}", target["digest"])):
+                    raise ValueError("Each expected target needs its native layer and exact fresh digest")
+        with self.controls._serial(session_id):
+            if (directory / "command.json").exists():
+                prior = json.loads((directory / "command.json").read_text(encoding="utf8"))
+                if prior["intent"] != intent:
+                    raise ValueError("This native command ID belongs to another intent; reconcile it instead of replaying")
+                return self._reconcile(directory, prior)
+        binding, launch = owned_binding(self.root, session_id)
+        if not launch.get("java_accessibility_enabled"):
+            raise ValueError("Use an owned Java-enabled copy for native program coordination")
+        if not isinstance(sources, list) or not 1 <= len(sources) <= 20:
+            raise ValueError("Use1..20 pinned installed SCL help citations")
+        evidence, documents = [], []
+        for source in sources:
+            text, proof = _load_help_source(self.root, source, self.help_library)
+            parser = CleanHTMLParser()
+            parser.feed(text)
+            parser.close()
+            evidence.append(proof)
+            documents.append(dict(document_id=source["document_id"], source_sha256=source["source_sha256"],
+                                  text="\n".join(parser.lines)))
+        namespace = "::surpac_scl_" + hashlib.sha256((session_id + command_id + str(binding["identity"]["start_time"])).encode()).hexdigest()[:20]
+        compiled = compile_program(program, documents, binding["cwd"], namespace)
+        database_context = None
+        if compiled["requires_database"]:
+            from .native_workspace import verify_database_context
+            database_context = verify_database_context(self.root, session_id, binding["cwd"])
+        source_sha = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()
+        self.controls.begin(session_id)
+        with self.controls._serial(session_id):
+            if (directory / "command.json").exists() or pending_function(self.root, session_id):
+                raise ValueError("Another native task is pending/reserved; get the original receipt first")
+            directory.mkdir(parents=True, exist_ok=False)
+            try:
+                for target in expected_targets or []:
+                    actual = self._read_graphics_object(session_id, target["layer"], directory / "target", binding["identity"])
+                    if actual["digest"] != target["digest"]:
+                        raise ValueError("Stale native target: refresh the object and plan a new program")
+            except Exception as error:
+                rejected = dict(schema="surpac-native-function/v1", session_id=session_id, command_id=command_id,
+                    function_name="SCL API", catalog_sha256=source_sha, intent=intent,
+                    state="REJECTED_BEFORE_NATIVE", native_submitted=False, error=str(error),
+                    next_action="Native program was NOT submitted. Observe/end the idle control lease, refresh targets and use a new command ID.")
+                write_json(directory / "command.json", rejected)
+                return rejected
+            record = dict(schema="surpac-native-function/v1", native_kind="scl_api", session_id=session_id,
+                command_id=command_id, function_name="SCL API", catalog_sha256=source_sha, intent=intent,
+                identity=binding["identity"], owned_cwd=binding["cwd"], source_evidence=evidence,
+                called_names=compiled["called_names"], native_namespace=namespace,
+                copied_database_context=database_context, native_submitted=True,
+                before_files=self._files(binding["cwd"]), state="SUBMITTED", executor_pid=os.getpid(),
+                physical_input_sent=False, input_desktop_switch_sent=False,
+                next_action="Reconcile this same ID with function_get; finish controls only after native return. Inspect API step errors and actual saved artifacts before claiming task completion.")
+            script = directory / "function.tcl"
+            script.write_text(self._macro(directory, record, "", compiled_script=compiled["script"]), encoding="ascii")
+            record["macro_sha256"] = hashlib.sha256(script.read_bytes()).hexdigest()
+            write_json(directory / "command.json", record)
+            thread = threading.Thread(target=self._run, args=(directory, record, script), daemon=True,
+                                      name="surpac-scl-" + command_id)
+            self._threads[(session_id, command_id)] = thread
+            thread.start()
+            return record
+
+    def _read_graphics_object(self, session_id, layer, directory, identity):
+        """Trusted read inside our GUI lease, before starting any native function.
+
+        Public object reads remain excluded by that lease. This internal reader
+        uses the same validated dispatcher and a bounded read-only RPC budget.
+        """
+        from .session_commands import SessionCommands, dispatcher_invoker
+        manager = SessionCommands(self.root, session_id,
+            dispatcher_invoker(NativeSessionClient(SessionIdentity(**identity), timeout=15), self.root))
+        # The native dispatcher accepts receipts only beneath its bound session
+        # runtime, not beneath the separate Java-controls command directory.
+        snapshot_dir = manager.directory / ("fn-" + hashlib.sha256((str(directory) + ":" + layer).encode("utf8")).hexdigest()[:12])
+        snapshot_dir.mkdir(parents=True, exist_ok=True)
+        return manager._object(layer, snapshot_dir)
 
     def _catalogue(self):
         if self.catalogue_path.stat().st_size > 4 * 1024 * 1024:
@@ -323,6 +449,7 @@ class NativeFunctionService:
                         ui_sources=metadata["ui_sources"].get(fn, [])[:8],
                         ui_sources_truncated=len(metadata["ui_sources"].get(fn, [])) > 8,
                         invocation="INTERACTIVE_KNOWN_FORMS" if forms else "NATIVE_DEFAULT_UI",
+                        requires_copied_database_context=bool(DATABASE_FUNCTION.search(fn)),
                         status="DISCOVERED_METADATA_NOT_EXECUTION_VERIFIED")
                    for fn, forms in catalogue.items()
                    if all(word in (fn + " " + " ".join(metadata["aliases"].get(fn, []))).upper() for word in words)]
@@ -352,6 +479,7 @@ class NativeFunctionService:
                     total_matches=len(matches), offset=offset, returned_count=len(page), next_offset=next_offset,
                     truncated=next_offset is not None, metadata_is_not_full_schema=True,
                     licence_or_module_proof=False, vendor_metadata_distributed=False,
+                    common_graphics_parameters=describe_graphics_parameters(),
                     next_action="Read matching installed help and form_definitions. Use the returned literal parameter_schema, machine enum values and numeric bounds. Missing or dynamic fields require actual interactive inspection; do not guess. Exact official examples may add parameters through document_id/source_sha256. Repeated forms accept ordered field maps.")
 
     def _directory(self, session_id, command_id):
@@ -369,7 +497,7 @@ class NativeFunctionService:
             raise ValueError("Native output directory escapes this installation")
         found = {}
         for path in base.iterdir():
-            if path.suffix.lower() not in {".str", ".dtm", ".csv", ".dwf", ".dxf", ".stl", ".png"} or not path.is_file():
+            if path.suffix.lower() not in {".str", ".dtm", ".mdl", ".ddb", ".mdb", ".csv", ".not", ".txt", ".pdf", ".dwf", ".dxf", ".stl", ".png"} or not path.is_file():
                 continue
             if not path.resolve().is_relative_to(base):
                 raise ValueError("Native output file is redirected outside the working copy")
@@ -392,6 +520,8 @@ class NativeFunctionService:
             record["file_observation_boundary"] = "First post-return observation of top-level STR/DTM/CSV/DWF/DXF/STL/PNG in the owned copy; file changes are not independent causal/geological proof, and nested exports are not inventoried"
 
     def _reconcile(self, directory, record):
+        if record["state"] == "REJECTED_BEFORE_NATIVE" and record.get("native_submitted") is False:
+            return record
         macro = directory / "function.tcl"
         if not macro.resolve().is_relative_to(directory.resolve()) or hashlib.sha256(macro.read_bytes()).hexdigest() != record["macro_sha256"]:
             raise ValueError("Native function source changed; preserve the command and do not trust or replay it")
@@ -413,12 +543,21 @@ class NativeFunctionService:
         return record
 
     def get(self, session_id, command_id):
-        with self.controls._serial(session_id):
-            directory = self._directory(session_id, command_id)
+        directory = self._directory(session_id, command_id)
+        try:
+            with self.controls._serial(session_id):
+                record = json.loads((directory / "command.json").read_text(encoding="utf8"))
+                if record.get("session_id") != session_id or record.get("command_id") != command_id:
+                    raise ValueError("Native function command identity changed")
+                return self._reconcile(directory, record)
+        except ValueError as error:
+            if not str(error).startswith("CONTROL_CHANNEL_BUSY:"):
+                raise
             record = json.loads((directory / "command.json").read_text(encoding="utf8"))
             if record.get("session_id") != session_id or record.get("command_id") != command_id:
                 raise ValueError("Native function command identity changed")
-            return self._reconcile(directory, record)
+            return dict(record, channel_busy=True,
+                next_action="The original request is being reconciled. Read this SAME command ID again; no new native request was sent.")
 
     def open(self, session_id, command_id, function_name, catalog_sha256, forms=None,
              parameters=None, parameter_source=None, mode="interactive", command_source=None):
@@ -449,11 +588,19 @@ class NativeFunctionService:
             specs, source = load_parameter_specs(self.root, function_name, parameter_source,
                                                 library=self.help_library)
         specs = declared_specs(catalogue.get(function_name, {}), metadata["form_definitions"], specs)
-        body = body_for(function_name, forms, catalogue, parameters, specs, mode)
+        graphics = GraphicsParameters(parameters)
+        # Validate ordinary fields and all graphic table syntax before acquiring
+        # the writer lease. Entity lookup itself happens under that lease below.
+        body = body_for(function_name, forms, catalogue, graphics.normal, specs, mode,
+                        finite_graphics=bool(graphics.groups))
         binding, launch = owned_binding(self.root, session_id)
         if not launch.get("java_accessibility_enabled"):
             raise ValueError("Native interactive functions need this owned Java-enabled copy")
-        _validate_locations(binding["cwd"], forms, parameters)
+        _validate_locations(binding["cwd"], forms, graphics.normal)
+        database_context = None
+        if DATABASE_FUNCTION.search(function_name):
+            from .native_workspace import verify_database_context
+            database_context = verify_database_context(self.root, session_id, binding["cwd"])
         self.controls.begin(session_id)
         with self.controls._serial(session_id):
             if (directory / "command.json").exists():
@@ -461,12 +608,31 @@ class NativeFunctionService:
             if pending_function(self.root, session_id):
                 raise ValueError("Another native function is pending; observe and finish that function first")
             directory.mkdir(parents=True, exist_ok=False)
+            resolved_graphics = []
+            if graphics.groups:
+                try:
+                    graphical_body, resolved_graphics = graphics.render(lambda layer:
+                        self.graphics_reader(session_id, layer, directory / "target", binding["identity"]))
+                    body += "\n" + graphical_body
+                    if len(body.encode("utf8")) > 2 * 1024 * 1024:
+                        raise ValueError("Split combined native arguments above 2MiB")
+                except Exception as error:
+                    rejected = dict(schema="surpac-native-function/v1", session_id=session_id,
+                        command_id=command_id, function_name=function_name, catalog_sha256=sha,
+                        intent=intent, state="REJECTED_BEFORE_NATIVE", native_submitted=False,
+                        error=str(error), physical_input_sent=False, input_desktop_switch_sent=False,
+                        next_action="The native function was NOT submitted. Observe idle UI and end this control lease, read the current target, then plan a new command ID. Reconcile this ID without replay.")
+                    write_json(directory / "command.json", rejected)
+                    return rejected
             record = dict(schema="surpac-native-function/v1", session_id=session_id, command_id=command_id,
                           function_name=function_name, catalog_sha256=sha, intent=intent, identity=binding["identity"],
                           catalog_sources=metadata["sources"],
                           parameter_source=parameter_source, parameter_evidence=source,
                           command_source=command_source, command_evidence=command_evidence,
                           parameter_schema=specs, execution_mode=mode,
+                          graphics_inputs=list(graphics.groups), resolved_graphics_targets=resolved_graphics,
+                          native_submitted=True,
+                          copied_database_context=database_context,
                           owned_cwd=binding["cwd"],
                           before_files=self._files(binding["cwd"]),
                           state="SUBMITTED", executor_pid=os.getpid(),
@@ -483,15 +649,20 @@ class NativeFunctionService:
             return record
 
     @staticmethod
-    def _macro(directory, record, body):
+    def _macro(directory, record, body, *, compiled_script=None):
         ns = "::surpac_function_" + hashlib.sha256((record["session_id"] + record["command_id"]).encode()).hexdigest()[:20]
         metadata = {k: record[k] for k in ("session_id", "command_id", "function_name", "catalog_sha256")}
         template = json.dumps(metadata, ensure_ascii=True)[:-1] + ', "catch_code": %d, "result_utf8_hex": "%s"}'
         path = literal((directory / "native-result.json").as_posix())
+        prepare_mode = ('if {[SclFunction "TOOL MODE TRADITIONAL" {}] != 0} {error {Cannot enter function-centric graphics mode}}\n'
+                        if record.get("graphics_inputs") else "")
+        native_call = (prepare_mode + "SclFunction $fn $body" if compiled_script is None else compiled_script)
+        cleanup = ("\ncatch {namespace delete " + record["native_namespace"] + "}\n"
+                   if compiled_script is not None else "\n")
         return ("namespace eval " + ns + " {\nset expected_cwd " + literal(Path(record["owned_cwd"]).as_posix()) +
                 "\nif {![string equal -nocase [file normalize [pwd]] [file normalize $expected_cwd]]} {error {Owned native working directory changed; reconcile before opening a function}}\n" +
                 "set fn " + literal(record["function_name"]) + "\nset body " + literal(body) +
-                "\nset code [catch {SclFunction $fn $body} value]\nbinary scan [encoding convertto utf-8 $value] H* result_hex\n" +
+                "\nset code [catch {" + native_call + "} value]" + cleanup + "binary scan [encoding convertto utf-8 $value] H* result_hex\n" +
                 "set result [format {" + template + "} $code $result_hex]\nset path " + path +
                 "\nset tmp [file join [file dirname $path] .fn-[pid].tmp]\nset f [open $tmp {WRONLY CREAT EXCL}]\n" +
                 "fconfigure $f -encoding utf-8 -translation lf\nputs -nonewline $f $result\nclose $f\nfile rename -force $tmp $path\n}\nnamespace delete " + ns + "\n")

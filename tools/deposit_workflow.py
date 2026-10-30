@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 from surpac_bridge.trajectory import desurvey
 from surpac_bridge.native_lock import acquire_native_lock, release_native_lock
 from surpac_bridge.native import process_alive
-from surpac_bridge.geostat import predict
+from surpac_bridge.geostat import predict, equidistant_neighbourhoods
 from surpac_bridge.runtime import powershell_executable, isolate_native_config
 from course_replay import EXE, launch
 from boundary_geology import build_mesh, shell_components
@@ -627,6 +627,12 @@ class DepositEngine:
                    for f in run.rglob('*') if f.is_file() and f.suffix.lower() in ('.mdl','.ddb','.mdb','.str','.dtm','.csv','.tsv') and not f.is_relative_to(dest) and not f.is_relative_to(run/'native-config')}
         save(dest/'native-artifacts.json',artifacts)
         r=proof['result']
+        checked=proof['checks']
+        tie_count=checked.get('equal_distance_ambiguous_cells',0)
+        tie_note=(f'其中 {tie_count} 个核验位置存在等距样品选择歧义：只在相同搜索约束下，'
+                  '枚举距离相等的合法样品组合，同时核对品位、样品数、孔数、最近/平均距离、方差及负权重数。'
+                  '没有改变参数或放宽容差；这些组合是数值相容的见证，并未直接读出原生估值器实际采用的样品身份。'
+                  if tie_count else '独立数值核验没有用到等距样品选择的替代见证。')
         text=f'''# {plan['summary']['name']}：Surpac 条件模型与品位估值
 
 真实 Surpac 2020 作业已保存、重开并通过本报告列出的独立核验。此处的成功范围是数据与软件工程链，不构成矿产资源量、储量或经济评价。
@@ -643,7 +649,9 @@ class DepositEngine:
 
 **密度缺失，因此吨位和金属量均为空值，不引用岩性常数补齐。** 化验 QAQC、实验室样号、原始编录、真实终孔深度、坐标基准等以输入声明为准；没有的资料不能由技术核验代替。未证明当前参数为地质上最优。
 
-核验：{proof['checks']}。独立核验包括原生数据库记录内容、测斜轨迹、解释面保存读回、实体体积、块模型重开一致性和所选估值方法的数值对照；普通克里金还核对方差和负权重计数。不是只检查文件存在。参数和变异函数若只是明确提出的试验情景，不应称为已拟合或最优。
+核验：保存并重开 {checked['saved_reopened_blocks']} 个块体，其中 {checked['independently_checked_estimator_cells']} 个估值块通过独立数值对照，最大品位误差 {checked['max_estimator_grade_error']:.9g} {r['grade_unit']}。独立核验还包括原生数据库记录内容、测斜轨迹、解释面完整拓扑、实体体积；普通克里金同时核对方差和负权重计数。详细回执和每个见证保存在 `result.json` 的 `checks` 中。
+
+{tie_note} 参数和变异函数若只是明确提出的试验情景，不应称为已拟合或最优。
 
 原生成果目录：`{run}`。`database/deposit.ddb` 与同目录 MDB 一起使用；`ore.str` 与 `ore.dtm` 一起使用；块模型是 `model.mdl`。报告的 `native-artifacts.json` 列出实际文件指纹，`informing-composites.csv` 可追查原表行。
 
@@ -789,6 +797,51 @@ if {$status != 0} {error "Attribute creation failed: $status"}
     (run/'estimate.tcl').write_text(template,encoding='ascii')
 
 
+def match_native_estimate(point, samples, config, block, minimum_holes):
+    """Check exported metrics, admitting only equal-distance search alternatives.
+
+    An alternative is an admissible numeric witness, not recovered native sample
+    identity. Predictions and cross-validation keep deterministic stable ordering.
+    """
+    def errors(predicted):
+        if predicted['grade'] is None or predicted['holes'] < minimum_holes:
+            return None
+        values = dict(grade=abs(predicted['grade']-float(block['grade'])),
+                      nearest=abs(predicted['nearest_distance_m']-float(block['nearest'])),
+                      average_distance=abs(predicted['average_distance_m']-float(block['avgdist'])))
+        if (predicted['samples'] != float(block['n_samples']) or predicted['holes'] != float(block['n_holes'])
+                or any(values[key] > max(2e-5, abs(expected)*2e-6) for key, expected in
+                       (('grade',predicted['grade']), ('nearest',predicted['nearest_distance_m']),
+                        ('average_distance',predicted['average_distance_m'])))):
+            return None
+        if config['family'] == 'ok':
+            values['variance'] = abs(float(block['krigvar'])-predicted['variance'])
+            values['negative_weights'] = abs(float(block['negweights'])-predicted['negative_weights'])
+            if values['variance'] > max(2e-5, abs(predicted['variance'])*2e-6) or values['negative_weights']:
+                return None
+        return values
+
+    baseline = predict(point, samples, config)
+    matched = errors(baseline)
+    if matched is not None:
+        return baseline, matched, None
+    stats = {}
+    for indices in equidistant_neighbourhoods(point, samples, config, stats=stats):
+        if set(indices) == set(baseline['indices']):
+            continue
+        candidate = predict(point, samples, config, indices=indices)
+        matched = errors(candidate)
+        if matched is not None:
+            witness = dict(block_index=block['block_index'], point=point,
+                           baseline_indices=baseline['indices'], admissible_indices=candidate['indices'],
+                           baseline_grade=baseline['grade'], matched_grade=candidate['grade'],
+                           native_grade=float(block['grade']), metrics_error=matched,
+                           actual_native_informing_ids_verified=False, search=dict(stats))
+            return candidate, matched, witness
+    raise ValueError(f'Independent estimate metrics differ at block {block["block_index"]}; '
+                     f'no admissible equal-distance choice matched (search={stats})')
+
+
 def verify_native(run,plan,receipt):
     defaults=plan.get('native_defaults')
     if defaults and sha(defaults['source'])!=defaults['sha256']:
@@ -878,23 +931,15 @@ def verify_native(run,plan,receipt):
     if not estimated:
         raise ValueError('Native estimator produced no qualified grade cells')
     selected=[estimated[i] for i in sorted(set(np.linspace(0,len(estimated)-1,min(64,len(estimated)),dtype=int)))]
-    grade_errors=[]; variance_errors=[]; negative_weight_errors=[]
+    grade_errors=[]; variance_errors=[]; negative_weight_errors=[]; tie_witnesses=[]
     for b in selected:
-        predicted=predict([float(b['_'+a+'cen']) for a in 'xyz'],samples,predict_cfg)
-        if predicted['grade'] is None or predicted['holes']<cfg['minimum_holes']:
-            raise ValueError('Native estimate violates selected neighbourhood eligibility')
-        error=abs(predicted['grade']-float(b['grade']))
-        if error>max(2e-5,abs(predicted['grade'])*2e-6):
-            raise ValueError(f'Independent {estimator["method"]} mismatch: {error} at block {b["block_index"]}')
-        grade_errors.append(error)
+        predicted, errors, witness=match_native_estimate([float(b['_'+a+'cen']) for a in 'xyz'],
+                                                       samples,predict_cfg,b,cfg['minimum_holes'])
+        if witness:
+            tie_witnesses.append(witness)
+        grade_errors.append(errors['grade'])
         if estimator['method']=='ordinary_kriging':
-            variance_error=abs(float(b['krigvar'])-predicted['variance'])
-            if variance_error>max(2e-5,abs(predicted['variance'])*2e-6):
-                raise ValueError(f'Independent kriging variance mismatch at block {b["block_index"]}: {variance_error}')
-            negative_error=abs(int(float(b['negweights']))-predicted['negative_weights'])
-            if negative_error:
-                raise ValueError('Native negative kriging weight count differs')
-            variance_errors.append(variance_error);negative_weight_errors.append(negative_error)
+            variance_errors.append(errors['variance']);negative_weight_errors.append(errors['negative_weights'])
     volumes=[]; covered=[]
     for b in blocks:
         fraction=float(b['ore_fraction'])
@@ -911,6 +956,9 @@ def verify_native(run,plan,receipt):
         raise ValueError('No estimated partial volume')
     checks.update(saved_reopened_blocks=len(blocks),estimated_cells=len(estimated),
                   independently_checked_estimator_cells=len(selected),max_estimator_grade_error=max(grade_errors),
+                  equal_distance_choice_witnesses=tie_witnesses,
+                  equal_distance_ambiguous_cells=len(tie_witnesses),
+                  informing_sample_identity_verified=False,
                   native_partial_volume_relative_to_solid=total/native_volume)
     if estimator['method']=='idw':
         checks.update(independently_checked_idw_cells=len(selected),max_idw_grade_error=max(grade_errors))

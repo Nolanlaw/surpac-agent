@@ -87,12 +87,29 @@ def estimator_settings(parameters: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(method, str) or method not in ("idw", "ordinary_kriging"):
         raise ValueError(f"Unsupported method: {method!r}. Allowed: 'idw', 'ordinary_kriging'")
 
-    # Anisotropy validation
+    # Anisotropy validation. Rotations are signed native machine angles, not
+    # automatically interpreted down-positive geological orientations.
     anisotropy_in = parameters.get("anisotropy")
+    rotated = None
+    if isinstance(anisotropy_in, Mapping) and anisotropy_in.get("rotation") is not None:
+        if any(anisotropy_in.get(k) is not None for k in ("axis", "ratio")):
+            raise ValueError("Choose rotated or legacy axis anisotropy, without conflicting fields")
+        angles = anisotropy_in["rotation"]
+        if not isinstance(angles, (list, tuple)) or len(angles) != 3:
+            raise ValueError("Supply all3 signed Surpac ZXY LRL angles")
+        angles = [_validate_finite_float(x, "rotation angle", positive=False) for x in angles]
+        if not (0 <= angles[0] <= 360 and -90 <= angles[1] <= 90 and -90 <= angles[2] <= 90):
+            raise ValueError("Native bearing must be0..360, plunge/dip -90..90 degrees")
+        semi = _validate_finite_float(anisotropy_in.get("semi_ratio"), "semi_ratio", max_val=100)
+        minor = _validate_finite_float(anisotropy_in.get("minor_ratio"), "minor_ratio", max_val=100)
+        if not 1 <= semi <= minor:
+            raise ValueError("Native ratios need1 <= semi_ratio <= minor_ratio")
+        rotated = dict(rotation=angles, semi_ratio=semi, minor_ratio=minor)
+        axis, ratio = "rotated", None
     if anisotropy_in is None:
         axis = "iso"
         ratio = 1.0
-    else:
+    elif rotated is None:
         if not isinstance(anisotropy_in, Mapping):
             raise ValueError("anisotropy must be a dictionary/mapping")
         axis_raw = anisotropy_in.get("axis")
@@ -126,7 +143,7 @@ def estimator_settings(parameters: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError(f"Conflicting axis parameters: top-level {top_axis!r} vs anisotropy {axis!r}")
     if "ratio" in parameters and parameters["ratio"] is not None:
         top_ratio = _validate_finite_float(parameters["ratio"], "ratio", positive=True)
-        if abs(top_ratio - ratio) > 1e-9:
+        if ratio is None or abs(top_ratio - ratio) > 1e-9:
             raise ValueError(f"Conflicting ratio parameters: top-level {top_ratio} vs anisotropy {ratio}")
 
     # Variogram validation
@@ -142,10 +159,10 @@ def estimator_settings(parameters: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("variogram must be a dictionary/mapping")
 
         model = variogram_in.get("model")
-        if model != "spherical":
-            raise ValueError(f"Unsupported variogram model: {model!r}. Only 'spherical' is supported")
-
-        range_m = _validate_finite_float(variogram_in.get("range_m"), "variogram range_m", positive=True)
+        if model not in {"spherical", "nested_spherical"}:
+            raise ValueError(f"Unsupported typed variogram model: {model!r}")
+        range_m = (_validate_finite_float(variogram_in.get("range_m"), "variogram range_m", positive=True)
+                   if model == "spherical" else None)
         total_sill = _validate_finite_float(variogram_in.get("total_sill"), "variogram total_sill", positive=True)
         nugget_raw = variogram_in.get("nugget_fraction")
         nugget_fraction = _validate_finite_float(nugget_raw, "variogram nugget_fraction", positive=False, ge_zero=True)
@@ -157,12 +174,27 @@ def estimator_settings(parameters: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("variogram evidence must be a non-empty string of at least 10 characters")
 
         normalized_variogram = {
-            "model": "spherical",
+            "model": model,
             "range_m": range_m,
             "total_sill": total_sill,
             "nugget_fraction": nugget_fraction,
             "evidence": evidence.strip(),
         }
+        if model == "nested_spherical":
+            structures = variogram_in.get("structures")
+            if variogram_in.get("range_m") is not None or not isinstance(structures, list) or not 2 <= len(structures) <= 5:
+                raise ValueError("Nested spherical needs2..5 explicit structures, without a single range_m")
+            normalized = []
+            for structure in structures:
+                if not isinstance(structure, Mapping) or set(structure) != {"range_m", "partial_sill_fraction"}:
+                    raise ValueError("Each spherical structure needs range_m and partial_sill_fraction")
+                normalized.append(dict(range_m=_validate_finite_float(structure["range_m"], "structure range_m"),
+                    partial_sill_fraction=_validate_finite_float(structure["partial_sill_fraction"], "partial_sill_fraction", max_val=1)))
+            if abs(sum(s["partial_sill_fraction"] for s in normalized) - 1) > 1e-9:
+                raise ValueError("Structure fractions of the non-nugget sill must sum to1")
+            normalized_variogram["structures"] = normalized
+        elif variogram_in.get("structures") is not None:
+            raise ValueError("A single spherical model does not accept nested structures")
 
     return {
         "cell_size_m": cell_size_m,
@@ -178,7 +210,7 @@ def estimator_settings(parameters: Mapping[str, Any]) -> dict[str, Any]:
         "method": method,
         "axis": axis,
         "ratio": ratio,
-        "anisotropy": {"axis": axis, "ratio": ratio},
+        "anisotropy": rotated or {"axis": axis, "ratio": ratio},
         "variogram": normalized_variogram,
     }
 
@@ -207,6 +239,10 @@ def prediction_settings(parameters: Mapping[str, Any]) -> dict[str, Any]:
         "radius_m": settings["radius_m"],
         "power": settings["power"],
     }
+    if axis == "rotated":
+        flat.pop("axis")
+        flat.pop("ratio")
+        flat.update(settings["anisotropy"])
 
     if family == "ok":
         v = settings["variogram"]
@@ -215,8 +251,18 @@ def prediction_settings(parameters: Mapping[str, Any]) -> dict[str, Any]:
         flat["range_m"] = v["range_m"]
         flat["nugget_fraction"] = v["nugget_fraction"]
         flat["total_sill"] = v["total_sill"]
+        if v.get("structures") is not None:
+            flat["structures"] = v["structures"]
 
     return flat
+
+
+def native_anisotropy(settings):
+    if settings["axis"] == "rotated":
+        aniso = settings["anisotropy"]
+        return (*aniso["rotation"], aniso["semi_ratio"], aniso["minor_ratio"])
+    return (90. if settings["axis"] == "x" else 0., 90. if settings["axis"] == "z" else 0.,
+            0., settings["ratio"], settings["ratio"])
 
 
 def render_estimator(root: str | pathlib.Path, parameters: Mapping[str, Any]) -> str:
@@ -228,6 +274,7 @@ def render_estimator(root: str | pathlib.Path, parameters: Mapping[str, Any]) ->
     settings = estimator_settings(parameters)
     root_path = pathlib.Path(root)
     method = settings["method"]
+    bearing, plunge, dip, semi_ratio, minor_ratio = native_anisotropy(settings)
 
     if method == "idw":
         template_file = root_path / "surpac/experiments/deposit_estimate_template.tcl"
@@ -251,16 +298,15 @@ def render_estimator(root: str | pathlib.Path, parameters: Mapping[str, Any]) ->
             macro = macro.replace(placeholder, format(settings[key], ".12g"))
 
         # 2. Anisotropy exact-once replacements
-        ratio_str = format(settings["ratio"], ".12g")
-        axis = settings["axis"]
-        axis_1_str = "90" if axis == "x" else "0"
-        axis_2_str = "90" if axis == "z" else "0"
+        axis_1_str = format(bearing, ".12g")
+        axis_2_str = format(plunge, ".12g")
 
         aniso_fields = [
-            ("semimajfact", ratio_str),
-            ("minorfact", ratio_str),
+            ("semimajfact", format(semi_ratio, ".12g")),
+            ("minorfact", format(minor_ratio, ".12g")),
             ("axis_1", axis_1_str),
             ("axis_2", axis_2_str),
+            ("axis_3", format(dip, ".12g")),
         ]
         for field, value in aniso_fields:
             macro, count = re.subn(rf'{field}="[^"\n]*"', f'{field}="{value}"', macro)
@@ -325,9 +371,9 @@ def render_estimator(root: str | pathlib.Path, parameters: Mapping[str, Any]) ->
 
         # 4. Search anisotropy
         axis = settings["axis"]
-        ratio_str = format(settings["ratio"], ".12g")
-        axis_1_str = "90" if axis == "x" else "0"
-        axis_2_str = "90" if axis == "z" else "0"
+        ratio_str = format(semi_ratio, ".12g")
+        axis_1_str = format(bearing, ".12g")
+        axis_2_str = format(plunge, ".12g")
 
         macro, count = re.subn(r'axis_1="[^"\n]*"', f'axis_1="{axis_1_str}"', macro)
         if count != 1:
@@ -335,13 +381,17 @@ def render_estimator(root: str | pathlib.Path, parameters: Mapping[str, Any]) ->
         macro, count = re.subn(r'axis_2="[^"\n]*"', f'axis_2="{axis_2_str}"', macro)
         if count != 1:
             raise ValueError(f"Ambiguous axis_2 field in OK template (count={count})")
+        macro, count = re.subn(r'axis_3="[^"\n]*"', f'axis_3="{dip:.12g}"', macro)
+        if count != 1:
+            raise ValueError("Ambiguous axis_3 field in OK template")
 
         # 5. Variogram covariance
         v = settings["variogram"]
         assert v is not None
         co_str = format(v["total_sill"] * v["nugget_fraction"], ".12g")
-        c1_str = format(v["total_sill"] * (1.0 - v["nugget_fraction"]), ".12g")
-        a1_str = format(v["range_m"], ".12g")
+        structures = v.get("structures") or [dict(range_m=v["range_m"], partial_sill_fraction=1.)]
+        c1_str = format(v["total_sill"] * (1.0 - v["nugget_fraction"]) * structures[0]["partial_sill_fraction"], ".12g")
+        a1_str = format(structures[0]["range_m"], ".12g")
 
         macro, count = re.subn(r'@NUGGET@', co_str, macro)
         if count != 1:
@@ -356,6 +406,10 @@ def render_estimator(root: str | pathlib.Path, parameters: Mapping[str, Any]) ->
         macro, count = re.subn(r'@RATIO@', ratio_str, macro)
         if count != 4:
             raise ValueError(f"Expected 4 @RATIO@ placeholders in OK template, got {count}")
+        for field in ("minorfact", "minor_ratio1"):
+            macro, count = re.subn(rf'{field}="[^"\n]*"', f'{field}="{minor_ratio:.12g}"', macro)
+            if count != 1:
+                raise ValueError("Ambiguous native minor-axis ratio")
 
         macro, count = re.subn(r'azimuth1="[^"\n]*"', f'azimuth1="{axis_1_str}"', macro)
         if count != 1:
@@ -363,9 +417,20 @@ def render_estimator(root: str | pathlib.Path, parameters: Mapping[str, Any]) ->
         macro, count = re.subn(r'plunge1="[^"\n]*"', f'plunge1="{axis_2_str}"', macro)
         if count != 1:
             raise ValueError(f"Ambiguous plunge1 field in OK template (count={count})")
-        macro, count = re.subn(r'dip1="[^"\n]*"', 'dip1="0"', macro)
+        macro, count = re.subn(r'dip1="[^"\n]*"', f'dip1="{dip:.12g}"', macro)
         if count != 1:
             raise ValueError(f"Ambiguous dip1 field in OK template (count={count})")
+        if len(structures) > 1:
+            macro, count = re.subn(r'model="SPHERICAL"', 'model="NESTED SPHERICAL"', macro)
+            if count != 1:
+                raise ValueError("Ambiguous native variogram model field")
+            extra = [f'    numstruct="{len(structures)}"']
+            for i, structure in enumerate(structures[1:], 2):
+                value = v["total_sill"] * (1 - v["nugget_fraction"]) * structure["partial_sill_fraction"]
+                extra.extend([f'    c{i}="{value:.12g}"', f'    a{i}="{structure["range_m"]:.12g}"',
+                    f'    azimuth{i}="{bearing:.12g}"', f'    plunge{i}="{plunge:.12g}"', f'    dip{i}="{dip:.12g}"',
+                    f'    semi_ratio{i}="{semi_ratio:.12g}"', f'    minor_ratio{i}="{minor_ratio:.12g}"'])
+            macro = macro.replace('    dpt0="1"', "\n".join(extra) + '\n    dpt0="1"', 1)
 
         # 6. Check status and append shared native tail
         tail_marker = 'set status [SclFunction "PARTIAL PERCENTAGES"'

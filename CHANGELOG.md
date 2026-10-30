@@ -27,3 +27,12 @@
 安装与打包过程对 Windows 临时目录共享冲突作短时重试；目标目录已被其他进程创建或错误持续时，保留错误并停止。
 
 0.4.8 的原生剖面流程支持准备孔号、已有化验／岩性柱和区间来源表，生成 DWF、PNG 与 STR，再由新进程召回并核对。原生函数支持表格参数、重复表单和后续表单接续。
+## 0.5.0 candidate — compose native operations
+
+- Add `surpac_scl_call`: documented, source-bound object API programs with per-program refs, expected identities and partial error receipts.
+- Drive native point edits, 3D point dragging, triangle selection/deletion and window operations using coordinate tables; keep the host cursor free.
+- Search installed Tcl tutorial examples without executing them. Report malformed examples while keeping intact results usable.
+- Stage local Access DDB/MDB copies with explicit source encoding and relocated copied headers.
+- Extend native estimation to three-angle anisotropy and nested spherical structures. Record equal-distance informing ambiguity in independent validation.
+- Add semantic standard Win32 modal controls and inventory native model/database/report outputs.
+- Preserve existing sources, scientific unknowns and previous accepted evidence. The connected chat reports its own loaded build.

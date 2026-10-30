@@ -2,9 +2,9 @@
 
 把 Surpac 2020 接入支持本地 MCP 的 Agent。在聊天里描述工作目标，Agent 可以查本机手册、操作 Surpac 工作副本，并交付原生文件和检查结果。
 
-[下载安装包](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.4.10-private.2) · [使用指南](USER_GUIDE.md) · [开发与测试](docs/DEVELOPMENT.md) · [English](README.en.md)
+[下载安装包](https://github.com/Nolanlaw/surpac-agent/releases) · [使用指南](USER_GUIDE.md) · [通用原生操作](docs/NATIVE_OPERATIONS.md) · [English](README.en.md)
 
-当前工程版为 0.4.10。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
+当前源码候选为 0.5.0。它增加了通用 SCL 调用、无需主机鼠标的原生三维点选/拖动、本地数据库副本，以及旋转各向异性和嵌套球状估值。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
 
 ## 能做什么
 
@@ -13,6 +13,7 @@
 - 在原生三维截图中定位顶点，按轴或平面约束移动点、平移整段线；全程不占主机鼠标。见[视图编辑](docs/VIEWPORT_EDITING.md)。
 - 成对导入 DTM/STR，读取文件指纹，并结合原生截图查询三角面的射线交点。
 - 查找本机官方帮助、原生命令和表单字段，让 Agent 组合操作；新任务不必预先录制专用宏。
+- 按官方 SCL 手册临时组合对象调用，读写点、线、三角网和数据库；原生坐标表可直接驱动点选、拖动及窗口框选。
 - 在支持的输入和解释条件下，生成或更新矿体与块模型，进行估值、分组验证和版本比较。
 - 从已核验模型生成原生剖面、可编辑 STR、DWF、PNG 和来源明细。
 
@@ -20,9 +21,9 @@
 
 ## 安装
 
-需要 Windows x64、已安装且能够运行所需功能的 **GEOVIA Surpac 2020**，以及支持本地 stdio MCP 的 Agent。既有工程版已在本机 Codex 和 DSH 原聊天中实际使用；0.4.10 新增编辑能力通过独立 Gemini MCP 会话验收。其他 MCP 客户端可以按其配置方式接入。
+需要 Windows x64、已安装且能够运行所需功能的 **GEOVIA Surpac 2020**，以及支持本地 stdio MCP 的 Agent。既有工程版已在本机 Codex 和 DSH 原聊天中实际使用；0.5.0 候选已从独立安装目录通过 Gemini MCP 会话验收，模型自行查手册、组合 SCL、另存并重开，保存文件另经独立检查。新版原桌面聊天重载记录与既有验收分别列出。其他 MCP 客户端可以按其配置方式接入。
 
-1. 从 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.4.10-private.2) 下载 `SurpacAgent-0.4.10-Windows-x64.zip` 并完整解压。
+1. 从 [Releases](https://github.com/Nolanlaw/surpac-agent/releases) 下载所选版本的 Windows x64 安装包并完整解压。候选版与已发布版分别列出；以所选版本的验收记录为准。
 2. 在解压目录打开 PowerShell，使用一个**尚不存在的安装目录**，并把 Surpac 路径替换成你电脑上的 `surpac2.exe`：
 
    ```powershell
@@ -30,7 +31,7 @@
    ```
 
 3. 安装目录会生成 `codex.config.toml`、`dsh.cordis.patch.yml` 和 `mcp.json`。将相应条目合并到你使用的客户端配置中，保留已有服务；具体步骤见 [使用指南](USER_GUIDE.md)。
-4. 让客户端加载新连接，在聊天中说：“检查 Surpac 插件版本和执行路线。” 本安装包的后端应返回 **0.4.10**、构建标识 `0.4.10-local-candidate.1` 和 **93 项工具**。已打开的聊天可能仍连接旧进程，以该聊天实际返回为准。
+4. 让客户端加载新连接，在聊天中说：“检查 Surpac 插件版本和执行路线。” 0.5.0 候选后端应返回 **0.5.0**、构建标识 `0.5.0-candidate.1` 和 **100 项工具**。已打开的聊天可能仍连接旧进程，以实际返回为准。
 
 安装包自带独立 Python，不包含 Surpac 软件、授权或矿区原始数据。
 
@@ -39,6 +40,8 @@
 > 检查这批孔口、测斜和化验表，指出单位、区间和重复记录问题。先保留原件，给我检查结果。
 
 > 在这份线串的工作副本中生成三位小数摘要，另存后从实际文件重开，核对点序、坐标和描述字段。
+
+> 查官方手册，在工作副本中把指定点移动到给定 XYZ，保留全部描述；使用合适的原生接口，另存并重开核对，不用我的鼠标。
 
 > 使用已经核验的模型，按给定剖面线出图，标注孔号和已有化验，交付 DWF、可编辑文件和来源明细。
 

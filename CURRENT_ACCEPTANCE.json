@@ -1,6 +1,6 @@
 {
-  "version": "0.4.10",
-  "distribution": "0.4.10-local-candidate.1",
+  "version": "0.5.0",
+  "distribution": "0.5.0-candidate.1",
   "scope": "Windows x64, Surpac 2020; engineering release",
   "desktop_0_4_8_baseline": {
     "Codex": "Original desktop chat: native OBJECT REPORT, verified saved solid and independent output checks",
@@ -193,5 +193,55 @@
     "existing_desktop_chat_new_revision": "NOT_YET_RELOADED",
     "prior_desktop_evidence": "REUSED_UNCHANGED_BASELINE",
     "evidence_scope": "Synthetic engineering geometry. Original .5 DSH and .4.8 Codex acceptances remain separate historical evidence."
+  },
+  "expert_operator_0_5_0": {
+    "state": "ENGINEERING_CANDIDATE_VERIFIED_DESKTOP_ACCEPTANCE_PENDING",
+    "source_catalog": 100,
+    "generic_documented_scl": "VERIFIED_NATIVE_READ_EDIT_MESH_SAVE_REOPEN",
+    "native_point_edit": "VERIFIED",
+    "native_3d_drag": "VERIFIED_NATIVE_POINT_MOVE_SAVE_REOPEN",
+    "native_triangle_selection": "VERIFIED_TRIANGLE_DELETE_SAVE_REOPEN_WITH_ID_RENUMBERING",
+    "native_window_drag": "VERIFIED_CENTRE_TO_CORNER_ZOOM_GEOMETRY_PRESERVED",
+    "local_copied_database": "VERIFIED_CONNECT_AND_NATIVE_NAME_READBACK",
+    "rotated_nested_kriging": {
+      "native_blocks": 64,
+      "independent_cells": 64,
+      "max_grade_error": 1.1552141643278446e-7,
+      "max_variance_error": 2.7248000744606315e-8,
+      "tie_choice_witnesses": 4,
+      "informing_identity_proven": false,
+      "grade_unit": "source_unit",
+      "density": null,
+      "mass_tonnes": null,
+      "synthetic": true
+    },
+    "tests": {
+      "scientific": 398,
+      "tcl": 43,
+      "skipped": 0,
+      "source_public_metadata_final_delta": "8_PRODUCT_ENTRY_TESTS_PASSED"
+    },
+    "new_standalone_install": "VERIFIED: independent directory, healthy doctor, actual stdio 0.5.0-candidate.1 / 100 tools",
+    "fresh_mcp_model_composition": {
+      "state": "VERIFIED_WITH_INDEPENDENT_SAVED_FILE_CHECK",
+      "provider": "Gemini 3.8 Flash High",
+      "generic_scl_program": true,
+      "new_macro_or_source_implementation": false,
+      "target_xyz": [1023, 2007, 112],
+      "source_sha256": "8f0faec770acb6619979cadac264ff0754e8d5fe9a47e40c562e2d194de66115",
+      "saved_sha256": "b7fff4bd5b5a0fba32430c20d12de27c88dec69b17347e8be54e56f74d6a6cea",
+      "all_D1_D100_and_other_points_preserved": true,
+      "actual_native_reopen_verified": true,
+      "source_original_preserved": true,
+      "synthetic": true
+    },
+    "existing_install_new_connection": "VERIFIED: 0.5.0-candidate.1 / 100 tools",
+    "Codex_original_current_chat": "0.4.10 / 93 resident; 0.5.0 installed and project filters updated, normal client reload requested after owned model job completed",
+    "DSH_original_chat": "0.5.0 original-chat task prepared; awaiting user send because no accessible desktop/paired browser or authorized no-focus send interface",
+    "standard_win32_modal_action": "NOT_VERIFIED_ON_ACTUAL_SURPAC_MODAL; source tests and empty live observation passed",
+    "host_physical_input": false,
+    "security_or_global_config_modified": false,
+    "all_modules_individually_verified": false,
+    "evidence": "Local runs/expert-operator-20261030-01; protocol summary in docs/NATIVE_OPERATIONS.md"
   }
 }

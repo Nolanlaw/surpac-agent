@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ElementName = Annotated[str, Field(pattern=r'^[a-z][a-z0-9_]{0,17}$')]
 
@@ -44,13 +44,31 @@ class InspectInput(StrictInput):
 
 
 class Anisotropy(StrictInput):
-    axis: Literal['iso','x','y','z']
-    ratio: float = Field(ge=1,le=100,description='Major-to-other-axis radius ratio; iso requires1. Axis-aligned only, not an inferred geological orientation.')
+    axis: Literal['iso','x','y','z'] | None = None
+    ratio: float | None = Field(default=None,ge=1,le=100)
+    rotation: list[float] | None = Field(default=None,min_length=3,max_length=3,description='Signed native [bearing,plunge,dip] degrees, Surpac ZXY LRL; major Y, semi X, minor Z. Explicit scenario, never inferred fabric.')
+    semi_ratio: float | None = Field(default=None,ge=1,le=100)
+    minor_ratio: float | None = Field(default=None,ge=1,le=100)
+
+    @model_validator(mode='after')
+    def check_alternative(self):
+        if self.rotation is None:
+            if self.axis is None or self.ratio is None or self.semi_ratio is not None or self.minor_ratio is not None:
+                raise ValueError('Supply axis+ratio OR rotation+semi_ratio+minor_ratio')
+        elif self.axis is not None or self.ratio is not None or self.semi_ratio is None or self.minor_ratio is None or self.minor_ratio < self.semi_ratio:
+            raise ValueError('Rotated ratios require 1 <= semi_ratio <= minor_ratio, without legacy axis/ratio')
+        return self
+
+
+class VariogramStructure(StrictInput):
+    range_m: float = Field(gt=0)
+    partial_sill_fraction: float = Field(gt=0,le=1,description='Share of NON-NUGGET sill; all structure fractions sum to1')
 
 
 class Variogram(StrictInput):
-    model: Literal['spherical']
-    range_m: float = Field(gt=0)
+    model: Literal['spherical','nested_spherical']
+    range_m: float | None = Field(default=None,gt=0)
+    structures: list[VariogramStructure] | None = Field(default=None,min_length=2,max_length=5)
     total_sill: float = Field(gt=0,description='Explicit total sill in declared grade-unit squared. Never silently fitted from all data.')
     nugget_fraction: float = Field(ge=0,lt=1)
     evidence: str = Field(min_length=10,description='Actual source or explicitly labelled engineering scenario; not an automatic fitted/optimal variogram claim.')

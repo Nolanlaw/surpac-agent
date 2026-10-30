@@ -129,6 +129,14 @@ def _load_help_source(root, source, library):
     if hashlib.sha256(raw).hexdigest() != expected:
         raise ValueError("Official parameter source changed during validation; rediscover it")
     receipt = {key: citation[key] for key in ("document_id", "relative_path", "source_sha256")}
+    if citation.get("source_kind") == "INSTALLED_TUTORIAL_TCL":
+        from .native_tutorials import decode_source, literal_examples
+        examples = list(literal_examples(decode_source(raw)))
+        # Supply only the actually declared literal calls to the existing example
+        # parser. Comments, quoted data and dynamic script blocks stay opaque.
+        text = "\n".join('SclFunction "' + e["function_name"] + '" {' + e["body"] + '}' for e in examples)
+        receipt["source_kind"] = "INSTALLED_TUTORIAL_TCL"
+        return text, receipt
     return read_html_file(path, raw_bytes=raw), receipt
 
 
@@ -141,6 +149,12 @@ def load_command_source(root, function_name, source, *, library=None):
     if not isinstance(function_name, str) or not re.fullmatch(r'[A-Z0-9][A-Z0-9 _/().-]{0,119}', function_name):
         raise ValueError('Use an exact literal uppercase native command')
     text, receipt = _load_help_source(root, source, library)
+    if receipt.get("source_kind") == "INSTALLED_TUTORIAL_TCL":
+        from .native_tutorials import literal_examples
+        if any(example["function_name"] == function_name for example in literal_examples(text)):
+            return dict(receipt, function_name=function_name, source="INSTALLED_TUTORIAL_COMMAND",
+                        evidence_kind="LITERAL_SCLFUNCTION")
+        raise ValueError("This installed tutorial has no literal example of the exact requested command")
     parser = CleanHTMLParser()
     parser.feed(text)
     parser.close()
@@ -168,5 +182,5 @@ def load_parameter_specs(root, function_name, source, *, library=None):
     """Validate the existing help citation, then read those same original bytes."""
     text, receipt = _load_help_source(root, source, library)
     specs = extract_parameter_specs(text, function_name)
-    receipt.update(function_name=function_name, source="INSTALLED_OFFICIAL_HELP")
+    receipt.update(function_name=function_name, source=receipt.get("source_kind", "INSTALLED_OFFICIAL_HELP"))
     return specs, receipt

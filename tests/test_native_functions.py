@@ -97,6 +97,38 @@ class FunctionTests(unittest.TestCase):
         self.service.help_library = library
         return {"document_id": "function.htm", "source_sha256": hashlib.sha256(page.read_bytes()).hexdigest()}
 
+    def test_common_graphics_resolves_under_lease_and_submits_finite_native_group(self):
+        def reader(sid, layer, path, identity):
+            self.assertIn(("begin", "sp-owner"), self.calls)
+            self.calls.append(("resolved", layer))
+            return dict(layer=layer, digest="a" * 64,
+                geometry=[dict(string_id=1, segment_index=0, point_index=0, x=2, y=3, z=4)])
+        self.service.graphics_reader = reader
+        arguments = dict(parameters={"select_point": dict(columns=["layer", "digest", "string_id", "segment_index", "point_index"],
+            rows=[["work", "a" * 64, 1, 0, 0]])})
+        result = self.open(**arguments)
+        self.assertEqual(result["graphics_inputs"], ["select_point"])
+        self.assertEqual(result["resolved_graphics_targets"][0]["xyz"], [2, 3, 4])
+        script = (self.root / "runs/java-controls/sp-owner/functions/form-one/function.tcl").read_text(encoding="ascii")
+        self.assertIn('TOOL MODE TRADITIONAL', script)
+        body_start = script.index("set body ")
+        body_end = script.index("\nset code ", body_start)
+        self.assertIn('73656c6563745f706f696e74', script[body_start:body_end])  # encoded select_point
+        self.assertTrue(result["native_submitted"])
+        self.assertTrue(self.entered.wait(1))
+
+    def test_stale_graphics_reference_has_durable_rejection_and_never_submits(self):
+        self.service.graphics_reader = lambda *args: dict(layer="work", digest="b" * 64, geometry=[])
+        arguments = dict(parameters={"select_point": dict(columns=["layer", "digest", "string_id", "segment_index", "point_index"],
+            rows=[["work", "a" * 64, 1, 0, 0]])})
+        result = self.open(**arguments)
+        self.assertEqual(result["state"], "REJECTED_BEFORE_NATIVE")
+        self.assertFalse(result["native_submitted"])
+        self.assertFalse(self.entered.is_set())
+        self.assertEqual(self.open(**arguments), result)
+        self.assertEqual(self.service.get("sp-owner", "form-one"), result)
+        self.assertFalse(pending_function(self.root, "sp-owner"))
+
     def test_pinned_table_and_repeated_forms_reach_one_native_request(self):
         source = self.parameter_source()
         described = self.service.catalog("CREATE DTM", parameter_source=source)["matches"][0]
@@ -399,6 +431,16 @@ GuidoButton blocked {
         self.assertIn("No pre-function snapshot", older["file_observation_boundary"])
         self.release.set()
 
+    def test_native_model_database_and_report_outputs_are_inventoried(self):
+        self.open()
+        names=('new_model.mdl','course.ddb','course.mdb','native_report.not','report.pdf')
+        for name in names:
+            (self.cwd/name).write_bytes(b'synthetic output inventory fixture')
+        self.complete()
+        r=self.service.get('sp-owner','form-one')
+        self.assertCountEqual([Path(v['artifact']).name for v in r['files_observed_since_open']],names)
+        self.release.set()
+
     def test_foreign_receipt_and_changed_generated_macro_cannot_be_accepted(self):
         self.open()
         self.complete()
@@ -444,7 +486,7 @@ GuidoButton blocked {
             with patch("native_functions_mcp.NativeFunctionService", return_value=self.service):
                 register(server, self.root, self.controls)
             tools = {t.name: t for t in await server.list_tools()}
-            self.assertEqual(len(tools), 3)
+            self.assertEqual(len(tools), 5)
             self.assertFalse(tools["surpac_function_open"].annotations.readOnlyHint)
             schema = tools["surpac_function_open"].inputSchema
             self.assertIn("catalog_sha256", json.dumps(schema))

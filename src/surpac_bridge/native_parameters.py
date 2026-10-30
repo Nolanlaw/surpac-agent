@@ -44,7 +44,7 @@ def literal_scalar(value):
     return text
 
 
-def render_body(known_forms, forms=None, parameters=None, parameter_specs=None, mode="interactive"):
+def render_body(known_forms, forms=None, parameters=None, parameter_specs=None, mode="interactive", *, finite_graphics=False):
     if mode not in ("interactive", "apply"):
         raise ValueError("Use interactive or apply mode")
     supplied = {} if forms is None else forms
@@ -110,7 +110,10 @@ def render_body(known_forms, forms=None, parameters=None, parameter_specs=None, 
     # missing values. Keep unknown forms observable; explicit supplied forms
     # below retain their own apply/display action.
     root_action = "apply" if top and mode == "apply" else "display"
-    lines = ['_action="' + root_action + '"', '_error="display"', '_missing="display"']
+    # Native graphical tables use the installed tutorial's default exhaustion
+    # semantics. A root display policy overrides them and reopens selection.
+    lines = ([] if finite_graphics and mode == "apply" else
+             ['_action="' + root_action + '"', '_error="display"', '_missing="display"'])
     if top:
         lines.extend(fields(top, specs.get("parameters", {}), mode == "apply"))
     order = list(known_forms) + [key for key in supplied if key not in known_forms]
