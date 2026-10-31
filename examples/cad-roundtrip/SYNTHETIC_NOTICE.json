@@ -1,0 +1,22 @@
+{
+  "synthetic": true,
+  "purpose": "Native CAD unit/identity/attribute roundtrip acceptance, not geological observations",
+  "coordinate_basis": "LOCAL_CARTESIAN_XYZ",
+  "coordinate_unit": "metre",
+  "axis_convention": "Z_UP",
+  "source": "Explicitly authored engineering fixture",
+  "points": 6,
+  "strings": [
+    11,
+    31
+  ],
+  "description_fields": [
+    "D1",
+    "D2",
+    "D100"
+  ],
+  "empty_D1_point": {
+    "string_id": 31,
+    "point_index": 0
+  }
+}

@@ -76,6 +76,8 @@ class ProductInputs(unittest.TestCase):
         self.assertIn('surpac_measure_xyz', names)
         self.assertIn('surpac_get_artifact_info', names)
         self.assertIn('surpac_stage_mesh_pair', names)
+        self.assertIn('surpac_read_text_artifact', names)
+        self.assertIn('surpac_controls_capture', names)
 
     def test_portable_plan_schema_admits_only_available_actions(self):
         async def check():

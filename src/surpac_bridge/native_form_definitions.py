@@ -89,6 +89,7 @@ def _tokenize(text: str) -> List[_Token]:
     i = 0
     line = 1
     length = len(text)
+    command_start = True
 
     while i < length:
         ch = text[i]
@@ -99,6 +100,7 @@ def _tokenize(text: str) -> List[_Token]:
             continue
         if ch == "\n":
             tokens.append(_Token("semi", "\n", line))
+            command_start = True
             line += 1
             i += 1
             continue
@@ -110,19 +112,31 @@ def _tokenize(text: str) -> List[_Token]:
             line += 1
             continue
 
-        # Comments: '#' outside quotes continues to end of line
-        if ch == "#":
-            while i < length and text[i] != "\n":
+        # A bare # is a Tcl comment only at command start. In a value list
+        # it is literal data. Backslash-newline also continues comments.
+        if ch == "#" and command_start:
+            while i < length:
+                end = text.find("\n", i)
+                if end < 0:
+                    i = length
+                    break
+                comment = text[i:end].rstrip("\r")
+                i = end
+                if (len(comment) - len(comment.rstrip("\\"))) % 2 == 0:
+                    break
+                line += 1
                 i += 1
             continue
 
         # Braces
         if ch == "{":
             tokens.append(_Token("lbrace", "{", line))
+            command_start = True
             i += 1
             continue
         if ch == "}":
             tokens.append(_Token("rbrace", "}", line))
+            command_start = False
             i += 1
             continue
 
@@ -144,23 +158,33 @@ def _tokenize(text: str) -> List[_Token]:
                 raise ValueError(f"Unterminated quoted value at line {start_line}")
             i += 1  # consume closing quote
             tokens.append(_Token("string", "".join(chars), start_line))
+            command_start = False
             continue
 
         # Semicolon (command separator in Tcl)
         if ch == ";":
             tokens.append(_Token("semi", ";", line))
+            command_start = True
             i += 1
             continue
 
         # Naked word
         start_line = line
-        start_i = i
-        while i < length and text[i] not in (" ", "\t", "\r", "\n", "{", "}", '"', "#", ";"):
+        chars = []
+        while i < length and text[i] not in (" ", "\t", "\r", "\n", "{", "}", ";"):
             if text[i] == "\\" and (text.startswith("\n", i + 1) or text.startswith("\r\n", i + 1)):
                 break
+            if text[i] == "\\" and i + 1 < length:
+                chars.append(text[i + 1])
+                i += 2
+                continue
+            # Quotes inside an already-started bare word are literal, e.g.
+            # the shipped DTM_VOL_REPORT" tip. They do not start a string.
+            chars.append(text[i])
             i += 1
-        word = text[start_i:i]
+        word = "".join(chars)
         tokens.append(_Token("word", word, start_line))
+        command_start = False
 
     return tokens
 
@@ -339,6 +363,40 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
                 break
             nesting += (tok.type == "lbrace") - (tok.type == "rbrace")
 
+    def read_option():
+        """Consume one balanced option, keeping executable arguments opaque."""
+        nonlocal cur
+        option = tokens[cur]
+        cur += 1
+        args = []
+        while cur < len(tokens):
+            item = tokens[cur]
+            if item.type in {"rbrace", "semi"}:
+                if item.type == "semi":
+                    cur += 1
+                break
+            if item.type == "word" and (item.value.startswith("Guido") or
+                    len(item.value) > 1 and item.value[0] == "-" and
+                    (item.value[1].isalpha() or item.value[1] == "_")):
+                break
+            cur += 1
+            if item.type == "lbrace":
+                nesting = 1
+                while cur < len(tokens):
+                    item = tokens[cur]
+                    cur += 1
+                    nesting += (item.type == "lbrace") - (item.type == "rbrace")
+                    if not nesting:
+                        break
+                    if item.type != "semi":
+                        args.append(item.value)
+            else:
+                args.append(item.value)
+        dynamic = [a for a in args if isinstance(a, str) and ("$" in a or "[" in a)]
+        unsupported.extend(dict(type="dynamic_option", option=option.value, raw=a, line=option.line)
+                           for a in dynamic)
+        return option.value, None if dynamic else args
+
     def parse_container_options(
         parent_label: Optional[str], parent_tip: Optional[str], depth: int
     ) -> Dict[str, List[Any]]:
@@ -360,54 +418,8 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
 
             # Option: word starting with - followed by letter or underscore
             if tok.type == "word" and tok.value.startswith("-") and len(tok.value) > 1 and (tok.value[1].isalpha() or tok.value[1] == "_"):
-                opt_name = tok.value
-                opt_line = tok.line
-                cur += 1
-                args: List[Any] = []
-
-                while cur < len(tokens):
-                    next_tok = tokens[cur]
-                    if next_tok.type == "rbrace":
-                        break
-                    if next_tok.type == "semi":
-                        cur += 1
-                        break
-                    if next_tok.type == "word" and next_tok.value.startswith("-") and len(next_tok.value) > 1 and (next_tok.value[1].isalpha() or next_tok.value[1] == "_"):
-                        break
-                    if next_tok.type == "word" and next_tok.value.startswith("Guido"):
-                        break
-
-                    if next_tok.type == "lbrace":
-                        # Braced argument list, e.g. -strings {NN IDW OK}
-                        cur += 1
-                        braced_items: List[str] = []
-                        nesting = 1
-                        while cur < len(tokens):
-                            item = tokens[cur]
-                            nesting += (item.type == "lbrace") - (item.type == "rbrace")
-                            if not nesting:
-                                cur += 1
-                                break
-                            if item.type != "semi":
-                                braced_items.append(item.value)
-                            cur += 1
-                        args.extend(braced_items)
-                    else:
-                        args.append(next_tok.value)
-                        cur += 1
-
-                # Check for dynamic constructs in option arguments
-                is_dynamic = False
-                for a in args:
-                    if isinstance(a, str) and ("$" in a or "[" in a):
-                        is_dynamic = True
-                        unsupported.append({
-                            "type": "dynamic_option",
-                            "option": opt_name,
-                            "raw": a,
-                            "line": opt_line,
-                        })
-                if not is_dynamic:
+                opt_name, args = read_option()
+                if args is not None:
                     options[opt_name] = args
                     if opt_name == "-label" and args:
                         current_label = args[0]
@@ -494,20 +506,9 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
             while cur < len(tokens) and tokens[cur].type != "rbrace":
                 tok = tokens[cur]
                 if tok.type == "word" and tok.value.startswith("-") and len(tok.value) > 1 and (tok.value[1].isalpha() or tok.value[1] == "_"):
-                    opt_name = tok.value
-                    cur += 1
-                    args: List[Any] = []
-                    while cur < len(tokens):
-                        n_tok = tokens[cur]
-                        if n_tok.type in ("rbrace", "semi"):
-                            break
-                        if n_tok.type == "word" and n_tok.value.startswith("-") and len(n_tok.value) > 1 and (n_tok.value[1].isalpha() or n_tok.value[1] == "_"):
-                            break
-                        if n_tok.type == "word" and n_tok.value.startswith("Guido"):
-                            break
-                        args.append(n_tok.value)
-                        cur += 1
-                    panel_options[opt_name] = args
+                    opt_name, args = read_option()
+                    if args is not None:
+                        panel_options[opt_name] = args
                     continue
 
                 if tok.type == "word" and tok.value == "GuidoRadioButton":
@@ -526,7 +527,7 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
                         if cur < len(tokens) and tokens[cur].type == "rbrace":
                             cur += 1
                     continue
-                cur += 1
+                skip_command()
 
             total_field_count += 1
             if total_field_count > MAX_FIELD_COUNT:
@@ -581,8 +582,15 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
             }
             return
 
-        # GuidoField
-        if widget_type in ("GuidoField", "GuidoBMAttributeBrowser"):
+        # These native browser widgets hold one field value. Their runtime
+        # database/font/palette lists and callbacks are not evaluated here.
+        # Only explicit literal options can declare bounds or enum choices.
+        if widget_type in (
+            "GuidoField", "GuidoBMAttributeBrowser", "GuidoColumnValueBrowser",
+            "GuidoDatabaseTableBrowser", "GuidoTableFieldBrowser",
+            "GuidoColourBrowserField", "GuidoSymbolBrowserField", "GuidoFontNameBrowser",
+            "GuidoSlider",
+        ):
             opts = parse_container_options(parent_label, parent_tip, depth)
             is_enum = bool("-strings" in opts or "-values" in opts or "-value_in" in opts)
 
@@ -612,6 +620,14 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
                 vals = opts.get("-values", opts.get("-value_in", opts.get("-strings", [])))
                 field_dict["values"] = vals
                 field_dict["labels"] = opts.get("-strings", vals)
+
+            if widget_type == "GuidoSlider":
+                # Guido sliders use minimum/maximum instead of field bounds.
+                field_dict["format"] = field_dict["format"] or "double"
+                for option, key in (("-minimum", "low_bound"), ("-maximum", "high_bound"),
+                                    ("-increment", "increment")):
+                    if opts.get(option):
+                        field_dict[key] = _parse_literal(opts[option][0])
 
             fields[widget_name] = field_dict
             return
@@ -652,6 +668,8 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
                 "name": widget_name,
                 "kind": "checkbox",
                 "widget": "GuidoCheckBox",
+                "selected_value": opts["-selected_value"][0] if opts.get("-selected_value") else None,
+                "unselected_value": opts["-unselected_value"][0] if opts.get("-unselected_value") else None,
                 "line": widget_line,
                 "label": opts["-label"][0] if "-label" in opts and opts["-label"] else parent_label,
                 "tip": opts["-tip"][0] if "-tip" in opts and opts["-tip"] else parent_tip,
@@ -667,20 +685,9 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
             while cur < len(tokens) and tokens[cur].type != "rbrace":
                 tok = tokens[cur]
                 if tok.type == "word" and tok.value.startswith("-") and len(tok.value) > 1 and (tok.value[1].isalpha() or tok.value[1] == "_"):
-                    opt_name = tok.value
-                    cur += 1
-                    args: List[Any] = []
-                    while cur < len(tokens):
-                        n_tok = tokens[cur]
-                        if n_tok.type in ("rbrace", "semi"):
-                            break
-                        if n_tok.type == "word" and n_tok.value.startswith("-") and len(n_tok.value) > 1 and (n_tok.value[1].isalpha() or n_tok.value[1] == "_"):
-                            break
-                        if n_tok.type == "word" and n_tok.value.startswith("Guido"):
-                            break
-                        args.append(_parse_literal(n_tok.value))
-                        cur += 1
-                    table_opts[opt_name] = args
+                    opt_name, args = read_option()
+                    if args is not None:
+                        table_opts[opt_name] = [_parse_literal(a) for a in args]
                     continue
 
                 if tok.type == "word" and tok.value.startswith("Guido"):
@@ -696,12 +703,20 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
                             is_col_enum = bool(col_type == "GuidoComboBox" or "-strings" in col_opts or "-values" in col_opts or "-value_in" in col_opts)
                             c_dict: Dict[str, Any] = {
                                 "name": col_name,
-                                "kind": "enum" if is_col_enum else "field",
+                                "kind": ("enum" if is_col_enum else "file" if col_type == "GuidoFileBrowserField"
+                                         else "checkbox" if col_type == "GuidoCheckBox" else "field"),
                                 "widget": col_type,
+                                **({"selected_value": col_opts["-selected_value"][0] if col_opts.get("-selected_value") else None,
+                                    "unselected_value": col_opts["-unselected_value"][0] if col_opts.get("-unselected_value") else None}
+                                   if col_type == "GuidoCheckBox" else {}),
                                 "line": col_line,
                                 "label": col_opts["-label"][0] if "-label" in col_opts and col_opts["-label"] else None,
                                 "format": col_opts["-format"][0] if "-format" in col_opts and col_opts["-format"] else None,
+                                "null": _parse_literal(col_opts["-null"][0]) if col_opts.get("-null") else None,
                                 "default": _parse_literal(col_opts["-default"][0]) if "-default" in col_opts and col_opts["-default"] else None,
+                                "low_bound": _parse_literal(col_opts["-low_bound"][0]) if col_opts.get("-low_bound") else None,
+                                "high_bound": _parse_literal(col_opts["-high_bound"][0]) if col_opts.get("-high_bound") else None,
+                                "file_mask": col_opts["-file_mask"][0] if col_opts.get("-file_mask") else None,
                                 "max_length": _parse_literal(col_opts["-max_length"][0]) if "-max_length" in col_opts and col_opts["-max_length"] else None,
                                 "display_length": _parse_literal(col_opts["-display_length"][0]) if "-display_length" in col_opts and col_opts["-display_length"] else None,
                                 "tip": col_opts["-tip"][0] if "-tip" in col_opts and col_opts["-tip"] else None,
@@ -714,7 +729,7 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
                         if cur < len(tokens) and tokens[cur].type == "rbrace":
                             cur += 1
                     continue
-                cur += 1
+                skip_command()
 
             tables[widget_name] = {
                 "name": widget_name,

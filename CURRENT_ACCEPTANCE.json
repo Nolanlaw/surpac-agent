@@ -1,209 +1,202 @@
 {
   "version": "0.5.0",
-  "distribution": "0.5.0-candidate.1",
-  "scope": "Windows x64, Surpac 2020; engineering release",
-  "desktop_0_4_8_baseline": {
-    "Codex": "Original desktop chat: native OBJECT REPORT, verified saved solid and independent output checks",
-    "DSH": "Original desktop chat: native string summary, save and actual saved-file reopen; 9 points and D1-D100 verified"
-  },
-  "native_section": "A3 native DWF and STR verified through a fresh native reopen",
-  "native_mesh_0_4_9": "Synthetic DTM/STR copied and natively reopened; 44 triangles exported; analytic vertical ray intersects at Z=10 and Z=0",
-  "codex_cli_0_4_9": "Fresh natural-language task combined artifact fingerprints, native work copy, DTM inspection, camera, screenshot and orthographic pixel-ray candidates; not an existing desktop chat",
-  "dsh_headless_0_4_9": "Fresh DSH natural-language task produced native screenshot and ray hits; independently checked triangles and corrected the report's mislabeled ray-origin distances",
-  "dsh_headless_followup": "Another fresh task returned a verified nearest hit; an independently recalculated comparison distance and its unestablished unit were corrected separately",
-  "desktop_0_4_9": "PARTIAL: original DSH .5 measurement task VERIFIED; Codex .5 process connected, new tool invocation pending user-deferred client reload after project filter repair.",
-  "measurement_report_0_4_9_5": {
-    "source_delta_tests": 24,
-    "source_delta_failures": 0,
-    "source_stdio_mcp": "PASS: 92 tools; create, saved-byte verification, tamper rejection and exact restoration",
-    "dsh_headless": "PASS for measurement values, unknown physical units, unknown axis directions and saved report",
-    "dsh_commentary_correction": "reused:false came from creation, not from the verification response; original final text retained",
-    "desktop_chat": {
-      "DSH": "VERIFIED: original desktop session turn 9; create, original-input SHA verification and actual report file read; Main independent verification passed",
-      "Codex": "PENDING_USER_DEFERRED_REOPEN"
-    }
-  },
-  "sandbox_gui_20261028": {
-    "state": "BLOCKED_BY_GUEST_APPLICATION_CONTROL",
-    "executable_signature": "HashMismatch",
-    "events": [
-      3077,
-      3089
-    ],
-    "physical_pick_and_drag": "NOT_VERIFIED",
-    "diagnostic_vm_stopped": true,
-    "security_policy_modified": false,
-    "clean_installer_followup": {
-      "outer_msi_authenticode": "Valid",
-      "product_version": "7.2.22022.0",
-      "blocked_component": "SurpacSetupCustomActions.dll",
-      "action": "UnzipComponents",
-      "policy": "VerifiedAndReputableDesktop",
-      "code_integrity_event": 3077,
-      "correlated_signature_event": 3089,
-      "total_signature_count": 0,
-      "msi_error": 1723,
-      "msi_exit_code": 1603,
-      "state": "BLOCKED_BY_GUEST_APPLICATION_CONTROL",
-      "diagnostic_vm_stopped": true,
-      "online_comparison": {
-        "state": "BLOCKED_BY_THE_SAME_UNSIGNED_COMPONENT",
-        "msi_exit_code": 1603,
-        "msi_error": 1723,
-        "blocked_component": "SurpacSetupCustomActions.dll",
-        "blocked_component_flat_sha256": "19FC5B02A591B86D4FE07ECB5BF31318AE91407525D159A2CB496506ABF85BFD",
-        "code_integrity_events": [
-          3077,
-          3089
-        ],
-        "network_probe_http_status": 200,
-        "cloud_reputation_decision": "NOT_INDEPENDENTLY_OBSERVED",
-        "guest_policy_hashes_unchanged": true,
-        "installed_executables": 0,
-        "diagnostic_vm_stopped_and_absent_from_list": true,
-        "earlier_invalid_path_attempt": "Error 1324; corrected the Windows path before evaluating the online installation. Original failure retained."
-      },
-      "required_next_input": "Vendor-supported Surpac 2020 media or deployment that is accepted by the unchanged guest policy; guest licence remains unverified"
-    }
-  },
-  "private_desktop_window_message": "One directed nonphysical click experiment queued but native point selection did not complete; GUI selection not established",
-  "privacy_revision": "Original course source location unrecorded; project-local copy root retained",
-  "installer_revision": "Bounded retry for transient Windows directory sharing conflicts",
-  "tests": {
-    "scope": "2026-10-28 .5 full source suite after explicit UTF-8 decoding in the helper-import test",
-    "selected_source_suite": 326,
-    "failures": 0,
-    "errors": 0,
-    "default_locale_section_suite": 11,
-    "initial_full_run": "326 tests; one helper-import test failed because UTF-8 child output was decoded using the parent Windows locale. Original failure retained; no assertion weakened.",
-    "historical_0_4_9_4_passed": 315
-  },
-  "original_chat_observation_20261028": {
-    "Codex_current_call": "0.4.9-local-candidate.5 / 92 advertised tools after user restart; current turn exposes 85 bindings",
-    "DSH_last_recorded_call": "2026-10-28 original desktop turn 9: 0.4.9-local-candidate.5, 92 tools; measurement report saved and verified",
-    "new_desktop_acceptance": "DSH VERIFIED for .5 measurement; Codex new tool invocation pending",
-    "DSH_window_observed_during_environment_diagnosis": true,
-    "DSH_persistence_last_modified": "2026-10-27T15:30:18.318Z",
-    "project_tool_filter_repair": {
-      "old_count": 85,
-      "new_count": 92,
-      "project_configs": 2,
-      "added_only_advertised_missing_tools": true,
-      "unrelated_fields_unchanged": true,
-      "server_runtime_changed": false,
-      "global_config_written_by_this_agent": false,
-      "new_tool_original_chat_invocation": "PENDING_HOST_TOOL_DIRECTORY_REFRESH"
-    }
-  },
-  "protected_configuration_check_20261028": "Final check after normal-user Setup trial and owned Sandbox shutdown: all eight tracked files match pre-run SHA-256",
-  "immutable_distribution_note": "The .5 ZIP and installed manifests retain their original hashes. This source validation record includes later evidence; unchanged report runtime files were compared with both installations. See docs/VALIDATION.md.",
-  "provided_media_check_20261028": {
-    "normal_msi_bytes": 738504704,
-    "normal_msi_sha256": "0c86f5ba04ff3e09f9075fa2b7e6a3e1e83f4aad745d53cfbc2b390d754a6a39",
-    "matches_previously_tested_msi": true,
-    "authenticode_of_identical_msi": "Valid",
-    "new_installation_attempt": false,
-    "archive_members_executed": false,
-    "source_zip_rehashed_unchanged": true,
-    "temporary_nested_archive_removed_bytes": 817746776,
-    "result": "User-provided ZIP contains the same MSI already blocked in offline and online Sandbox tests; it does not provide a different installer revision. Only the generated temporary RAR was removed. Original desktop acceptance remains pending."
-  },
-  "human_trial": "DEFERRED_BY_USER",
-  "external_machine": "NOT_VERIFIED",
-  "data_missingness": "Density, QAQC, geology and unstated units remain unknown when absent",
-  "normal_guest_setup_20261028": {
-    "state": "BLOCKED_BY_UNSIGNED_VENDOR_COMPONENT_AFTER_NORMAL_SETUP",
-    "host": {
-      "os": "Windows 11 Pro 26H2 26300.9711",
-      "sac": "Off",
-      "policy_enforced": false
+  "distribution": "0.5.0-candidate.4",
+  "scope": "Windows x64; Surpac2020; engineering product",
+  "current": {
+    "build": "0.5.0-candidate.4",
+    "state": "NATIVE_WORKFLOWS_AND_STANDALONE_MCP_COMPOSITION_VERIFIED",
+    "tools": 102,
+    "tests": {
+      "scientific": 533,
+      "tcl": 50,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
     },
-    "guest": {
-      "os": "Windows 11 Enterprise 24H2 26100.9711",
-      "sac_registry_state": 1,
-      "normal_interactive_session": 1
+    "public_workflows": {
+      "ROUTE_READY": 7,
+      "ACCEPTED_COMPARABLE": 29,
+      "RUNTIME_FAILURE": 2,
+      "EXTERNAL_DATA_OR_SYSTEM": 7
     },
-    "system_catalog_repair": {
-      "scope": "one existing genuine Microsoft catalog in disposable guest",
-      "automatic_signature_after": "Valid",
-      "security_policy_unchanged": true,
-      "guest_discarded": true
+    "catalog": {
+      "commands": 1449,
+      "form_declarations": 462,
+      "execution_claim": false
     },
-    "vendor_setup": {
-      "signature": "Valid",
-      "normal_homepage_displayed": true,
-      "actual_guest_install_click": true,
-      "host_input_used": false
+    "native_workflows": "See docs/NATIVE_WORKFLOWS.md and validation/public-workflows.json",
+    "actual_win32_vendor_child": "VERIFIED_OBSERVE_AND_DISMISS_TWO_REAL_SERVICECONTROLLER_DIALOGS",
+    "cad_roundtrip": {
+      "points": 127,
+      "xyz_and_ordered_ids_exact": true,
+      "all_D1_D100_exact": true,
+      "source_bytes_preserved": true,
+      "raw_export_insunits": 1,
+      "declared_copy_insunits": 6,
+      "no_coordinate_scaling": true,
+      "source_unit": "metre",
+      "synthetic": true
     },
-    "blocked_component": "SurpacSetupCustomActions.dll",
-    "blocked_flat_sha256": "19FC5B02A591B86D4FE07ECB5BF31318AE91407525D159A2CB496506ABF85BFD",
-    "block_records": [
-      95,
-      91
-    ],
-    "signature_counts": [
-      0,
-      0,
-      0,
-      0
-    ],
-    "product_registered": false,
-    "physical_pick_and_drag": "NOT_VERIFIED",
-    "diagnostic_vm_stopped": true,
-    "instances_after_stop": 0,
-    "protected_host_files_matched": 8,
-    "msi_administrative_image_executed": false,
-    "acceptance_contract_unchanged": true,
-    "evidence_location": "Local sandbox-report-fix/environment-diff; not included as raw host logs in distribution"
-  },
-  "protected_configuration_after_user_restart": "Before restart, all 8 matched. At project filter repair: 6 untouched files still match, 1 project configuration intentionally changed, 1 global Codex file drifted outside these writes and was preserved. Parent project filter also updated with all other fields unchanged.",
-  "dsh_original_desktop_0_4_9_5": {
-    "state": "VERIFIED",
-    "turn": 9,
-    "report_id": "dsh-original-measurement-05-01",
-    "input_sha256": "ff29158247520e97cbc999a4891b98aea1a10841f6d6bec585daed7d96773cd0",
-    "report_sha256": "e2682073fe5564ebf18362dca6644d187a7bb517d7711513ef2e0f7860b1d3a0",
-    "distance_project_units": 0.038433108329707436,
-    "physical_unit": "NOT_PROVIDED",
-    "axis_orientation": "NOT_PROVIDED",
-    "actual_mcp_create_and_verify": true,
-    "actual_saved_report_read": true,
-    "independent_verification": true,
-    "new_native_surpac_model_or_gui_task": false,
-    "evidence": "Local sandbox-report-fix/dsh-original-desktop-05-evaluation.json; raw host session not distributed",
-    "session_identity": "Retained in local task evidence only, excluded from distribution"
-  },
-  "viewport_editing_0_4_10": {
-    "state": "VERIFIED_NATIVE_ENGINEERING_FLOW",
-    "orthographic_vertex_addressing": true,
-    "main_native_point_trial": true,
-    "model_native_segment_trial": true,
-    "source_suite_tests": 342,
-    "source_suite_failures": 0,
-    "model_provider": "Gemini 3.8 Flash High",
-    "model_tool_calls": "Scoped MCP only; model chose sequence and schemas; no new macro or implementation generated",
-    "model_composition": "VERIFIED_WITH_INDEPENDENT_SAVED_FILE_CHECK",
-    "source_files_preserved": true,
-    "descriptions_D1_D100_preserved": true,
+    "end_area": {
+      "triangular_prism_m3": 100,
+      "flat_endpoint_case": "FAIL: expected200, native100; retained as explicit limitation",
+      "section_coordinates": "X=easting,Y=elevation,Z=chainage"
+    },
+    "dynamic_shells": "RUNTIME_FAILURE_WPF_TYPE_INITIALIZER",
+    "standalone_install": {
+      "state": "HEALTHY",
+      "private_runtime": true,
+      "developer_venv_required": false
+    },
+    "fresh_model_composition": {
+      "state": "VERIFIED_MAIN_AGENT_THROUGH_INSTALLED_PUBLIC_MCP",
+      "case": "Six-point modern CAD export/import and exact identity/description recovery",
+      "native_scl_steps": 29,
+      "all_step_catch_codes_zero": true,
+      "saved_file_native_reopen": true,
+      "source_and_saved_xyz_ids_D1_D100_exact": true,
+      "raw_unit_code": 1,
+      "declared_unit_code": 6,
+      "source_sha256": "88d5f1490bb093b141bfe1633c8cf022f1bc0d5f50bb3ab093b06ffbf69c8668",
+      "final_sha256": "6505031b857fa7a0a48bf416044c06c7281d1553bed85f1539aeecac11a5331c",
+      "prewritten_task_macro": false,
+      "host_input": false
+    },
+    "original_desktop_chats": {
+      "Codex": "candidate.3 accepted; candidate.4 not yet loaded",
+      "DSH": "candidate.3 accepted; candidate.4 not yet loaded"
+    },
     "host_physical_input": false,
-    "native_saved_coordinate_rounding_project_units": 0.000036450231572837666,
-    "saved_screen_y_shift_pixels": -20.0026416700033,
-    "physical_unit": "NOT_PROVIDED",
-    "precision_wording": "Fresh model task consumed persistence and corrected the lossless-coordinate claim; prior text retained as local evidence",
-    "existing_desktop_chat_new_revision": "NOT_YET_RELOADED",
-    "prior_desktop_evidence": "REUSED_UNCHANGED_BASELINE",
-    "evidence_scope": "Synthetic engineering geometry. Original .5 DSH and .4.8 Codex acceptances remain separate historical evidence."
+    "global_configuration_changed": false,
+    "private_java_field_commit": "VERIFIED_NATIVE_LINKED_CHOICES_WITHOUT_HOST_FOCUS",
+    "canonical_help_lookup": "VERIFIED_EXACT_INSTALLED_LITERAL_EXAMPLES",
+    "model_first_attempt": {
+      "state": "CANCELLED_PROTOCOL_DEVIATION_AND_REPEATED_LOOKUPS",
+      "legacy_native_dxf_saved": true,
+      "vertices": 6,
+      "polylines": 2,
+      "complete_roundtrip_verified": false
+    },
+    "minimum_surface_probe": "FAIL: output bounds0.1..9.9 vs expected0..10; output area96.04 vs100",
+    "gemini_attempts": {
+      "first": "Legacy export completed; cancelled after repeated search/protocol deviation",
+      "second": "Modern native export and unit copy completed; cancelled after session-management scans",
+      "complete_workflow_claimed": false
+    },
+    "protected_native_configuration": {
+      "files": 145,
+      "unchanged": 145
+    },
+    "owned_native_windows": "NORMAL_EXIT_AND_LEASE_END_VERIFIED",
+    "segment_menu_branch": {
+      "state": "VERIFIED",
+      "evidence": "window-segment-selection-independent.json",
+      "route": "Native SEGMENT RENUMBER with current normalised window and world coordinates",
+      "original_world_only_failure_preserved": true
+    },
+    "dynamic_anisotropy": {
+      "state": "VERIFIED",
+      "synthetic": true,
+      "samples": 62,
+      "holes": 8,
+      "blocks": 64,
+      "coordinate_contract": "LOCAL_METRE_XYZ_Z_UP",
+      "orientation": "Surpac ZXY LRL",
+      "major_axis": "Y",
+      "semi_ratio": 2,
+      "minor_ratio": 3,
+      "nugget": 0.1,
+      "partial_sill": 0.9,
+      "range_m": 80,
+      "discretisation": [
+        1,
+        1,
+        1
+      ],
+      "native_reopen_bytes_equal": true,
+      "local_bearings": [
+        11.25,
+        33.75,
+        56.25,
+        78.75
+      ],
+      "native_export_sha256": "1cd88c04c8bd3726c2c2696987e276276c3510f65f293e2a1cc3128249c71d3e",
+      "actual_model_sha256": "351e96de1fbcde4394c610c34dd657d79f8c10d5c4336e11bc1fdb55e87c0051",
+      "original_model_and_staged_model_preserved": true,
+      "physical_input": false,
+      "native_diagnostic_counts_verified": true,
+      "geological_orientation_is_synthetic": true,
+      "errors": {
+        "dynamic_grade": 5.475841866608988e-7,
+        "fixed_grade": 0.19982628573715044,
+        "dynamic_variance": 4.785058340672776e-7,
+        "fixed_variance": 0.07159623887695693
+      },
+      "validator_imports_product": false
+    },
+    "window_segment_selection": {
+      "state": "VERIFIED",
+      "function": "SEGMENT RENUMBER",
+      "synthetic": true,
+      "native_view": "orthographic plan",
+      "window_and_world_coordinates": true,
+      "changed_string_id": {
+        "from": 31,
+        "to": 41
+      },
+      "points": 6,
+      "xyz_order_D1_D100_exact": true,
+      "source_unchanged": true,
+      "native_save_reopen": true,
+      "saved_artifact": "runs/surpac-session/sp-b30eab8e2ccd5c37a12fc6be/c4b-renum-save/sc_s_164070fc4046-native.str",
+      "saved_sha256": "35487b769696d04f1b0961f54e34c6ff267dc362dcf70a2cf4d278c50cddfa11",
+      "interaction": "Native menu edited once, then awaited another selection; one private semantic cancel ended the loop",
+      "host_input": false,
+      "validator_imports_product": false
+    }
   },
-  "expert_operator_0_5_0": {
-    "state": "ENGINEERING_CANDIDATE_VERIFIED_DESKTOP_ACCEPTANCE_PENDING",
-    "source_catalog": 100,
-    "generic_documented_scl": "VERIFIED_NATIVE_READ_EDIT_MESH_SAVE_REOPEN",
-    "native_point_edit": "VERIFIED",
-    "native_3d_drag": "VERIFIED_NATIVE_POINT_MOVE_SAVE_REOPEN",
-    "native_triangle_selection": "VERIFIED_TRIANGLE_DELETE_SAVE_REOPEN_WITH_ID_RENUMBERING",
-    "native_window_drag": "VERIFIED_CENTRE_TO_CORNER_ZOOM_GEOMETRY_PRESERVED",
-    "local_copied_database": "VERIFIED_CONNECT_AND_NATIVE_NAME_READBACK",
-    "rotated_nested_kriging": {
+  "accepted_baselines": {
+    "original_desktop_candidate3": {
+      "Codex": {
+        "state": "VERIFIED",
+        "build": "0.5.0-candidate.3",
+        "tool_count": 102,
+        "generic_program_steps": 13,
+        "target_xyz": [
+          1026,
+          2004,
+          114
+        ],
+        "saved_sha256": "68f8c9a7903c6edc9f8090ac25ff345eea8f5385ae4ac8ae451ccbbef0e7c877",
+        "all_D1_D100_and_other_points_preserved": true,
+        "native_reopen": true,
+        "prewritten_task_macro": false,
+        "host_input": false,
+        "owned_window_normal_exit": true,
+        "protected_native_config_files": 145,
+        "unchanged_native_config_files": 145
+      },
+      "DSH": {
+        "state": "VERIFIED",
+        "build": "0.5.0-candidate.3",
+        "tool_count": 102,
+        "generic_scl": true,
+        "official_help_retrieved": true,
+        "prewritten_task_macro": false,
+        "implementation_writes": false,
+        "target_xyz": [
+          1026,
+          2004,
+          114
+        ],
+        "saved_sha256": "68f8c9a7903c6edc9f8090ac25ff345eea8f5385ae4ac8ae451ccbbef0e7c877",
+        "source_original_preserved": true,
+        "all_D1_D100_and_other_points_preserved": true,
+        "native_reopen": true,
+        "host_input": false
+      }
+    },
+    "rotated_nested_spherical_kriging": {
       "native_blocks": 64,
       "independent_cells": 64,
       "max_grade_error": 1.1552141643278446e-7,
@@ -215,33 +208,18 @@
       "mass_tonnes": null,
       "synthetic": true
     },
-    "tests": {
-      "scientific": 398,
-      "tcl": 43,
-      "skipped": 0,
-      "source_public_metadata_final_delta": "8_PRODUCT_ENTRY_TESTS_PASSED"
-    },
-    "new_standalone_install": "VERIFIED: independent directory, healthy doctor, actual stdio 0.5.0-candidate.1 / 100 tools",
-    "fresh_mcp_model_composition": {
-      "state": "VERIFIED_WITH_INDEPENDENT_SAVED_FILE_CHECK",
-      "provider": "Gemini 3.8 Flash High",
-      "generic_scl_program": true,
-      "new_macro_or_source_implementation": false,
-      "target_xyz": [1023, 2007, 112],
-      "source_sha256": "8f0faec770acb6619979cadac264ff0754e8d5fe9a47e40c562e2d194de66115",
-      "saved_sha256": "b7fff4bd5b5a0fba32430c20d12de27c88dec69b17347e8be54e56f74d6a6cea",
-      "all_D1_D100_and_other_points_preserved": true,
-      "actual_native_reopen_verified": true,
-      "source_original_preserved": true,
-      "synthetic": true
-    },
-    "existing_install_new_connection": "VERIFIED: 0.5.0-candidate.1 / 100 tools",
-    "Codex_original_current_chat": "0.4.10 / 93 resident; 0.5.0 installed and project filters updated, normal client reload requested after owned model job completed",
-    "DSH_original_chat": "0.5.0 original-chat task prepared; awaiting user send because no accessible desktop/paired browser or authorized no-focus send interface",
-    "standard_win32_modal_action": "NOT_VERIFIED_ON_ACTUAL_SURPAC_MODAL; source tests and empty live observation passed",
-    "host_physical_input": false,
-    "security_or_global_config_modified": false,
-    "all_modules_individually_verified": false,
-    "evidence": "Local runs/expert-operator-20261030-01; protocol summary in docs/NATIVE_OPERATIONS.md"
-  }
+    "source_bound_measurement_report": {
+      "DSH": "VERIFIED: original desktop session turn 9; create, original-input SHA verification and actual report file read; Main independent verification passed",
+      "Codex": "PENDING_USER_DEFERRED_REOPEN"
+    }
+  },
+  "human_trial": "USER_DEFERRED; engineering delivery authorized",
+  "external_machine": "Not yet tested on another machine",
+  "missing_data": {
+    "density": "Retained missing unless supplied by an explicit source",
+    "QAQC": "No invented records",
+    "tonnage_and_metal": "null when density missing"
+  },
+  "evidence": "docs/VALIDATION.md, docs/PUBLIC_WORKFLOWS.md and validation/public-workflows.json; detailed private native receipts retained by the maintainer",
+  "publication": "Private repository; no Surpac binaries, full vendor manuals, mine originals, host logs or local binding credentials included"
 }

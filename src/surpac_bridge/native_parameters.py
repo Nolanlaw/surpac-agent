@@ -4,16 +4,62 @@ import re
 
 _KEY = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 _FILE_FIELD = re.compile(r"(?:location|path|file|fname|file_name|filename|directory|loc)$", re.I)
+_RANGE_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+
+
+def literal_range(value):
+    """Installed Ranges help: one number, start/end/step, ; unions or @basename.
+
+    Semicolons are data only in this declared field format. No Tcl expression,
+    quote, substitution or control character is admitted into the quoted value.
+    The native reader retains responsibility for range ordering/expansion.
+    """
+    if type(value) not in (str, int, float):
+        raise ValueError("A range needs literal numeric syntax or @rangefile")
+    text = str(value)
+    if len(text) > 128 or any(ord(c) < 32 for c in text):
+        raise ValueError("A native range field accepts at most128 literal characters")
+    if not text:
+        return text
+    for part in text.split(";"):
+        part = part.strip()
+        if part.startswith("@"):
+            name = part[1:]
+            if not name or name in {".", ".."} or not re.fullmatch(r"[\w.-]+", name):
+                raise ValueError("Use @rangefile in the native working directory")
+            continue
+        values = [item.strip() for item in part.split(",")]
+        if not 1 <= len(values) <= 3 or any(not re.fullmatch(_RANGE_NUMBER, item) for item in values):
+            raise ValueError("Use n, start,end[,step] or semicolon-separated native ranges")
+        numbers = [float(item) for item in values]
+        if any(not math.isfinite(item) for item in numbers) or len(numbers) == 3 and numbers[2] == 0:
+            raise ValueError("Range values must be finite and its step nonzero")
+    return text
 
 
 def validate_declared_scalar(value, definition):
     """Check literal vendor choices and numeric bounds before native side effects."""
-    text = literal_scalar(value)
+    if definition.get("kind") == "checkbox":
+        # Legacy forms use Y/N; other shipped forms explicitly use Yes/No
+        # or lower-case values. Send the declared machine token, not 0/1.
+        selected = definition.get("selected_value") or "Y"
+        unselected = definition.get("unselected_value") or "N"
+        if type(value) is str and value in (selected, unselected):
+            text = value
+        elif type(value) is bool:
+            text = selected if value else unselected
+        elif type(value) in (str, int) and str(value).lower() in {"0", "1", "true", "false", "y", "n"}:
+            text = selected if str(value).lower() in {"1", "true", "y"} else unselected
+        else:
+            raise ValueError("A declared checkbox needs a boolean, 0/1, true/false or Y/N")
+        text = literal_scalar(text)
+    elif definition.get("format") == "range":
+        text = literal_range(value)
+    else:
+        text = literal_scalar(value)
     choices = definition.get("values")
-    if choices and text not in [str(item) for item in choices]:
+    if choices and not (text == "" and definition.get("null") is True) and text not in [str(item) for item in choices]:
         raise ValueError("Value does not match the installed form's declared machine choices")
-    if definition.get("kind") == "checkbox" and text.lower() not in {"0", "1", "true", "false"}:
-        raise ValueError("A declared checkbox needs0/1 or true/false")
     # decimal_angle bounds in Guido resources may be radians while the form
     # accepts degrees. Do not apply those bounds without a unit contract.
     numeric_format = definition.get("format")
@@ -23,6 +69,12 @@ def validate_declared_scalar(value, definition):
         try:
             number = float(text)
         except ValueError as exc:
+            if (definition.get("numeric_or_attribute") is True
+                    and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,31}", text)):
+                maximum = definition.get("max_length")
+                if type(maximum) is int and len(text) > maximum:
+                    raise ValueError("Value exceeds the installed form's declared length")
+                return text
             raise ValueError("A declared numeric field needs a finite number") from exc
         if not math.isfinite(number):
             raise ValueError("A declared numeric field needs a finite number")
@@ -30,7 +82,10 @@ def validate_declared_scalar(value, definition):
             if type(bound) in (int, float) and ((number < bound) if lower else (number > bound)):
                 raise ValueError("Number is outside the installed form's declared bounds")
     maximum = definition.get("max_length")
-    if type(maximum) is int and len(text) > maximum:
+    # Combo editor width/length can be shorter than its declared machine
+    # choices (MultiBenchDesign uses max_length2 and "by height"). Exact
+    # declared values are authoritative; arbitrary text still obeys its bound.
+    if not choices and type(maximum) is int and len(text) > maximum:
         raise ValueError("Value exceeds the installed form's declared length")
     return text
 
@@ -62,14 +117,19 @@ def render_body(known_forms, forms=None, parameters=None, parameter_specs=None, 
         if not isinstance(name, str) or not _KEY.fullmatch(name):
             raise ValueError("Use literal parameter identifiers; reserved fields are managed by mode")
         if isinstance(definition, dict) and definition.get("kind") == "scalar":
-            return name + '=\"' + validate_declared_scalar(value, definition["metadata"]) + '\"'
+            try:
+                rendered = validate_declared_scalar(value, definition["metadata"])
+            except ValueError as error:
+                raise ValueError("Invalid field " + name + ": " + str(error)) from error
+            return name + '=\"' + rendered + '\"'
         if isinstance(definition, dict) and "columns" in definition:
             if not isinstance(value, dict) or set(value) != {"columns", "rows"}:
                 raise ValueError("A documented table needs exactly columns and rows")
             columns, rows = value["columns"], value["rows"]
             if (not isinstance(columns, list) or not 1 <= len(columns) <= 64
                     or any(not isinstance(column, str) or not _KEY.fullmatch(column) for column in columns)
-                    or len(set(columns)) != len(columns) or columns != definition.get("columns")):
+                    or len(set(columns)) != len(columns)
+                    or columns not in [definition.get("columns"), *definition.get("alternative_columns", [])]):
                 raise ValueError("Table columns/order must match the pinned official definition")
             if not isinstance(rows, list) or len(rows) > 10000:
                 raise ValueError("A native table accepts at most10000 explicit rows")
@@ -110,15 +170,16 @@ def render_body(known_forms, forms=None, parameters=None, parameter_specs=None, 
     # missing values. Keep unknown forms observable; explicit supplied forms
     # below retain their own apply/display action.
     root_action = "apply" if top and mode == "apply" else "display"
-    # Native graphical tables use the installed tutorial's default exhaustion
-    # semantics. A root display policy overrides them and reopens selection.
-    lines = ([] if finite_graphics and mode == "apply" else
+    # Row-local actions and explicit terminal cancellation are compiled in the
+    # graphical tables. Leave root action unset so data rows apply, while an
+    # unknown ordinary form can display instead of silently cancelling.
+    lines = (['_missing="display"', '_error="display"'] if finite_graphics else
              ['_action="' + root_action + '"', '_error="display"', '_missing="display"'])
     if top:
         lines.extend(fields(top, specs.get("parameters", {}), mode == "apply"))
     order = list(known_forms) + [key for key in supplied if key not in known_forms]
     for form in order:
-        if not isinstance(form, str) or not re.fullmatch(r"frm\d+", form):
+        if not isinstance(form, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,79}", form):
             raise ValueError("Use exact installed form IDs")
         value = supplied.get(form, {})
         instances = value if isinstance(value, list) else [value]

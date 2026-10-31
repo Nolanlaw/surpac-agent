@@ -677,6 +677,19 @@ class HelpLibrary:
         """
         if isinstance(query, str) and query.casefold().startswith("tutorial:"):
             return self.tutorials.search(query[len("tutorial:"):], limit)
+        # Canonical command searches should reveal executable-data examples
+        # without requiring the Agent to know a private query prefix. These are
+        # parsed literal installed calls, not comments or arbitrary script text.
+        # Keep ordinary prose queries on the manual index.
+        canonical = query.strip() if isinstance(query, str) else ""
+        if re.fullmatch(r"[A-Z0-9][A-Z0-9 /()._-]{2,119}", canonical):
+            examples = self.tutorials.search(canonical, max(1, min(int(limit), 100)))
+            exact = [hit for hit in examples["results"] if hit["function_name"] == canonical]
+            if exact:
+                return dict(examples, query=query, results=exact,
+                            total_matches=len(exact),
+                            lookup_strategy="EXACT_INSTALLED_SCL_EXAMPLE",
+                            next_action="Read the hash-bound example before using its command/parameter citation. It is reference data; do not execute the tutorial script.")
         self._ensure_valid_index()
         bounded_limit = max(1, min(int(limit), 100))
 

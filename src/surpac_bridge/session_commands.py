@@ -105,8 +105,14 @@ def write_native_string(path: Path, rows: list[dict], description: str = "explic
             group = (row["string_id"], row["segment_index"])
             if previous is not None and previous != group:
                 writer.writerow([0, 0, 0, 0])
+            # Surpac 2020 consumes the leading delimiter of a bare empty D1
+            # and shifts D2+ left. Its own STR writer emits a space for this
+            # first empty description; subsequent empty fields stay empty.
+            descriptions = [row.get('d'+str(i),'') for i in range(1,description_count+1)]
+            if not descriptions[0]:
+                descriptions[0] = " "
             writer.writerow([row["string_id"], row["y"], row["x"], row["z"],
-                             *(row.get('d'+str(i),'') for i in range(1,description_count+1))])
+                             *descriptions])
             previous = group
         writer.writerow([0, 0, 0, 0])
         writer.writerow([0, 0, 0, 0, "END"])
@@ -114,6 +120,34 @@ def write_native_string(path: Path, rows: list[dict], description: str = "explic
 
 def geometry_digest(rows: list[dict]) -> str:
     return digest({"geometry": normalize_geometry(rows)})
+
+
+def restore_descriptions(target_rows: list[dict], source_rows: list[dict]) -> tuple[list[dict], dict]:
+    """Copy supplied descriptions only across unchanged ordered point identities.
+
+    CAD importers may retain XYZ and line IDs while replacing descriptions with
+    CAD layer labels. Never use nearest-neighbour matching or fill unmatched
+    points. Source and target are explicit native snapshots, not inferred data.
+    """
+    target, source = normalize_geometry(target_rows), normalize_geometry(source_rows)
+    if len(target) != len(source):
+        raise ValueError("Description restore requires the same point count")
+    changed, maximum = 0, 0.0
+    for dst, src in zip(target, source):
+        if any(dst[key] != src[key] for key in ("string_id", "segment_index", "point_index")):
+            raise ValueError("Description restore requires identical ordered string/segment/point identities")
+        maximum = max(maximum, *(abs(dst[axis] - src[axis]) for axis in "xyz"))
+        if maximum > .001:
+            raise ValueError("Description restore refuses changed XYZ; maximum tolerance is0.001 project units")
+        for index in range(1,101):
+            key = 'd'+str(index)
+            value = src.get(key, '')
+            changed += dst.get(key, '') != value
+            dst[key] = value
+    return normalize_geometry(target), dict(point_count=len(target), changed_description_fields=changed,
+        ordered_identities_verified=True, max_xyz_difference_project_units=maximum,
+        tolerance_project_units=.001, target_coordinates_retained=True,
+        source="EXPLICIT_NATIVE_SNAPSHOT_D1_D100", observations_inferred=False)
 
 
 def _drawing_descriptions(value: dict) -> dict:
@@ -734,6 +768,7 @@ class SessionCommands:
             if not selected:
                 raise ValueError("Segment not found")
             view_drag = None
+            attribute_source = description_restore = None
             movement = parameters
             if operation in {"drag_point_in_view", "drag_segment_in_view"}:
                 from .viewport_editing import capture_context
@@ -914,12 +949,22 @@ class SessionCommands:
                 rows.remove(target_row)
                 for i, r in enumerate(r for r in rows if r["string_id"] == sid and r["segment_index"] == seg):
                     r["point_index"] = i
+            elif operation == "restore_descriptions":
+                source_ref = parameters["source"]
+                if source_ref.get("session_id") != self.session_id:
+                    raise ValueError("Description source belongs to another session")
+                attribute_source = self._object(source_ref["layer"], path)
+                if attribute_source["digest"] != source_ref["digest"]:
+                    raise ValueError("Stale description source: refresh before preview")
+                rows, description_restore = restore_descriptions(rows, attribute_source["geometry"])
             else:
                 raise ValueError("Unsupported explicit geometry operation")
             layer = "sc_p_" + hashlib.sha256((self.session_id + command_id).encode()).hexdigest()[:12]
             candidate = self._load_verify(layer, rows, path)
             result = dict(base=base, candidate=candidate, preview_id=command_id,
                           geological_status="INTERPRETATION_CANDIDATE_NOT_REVIEWED")
+            if attribute_source is not None:
+                result.update(attribute_source=attribute_source, description_restore=description_restore)
             if view_drag is not None:
                 result["view_drag"] = dict(view_drag, capture_command_id=parameters["capture_command_id"],
                     image_sha256=parameters["expected_image_sha256"], physical_input_used=False)
@@ -931,7 +976,9 @@ class SessionCommands:
             preview = self.get_command(preview_id)
             if preview["state"] != "SUCCEEDED" or "candidate" not in preview:
                 raise ValueError("Preview is not verified")
-            for key in ("base", "candidate"):
+            for key in ("base", "candidate", "attribute_source"):
+                if key not in preview:
+                    continue
                 expected = preview[key]
                 current = self._object(expected["layer"], path)
                 if current["digest"] != expected["digest"]:

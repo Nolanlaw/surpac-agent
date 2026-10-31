@@ -54,6 +54,20 @@ class TutorialTests(unittest.TestCase):
         self.assertIn('SclFunction "BEARING AND DISTANCE"', result["content"])
         self.assertFalse(self.library.db_path.exists())
 
+    def test_canonical_command_finds_its_literal_example_without_prefix_or_html(self):
+        found = self.library.search("BEARING AND DISTANCE", 3)
+        self.assertEqual(found["lookup_strategy"], "EXACT_INSTALLED_SCL_EXAMPLE")
+        self.assertEqual(found["results"][0]["function_name"], "BEARING AND DISTANCE")
+        self.assertEqual(found["results"][0]["source_sha256"], hashlib.sha256(self.path.read_bytes()).hexdigest())
+        self.assertFalse(self.library.db_path.exists())
+        source = {key: found["results"][0][key] for key in ("document_id", "source_sha256")}
+        specs, _ = load_parameter_specs(self.root, "BEARING AND DISTANCE", source, library=self.library)
+        self.assertEqual(specs["parameters"]["select_point"]["columns"], ["objectx", "objecty", "objectz"])
+
+    def test_commented_command_cannot_take_the_canonical_example_route(self):
+        with self.assertRaises((ValueError, FileNotFoundError)):
+            self.library.search("IGNORED COMMENT", 3)
+
     def test_exact_example_admits_command_and_literal_table(self):
         source = self.source()
         proof = load_command_source(self.root, "BEARING AND DISTANCE", source, library=self.library)

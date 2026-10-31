@@ -8,7 +8,10 @@ import re
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,31}")
 TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,79}")
 SCL = re.compile(r"[sS]cl[A-Za-z0-9_]+")
-DENIED = re.compile(r"(?i)^scl(?:Function|Macro|Eval|Execute|Exec|Shell|Run|Source|SetLogical|SetEnvironment|Licence|License|Install|Config|Default|Exit|Quit|Select|Drag)")
+# SclCreateGuidoForm sources its definition and executes an initialization
+# body. Its arguments are Tcl code, even when encoded as literal strings.
+# Existing native forms use function_open/semantic controls instead.
+DENIED = re.compile(r"(?i)^scl(?:CreateGuidoForm|Function|Macro|Eval|Execute|Exec|Shell|Run|Source|SetLogical|SetEnvironment|Licence|License|Install|Config|Default|Exit|Quit|Select|Drag)")
 DATABASE = re.compile(r"(?i)^scl(?:Databases|OpenDatabase|CloseDatabase|Query|Insert|Update|Delete|Constraint|Process|GetIterator)")
 
 

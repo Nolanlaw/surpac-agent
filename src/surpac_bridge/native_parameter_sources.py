@@ -64,13 +64,24 @@ def _definitions(body, specs, form=None):
                 _merge(target, key, {"columns": columns})
         elif start < len(body) and body[start] == "{":
             aggregate, index = _group(body, start)
-            if form is None and re.fullmatch(r"frm\d+", key):
+            # Installed road tutorials use frmhorizontal_road_table and
+            # frmvertical_road_table, in addition to numbered legacy forms.
+            # Keep graphical/other top-level aggregates outside the form map.
+            if form is None and re.fullmatch(r"frm[A-Za-z0-9_]+", key):
                 position = 0
                 while position < len(aggregate):
                     while position < len(aggregate) and aggregate[position].isspace():
                         position += 1
                     if position == len(aggregate):
                         break
+                    # Some recorded native forms put their default action
+                    # beside the instance list (DAE kriging does this). It is
+                    # source policy, not a field and not executable metadata.
+                    policy = re.match(r'_action\s*=\s*(?:"(?:display|apply|cancel)?"|(?:display|apply|cancel)\b)(?=\s|$)',
+                                      aggregate[position:])
+                    if policy:
+                        position += policy.end()
+                        continue
                     fields, position = _group(aggregate, position)
                     _definitions(fields, specs, key)
         else:
@@ -90,6 +101,18 @@ def _definitions(body, specs, form=None):
                 index = start + max(1, word.end())
             if not key.startswith("_"):
                 _merge(target, key, "scalar")
+                # The shipped DAE example supplies block-attribute names here,
+                # although 20101.tcl declares the legacy editor as numeric.
+                # Preserve only this exact native protocol, scoped to the
+                # selected command and hash-bound example; never evaluate Tcl.
+                if ("_attribute_examples" in specs and form == "frm20101"
+                        and re.fullmatch(r"(?:azimuth|plunge|dip)[1-5]", key)):
+                    value = body[start:index].strip().strip('"')
+                    if (re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,31}", value)
+                            and value.lower() not in {"nan", "inf", "infinity"}):
+                        values = specs["_attribute_examples"].setdefault(form, {}).setdefault(key, [])
+                        if value not in values:
+                            values.append(value)
 
 
 def extract_parameter_specs(text, function_name):
@@ -100,6 +123,8 @@ def extract_parameter_specs(text, function_name):
         raise ValueError("Use an exact installed native function name")
     pattern = re.compile(r'(?i:SclFunction)\s+"' + re.escape(function_name) + r'"\s*\{')
     specs, count = {"parameters": {}, "forms": {}}, 0
+    if function_name in {"BM FILL OK", "BM FILL SK"}:
+        specs["_attribute_examples"] = {}
     for match in pattern.finditer(text):
         body, _ = _group(text, match.end() - 1)
         _definitions(body, specs)
@@ -107,7 +132,12 @@ def extract_parameter_specs(text, function_name):
         if count > 100:
             raise ValueError("Select a more focused official function example")
     if not count:
-        raise ValueError("This document has no literal SclFunction example for " + function_name)
+        raise ValueError("This document has no literal SclFunction example for " + function_name +
+                         ". Search the exact uppercase command (or tutorial: followed by it) for a hash-bound installed example. "
+                         "If function_catalog already declares the needed fields/table, omit parameter_source and use that schema; a prose manual page is not a parameter program.")
+    examples = specs.pop("_attribute_examples", {})
+    if examples:
+        specs["numeric_attribute_examples"] = examples
     return specs
 
 
@@ -140,6 +170,32 @@ def _load_help_source(root, source, library):
     return read_html_file(path, raw_bytes=raw), receipt
 
 
+def documented_command_names(text):
+    """Read explicit Function Name/Chooser clauses, excluding prose mentions."""
+    parser = CleanHTMLParser()
+    parser.feed(text)
+    parser.close()
+    lines = parser.lines
+    chooser = re.compile(r'(?i)^(?:In\s+the\s+)?Function\s+Chooser\s*,?\s*(?:type|enter)\s+(.+?)\s*,?\s+and\s+press\s+(?:ENTER|RETURN)\b')
+    found = []
+    for index, line in enumerate(lines):
+        line = line.strip()
+        match = re.fullmatch(r'(?i:Function\s+Name)\s*:\s*(.*)', line)
+        if match:
+            candidate = match[1].strip() or next((item.strip() for item in lines[index+1:] if item.strip()), '')
+            kind = 'FUNCTION_NAME'
+        else:
+            match = chooser.match(line)
+            candidate, kind = (match[1].strip() if match else ''), 'FUNCTION_CHOOSER'
+        # An official compact alias in parentheses is not part of the long
+        # command name, e.g. BM SWATH (BMSW). Do not infer other alternatives.
+        alias = re.fullmatch(r'(.+?)\s+\([A-Z0-9_]{1,16}\)', candidate)
+        candidate = alias[1] if alias else candidate
+        if re.fullmatch(r'[A-Z0-9][A-Z0-9 _/().-]{0,119}', candidate):
+            found.append(dict(function_name=candidate, evidence_kind=kind, line=index+1))
+    return found
+
+
 def load_command_source(root, function_name, source, *, library=None):
     """Admit an exact documented native command, never a prose-mentioned name.
 
@@ -155,26 +211,10 @@ def load_command_source(root, function_name, source, *, library=None):
             return dict(receipt, function_name=function_name, source="INSTALLED_TUTORIAL_COMMAND",
                         evidence_kind="LITERAL_SCLFUNCTION")
         raise ValueError("This installed tutorial has no literal example of the exact requested command")
-    parser = CleanHTMLParser()
-    parser.feed(text)
-    parser.close()
-    lines = parser.lines
-    chooser = re.compile(r'(?i)^(?:In\s+the\s+)?Function\s+Chooser\s*,?\s*(?:type|enter)\s+(.+?)\s+and\s+press\s+(?:ENTER|RETURN)\b')
-    for index, line in enumerate(lines):
-        line = line.strip()
-        match = re.fullmatch(r'(?i:Function\s+Name)\s*:\s*(.*)', line)
-        if match:
-            candidate = match[1].strip()
-            if not candidate:
-                candidate = next((item.strip() for item in lines[index+1:] if item.strip()), '')
-            kind = 'FUNCTION_NAME'
-        else:
-            match = chooser.match(line)
-            candidate = match[1].strip() if match else ''
-            kind = 'FUNCTION_CHOOSER'
-        if candidate == function_name:
+    for item in documented_command_names(text):
+        if item['function_name'] == function_name:
             return dict(receipt, function_name=function_name, source='INSTALLED_OFFICIAL_HELP_COMMAND',
-                        evidence_kind=kind, line=index+1)
+                        evidence_kind=item['evidence_kind'], line=item['line'])
     raise ValueError('This installed passage does not document the exact requested native command')
 
 

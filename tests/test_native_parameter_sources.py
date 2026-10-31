@@ -38,7 +38,10 @@ class ParameterSourcesTests(unittest.TestCase):
             page = help_root / 'command.htm'
             library = HelpLibrary(root, help_root, version='Surpac 2020')
             for text in ('Function Name:\nNEW GEOMETRY TOOL',
-                         'In the Function Chooser , type NEW GEOMETRY TOOL and press ENTER, then continue.'):
+                         'In the Function Chooser , type NEW GEOMETRY TOOL (NGT), and press ENTER.',
+                         'In the Function Chooser , type NEW GEOMETRY TOOL and press ENTER, then continue.',
+                         'In the Function Chooser , type NEW GEOMETRY TOOL, and press ENTER.',
+                         'In the Function Chooser, enter NEW GEOMETRY TOOL , and press RETURN.'):
                 page.write_text('<html><title>Native tool</title><pre>'+text+'</pre></html>', encoding='utf8')
                 library.build_index()
                 source = dict(document_id='command.htm', source_sha256=hashlib.sha256(page.read_bytes()).hexdigest())

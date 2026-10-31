@@ -10,6 +10,15 @@ from surpac_bridge.native_parameters import render_body
 
 
 class NativeParametersTests(unittest.TestCase):
+    def test_declared_enum_machine_values_are_not_truncated_by_editor_length(self):
+        from surpac_bridge.native_parameters import validate_declared_scalar
+        declaration = dict(kind="enum", values=["by height", "to elevation"], max_length=2)
+        self.assertEqual(validate_declared_scalar("by height", declaration), "by height")
+        with self.assertRaises(ValueError):
+            validate_declared_scalar("by", declaration)
+        with self.assertRaises(ValueError):
+            validate_declared_scalar("too long", dict(kind="field", max_length=2))
+
     def test_unlisted_later_forms_display_instead_of_native_default_cancel(self):
         # FILTER STRINGS has a second criteria form absent from sysdefaults.
         # In SclFunction, an unspecified form otherwise applies defaults and

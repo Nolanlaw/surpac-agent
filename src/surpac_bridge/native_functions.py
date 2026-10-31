@@ -25,9 +25,24 @@ from .native_graphics_parameters import GraphicsParameters, describe_graphics_pa
 
 ENTRY = re.compile(r'^"_FUNCTION\.(.+?)\._FORM\.(frm\d+)\.\d+\._FIELD\.([^"\s]+)"', re.M)
 NAME = re.compile(r"[A-Z0-9][A-Z0-9 _/().-]{0,119}")
+FORM_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,79}")
 BLOCKED = re.compile(r"\b(?:MACRO|PLAYBACK|SHELL|EXECUTE|SYSTEM|DEFAULTS?|PROFILES?|LICEN[CS]E|CONFIG(?:URATION)?|INSTALL|DIRECTORY|ENVIRONMENT|ODBC|SQL)\b|^(?:EXIT|QUIT|EXIT SURPAC|SURPAC EXIT)$")
+# In these installed commands a profile is a surveyed/design cross-section,
+# not an application configuration profile. Keep the administrative exclusion
+# for every other command, including longer names containing these words.
+GEOMETRIC_PROFILE_FUNCTIONS = frozenset({
+    "PROFILE SURVEY", "US PROFILE SURVEY", "STOPE PROFILE", "STOPE PROFILE CALC",
+    "TRIANGULATE CENTRE LINE AND PROFILE",
+    "CREATE ROAD PROFILE", "CREATE LONGITUDINAL PROFILE", "APPLY LONGITUDINAL PROFILE",
+})
 DATABASE_FUNCTION = re.compile(r"\b(?:DATABASE|DB|DHL)\b")
 TERMINAL = {"RETURNED_OK", "RETURNED_ERROR_OR_CANCELLED", "REJECTED_BEFORE_NATIVE"}
+RUNTIME_FILES = {"binding.json", "owned_launch.json", "bootstrap.tcl", "bootstrap.tsv",
+                 "defaults-display.ssi", "stdout.log", "stderr.log"}
+
+
+def blocked_function(name):
+    return name not in GEOMETRIC_PROFILE_FUNCTIONS and bool(BLOCKED.search(name))
 
 
 def identifier(value, length=80):
@@ -63,13 +78,29 @@ def _parsed_declaration(raw, form):
     return parse_guido_form(metadata_text(raw), expected_form_id=form)
 
 
-def declared_forms(functions, forms_dir):
+def declared_forms(functions, forms_dir, help_links=None):
     """Read only installed, mapped form files; no Tcl execution or callbacks."""
     definitions, fingerprints, total = {}, [], 0
-    for form in sorted({form for forms in functions.values() for form in forms}):
-        if not re.fullmatch(r"frm\d+", form):
-            continue
-        path = forms_dir / (form[3:] + ".tcl")
+    paths = {form: forms_dir / (form[3:] + ".tcl")
+             for forms in functions.values() for form in forms if re.fullmatch(r"frm\d+", form)}
+    # Modern installed forms also have literal names such as MultiBenchDesign.
+    # A unique exact filename match is a candidate association, never execution
+    # proof. Do not fuzzy-match labels, evaluate callbacks, or replace legacy IDs.
+    named = {}
+    for path in forms_dir.glob("*.tcl"):
+        if FORM_ID.fullmatch(path.stem) and not re.fullmatch(r"frm\d+", path.stem):
+            named.setdefault(re.sub(r"[^A-Z0-9]", "", path.stem.upper()), []).append(path)
+    associations = {key: list(names) for key, names in (help_links or {}).items()}
+    for context in associations:
+        filename = context[3:] if re.fullmatch(r'frm\d+', context) else context
+        paths.setdefault(context, forms_dir / (filename + '.tcl'))
+    for function, forms in functions.items():
+        hits = named.get(re.sub(r"[^A-Z0-9]", "", function), [])
+        if not forms and len(hits) == 1:
+            path = hits[0]
+            paths[path.stem] = path
+            associations.setdefault(path.stem, []).append(function)
+    for form, path in sorted(paths.items()):
         if not path.is_file():
             continue
         if not path.resolve().is_relative_to(forms_dir.resolve()) or path.stat().st_size > MAX_SOURCE_LENGTH:
@@ -90,9 +121,29 @@ def declared_forms(functions, forms_dir):
         # Unrelated callbacks and unknown widgets are opaque; they no longer
         # suppress safe sibling inputs. Their contents never declare parameters.
         unusable = {"unreadable_declaration", "no_form_found", "syntax_error", "dynamic_form_id", "form_id_mismatch"}
-        usable = not any(item["type"] in unusable for item in definition["unsupported"])
+        if any(item["type"] == "form_id_mismatch" for item in definition["unsupported"]):
+            candidate = _parsed_declaration(raw, None)
+            if (FORM_ID.fullmatch(candidate.get("form_id") or "")
+                    and not any(item["type"] in unusable for item in candidate["unsupported"])):
+                # The registry/file name is the SclFunction parameter context;
+                # a reusable Guido class may have another name (even `form`).
+                # Keep that exact context and its own file's fields. Never
+                # create a global alias from the declared class name.
+                definition = dict(candidate, source=definition["source"],
+                    registry_form_id=form, declaration_form_id=candidate["form_id"],
+                    association="EXACT_MAPPED_FILE_DISTINCT_GUIDO_CLASS",
+                    unsupported=definition["unsupported"] + candidate["unsupported"], complete=False)
+        blockers = unusable - ({"form_id_mismatch"} if definition.get("declaration_form_id") else set())
+        usable = not any(item["type"] in blockers for item in definition["unsupported"])
         definition["literal_parameters_available"] = usable
         definition["literal_parameter_scope"] = "LITERAL_DECLARATIONS_ONLY"
+        if form in associations:
+            definition["association"] = ("OFFICIAL_HELP_ID_COMMAND_LINK" if form in (help_links or {})
+                                         else "EXACT_NORMALISED_FILENAME_CANDIDATE")
+            definition["candidate_functions"] = sorted(set(associations[form]))
+            if usable:
+                for function in associations[form]:
+                    functions[function].setdefault(form, [])
         definitions[form] = definition
         if usable:
             for forms in functions.values():
@@ -118,12 +169,22 @@ def declared_specs(forms, definitions, documented=None):
         if any(isinstance(fields.get(key), dict) and "columns" in fields[key] for key in definition["fields"]):
             raise ValueError("Help and installed form disagree on scalar/table structure")
         fields.update({key: dict(kind="scalar", metadata=value) for key, value in definition["fields"].items()})
+        for key, examples in (documented or {}).get("numeric_attribute_examples", {}).get(form, {}).items():
+            if key in definition["fields"]:
+                fields[key]["metadata"] = dict(fields[key]["metadata"],
+                    numeric_or_attribute=True, attribute_examples=list(examples))
         for key, table in definition["tables"].items():
             columns = list(table["columns"])
             previous = fields.get(key)
-            if previous is not None and (not isinstance(previous, dict) or previous.get("columns") != columns):
-                raise ValueError("Help and installed table columns disagree; inspect the actual form")
+            if previous is not None and (not isinstance(previous, dict) or "columns" not in previous):
+                raise ValueError("Help and installed form disagree on scalar/table structure")
             fields[key] = dict(columns=columns, column_definitions=table["columns"])
+            # Recorded native tables may include hidden columns or only one
+            # dependency-controlled GUI view. Admit that exact pinned layout,
+            # never arbitrary subsets, unions or reordered columns. Shared
+            # column constraints still come from the installed declarations.
+            if previous is not None and previous["columns"] != columns:
+                fields[key]["alternative_columns"] = [previous["columns"]]
     return specs if specs["forms"] or specs["parameters"] else None
 
 
@@ -165,8 +226,10 @@ def parse_ui_commands(raw):
             actions, labels = [], set()
             for body_line, prop in _resource_commands(body):
                 candidate, caption = action.fullmatch(prop), label.fullmatch(prop)
-                if candidate and NAME.fullmatch(candidate[1]):
-                    actions.append((candidate[1], origin + body_line - 1))
+                function = candidate[1].upper() if candidate else ""
+                if (NAME.fullmatch(function)
+                        and not re.search(r"\.(?:TCL|TBC|PY|PS1|BAT|CMD|EXE|DLL)\b", function)):
+                    actions.append((function, origin + body_line - 1))
                 if caption:
                     labels.add(caption[1])
             for function, command_line in actions:
@@ -178,7 +241,7 @@ def parse_ui_commands(raw):
 
 
 def body_for(function, forms, catalogue, parameters=None, parameter_specs=None, mode="interactive", *, finite_graphics=False):
-    if not isinstance(function, str) or function not in catalogue or BLOCKED.search(function):
+    if not isinstance(function, str) or function not in catalogue or blocked_function(function):
         raise ValueError("Use an eligible installed form function; system/global settings and executable scripts are excluded")
     return render_body(catalogue[function], forms, parameters, parameter_specs, mode, finite_graphics=finite_graphics)
 
@@ -274,13 +337,15 @@ class NativeFunctionService:
         self.help_library = help_library
         self.graphics_reader = graphics_reader or self._read_graphics_object
 
-    def stage_inputs(self, session_id, command_id, files, ddb_encoding=None):
+    def stage_inputs(self, session_id, command_id, files, ddb_encoding=None,
+                     dxf_coordinate_unit=None, dxf_unit_evidence=None):
         from .native_workspace import copy_inputs
         from .session_commands import SessionCommands
         binding, _ = owned_binding(self.root, session_id)
         manager = SessionCommands(self.root, session_id, None)
         return copy_inputs(self.root, manager, binding["cwd"], identifier(command_id), files,
-                           ddb_encoding=ddb_encoding)
+                           ddb_encoding=ddb_encoding, dxf_coordinate_unit=dxf_coordinate_unit,
+                           dxf_unit_evidence=dxf_unit_evidence)
 
     def scl_call(self, session_id, command_id, program, sources, expected_targets=None):
         """Submit a data-only documented SCL program on the same owned channel."""
@@ -412,7 +477,21 @@ class NativeFunctionService:
             if resources:
                 resource_sha = hashlib.sha256(json.dumps(resources, separators=(",", ":")).encode("utf8")).hexdigest()
                 sources.append(dict(kind="native_ui_resources", path=str(scripts), sha256=resource_sha, files=len(resources)))
-        form_definitions, form_fingerprints = declared_forms(functions, scripts.parent / "forms")
+        from .native_form_links import help_form_links
+        help_links, help_proofs = help_form_links(scripts.parent / "forms",
+            self.catalogue_path.parent.parent / "refman/english",
+            {name for name in functions if not blocked_function(name)}, metadata_text)
+        form_definitions, form_fingerprints = declared_forms(functions, scripts.parent / "forms", help_links)
+        for form, definition in form_definitions.items():
+            links = [proof for proof in help_proofs if proof['form_context'] == form]
+            if links:
+                definition['help_associations'] = links
+        if help_proofs:
+            proof_sha = hashlib.sha256(json.dumps(help_proofs, sort_keys=True, separators=(',', ':')).encode('utf8')).hexdigest()
+            sources.append(dict(kind='native_form_help_links',
+                path=str(self.catalogue_path.parent.parent / 'refman/english/Data/Alias.xml'),
+                sha256=proof_sha, links=len(help_proofs),
+                provenance='Exact Guido help_id → installed alias map → explicit official Function Chooser/Name'))
         if form_fingerprints:
             form_sha = hashlib.sha256(json.dumps(form_fingerprints, separators=(",", ":")).encode("utf8")).hexdigest()
             sources.append(dict(kind="native_form_declarations", path=str(scripts.parent / "forms"),
@@ -424,7 +503,7 @@ class NativeFunctionService:
 
     def _documented_command(self, catalogue, function_name, source):
         if (not isinstance(function_name, str) or not NAME.fullmatch(function_name)
-                or BLOCKED.search(function_name) or re.search(r'\.(?:TCL|TBC|PY|PS1|BAT|CMD|EXE|DLL)\b', function_name)):
+                or blocked_function(function_name) or re.search(r'\.(?:TCL|TBC|PY|PS1|BAT|CMD|EXE|DLL)\b', function_name)):
             raise ValueError('This is not an eligible literal native function')
         evidence = load_command_source(self.root, function_name, source, library=self.help_library)
         catalogue.setdefault(function_name, {})
@@ -443,7 +522,7 @@ class NativeFunctionService:
         if command_source is not None:
             command_evidence = self._documented_command(catalogue, query, command_source)
         words = query.upper().split()
-        matches = [dict(function_name=fn, forms=forms, open_supported=not bool(BLOCKED.search(fn)),
+        matches = [dict(function_name=fn, forms=forms, open_supported=not blocked_function(fn),
                         aliases=metadata["aliases"].get(fn, [])[:12],
                         aliases_truncated=len(metadata["aliases"].get(fn, [])) > 12,
                         ui_sources=metadata["ui_sources"].get(fn, [])[:8],
@@ -453,25 +532,29 @@ class NativeFunctionService:
                         status="DISCOVERED_METADATA_NOT_EXECUTION_VERIFIED")
                    for fn, forms in catalogue.items()
                    if all(word in (fn + " " + " ".join(metadata["aliases"].get(fn, []))).upper() for word in words)]
+        exact = " ".join(query.upper().split())
+        matches.sort(key=lambda entry: (
+            0 if entry["function_name"] == exact else
+            1 if exact and any(" ".join(alias.upper().split()) == exact
+                              for alias in metadata["aliases"].get(entry["function_name"], [])) else 2,
+            entry["function_name"]))
         page = matches[offset:offset + limit]
         for entry in page:
             if command_evidence and entry['function_name'] == query:
                 entry.update(command_source=command_source, command_evidence=command_evidence)
             entry["form_definitions"] = {form: metadata["form_definitions"][form] for form in entry["forms"]
                                          if form in metadata["form_definitions"]}
-            entry["parameter_schema"] = declared_specs(entry["forms"], metadata["form_definitions"])
+            entry["parameter_schema"] = declared_specs(entry["forms"], entry["form_definitions"])
         if parameter_source is not None:
             matches = [entry for entry in matches if query.strip().upper() == entry["function_name"]]
             if len(matches) != 1:
-                raise ValueError("First find the exact canonical function name, then query it with parameter_source")
+                raise ValueError("Use an exact canonical function name. If absent from the legacy catalog, also supply command_source from hash-pinned installed help or a literal official tutorial; parameter_source alone declares fields, not commands")
             page = matches[offset:offset + limit]
             specs, source = load_parameter_specs(self.root, matches[0]["function_name"], parameter_source,
                                                 library=self.help_library)
             for entry in page:
-                entry.update(parameter_schema=declared_specs(entry["forms"], metadata["form_definitions"], specs),
-                             parameter_source=parameter_source, parameter_evidence=source,
-                             form_definitions={form: metadata["form_definitions"][form] for form in entry["forms"]
-                                               if form in metadata["form_definitions"]})
+                entry.update(parameter_schema=declared_specs(entry["forms"], entry["form_definitions"], specs),
+                             parameter_source=parameter_source, parameter_evidence=source)
         next_offset = offset + len(page) if offset + len(page) < len(matches) else None
         return dict(source=str(self.catalogue_path), catalog_sha256=sha, functions_discovered=len(catalogue),
                     catalog_sources=metadata["sources"],
@@ -497,7 +580,7 @@ class NativeFunctionService:
             raise ValueError("Native output directory escapes this installation")
         found = {}
         for path in base.iterdir():
-            if path.suffix.lower() not in {".str", ".dtm", ".mdl", ".ddb", ".mdb", ".csv", ".not", ".txt", ".pdf", ".dwf", ".dxf", ".stl", ".png"} or not path.is_file():
+            if path.name.casefold() in RUNTIME_FILES or not path.is_file():
                 continue
             if not path.resolve().is_relative_to(base):
                 raise ValueError("Native output file is redirected outside the working copy")
@@ -517,7 +600,7 @@ class NativeFunctionService:
             record["files_observed_since_open"] = [dict(change="created" if name not in before else "modified", **info)
                 for name, info in after.items() if before.get(name) != info]
             record["files_observed_since_open"].extend(dict(change="removed", **info) for name, info in before.items() if name not in after)
-            record["file_observation_boundary"] = "First post-return observation of top-level STR/DTM/CSV/DWF/DXF/STL/PNG in the owned copy; file changes are not independent causal/geological proof, and nested exports are not inventoried"
+            record["file_observation_boundary"] = "First post-return inventory of regular top-level output files in the owned copy, including unfamiliar native formats; bootstrap, management and process logs are excluded. File changes are not independent causal/geological proof, and nested exports are not inventoried"
 
     def _reconcile(self, directory, record):
         if record["state"] == "REJECTED_BEFORE_NATIVE" and record.get("native_submitted") is False:

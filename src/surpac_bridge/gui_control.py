@@ -104,10 +104,14 @@ class GuiService:
 
     def _lease(self, session_id: str) -> dict:
         path = self._directory(session_id) / "lease.json"
-        lease = json.loads(path.read_text(encoding="utf8"))
-        lock = json.loads((self.root / "runs/.native.lock").read_text(encoding="utf8"))
+        message = "No active control lease. Use surpac_controls_begin for native Java or surpac_ui_begin for isolated GUI; never edit lock files"
+        try:
+            lease = json.loads(path.read_text(encoding="utf8"))
+            lock = json.loads((self.root / "runs/.native.lock").read_text(encoding="utf8"))
+        except FileNotFoundError:
+            raise ValueError(message) from None
         if lease["state"] != "ACTIVE" or lock.get("run_id") != lease["run_id"] or lock.get("token") != lease["token"]:
-            raise ValueError("No active GUI lease. Use surpac_ui_begin; do not remove lock files")
+            raise ValueError(message)
         return lease
 
     def begin(self, session_id: str) -> dict:

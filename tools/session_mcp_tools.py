@@ -196,10 +196,15 @@ class CreateDrawingInput(StrictInput):
     coordinate_convention: Literal["LOCAL_METRE_XYZ"]
 
 
+class RestoreDescriptionsChange(StrictInput):
+    operation: Literal["restore_descriptions"]
+    source: ObjectRef = Field(description="Fresh native source for D1-D100. Restores only when all ordered point identities and XYZ match within0.001 project units; no nearest-neighbour matching or invented attributes. Creates a new preview; original CAD import and source remain.")
+
+
 class PreviewInput(CommandInput):
     target: ObjectRef
     change: Annotated[
-        MoveChange | ViewDragChange | ExtendChange | TranslateChange | RotateChange | ReverseChange | InsertPointChange | RemovePointChange,
+        MoveChange | ViewDragChange | ExtendChange | TranslateChange | RotateChange | ReverseChange | InsertPointChange | RemovePointChange | RestoreDescriptionsChange,
         Field(discriminator="operation"),
     ]
 
@@ -543,7 +548,7 @@ def register(mcp):
     add("surpac_get_object_state", ObjectInput, "read_object", "Read the actual native String geometry and attributes to obtain a fresh target digest. A digest records state, not geological correctness or permanent identity.")
     add("surpac_pick_object", CommandInput, "pick", "Start one native SclSelectPoint interaction and return a traceable command. In Surpac function-centric/Orbit mode choose a point or press Esc; poll surpac_get_command without sending other native RPCs. Cancelling chat wait is not native cancellation.")
     add("surpac_get_command", CommandInput, "get_command", "Read typed edit/save/selection command evidence; reconcile the same ID without replay. Native function IDs instead use surpac_function_get. Querying a pending selection does not send a second RPC.")
-    add("surpac_preview_change", PreviewInput, "preview", "Create and independently verify an editable candidate in a new native layer; retain the original. For drag_point_in_view first capture with layer/expected_digest, resolve the vertex with query_view_vertices, then pass its segment-local identity, capture ID/image SHA, end_pixel and explicit constraint. This converts a view movement to native coordinates without host input; locked axes and closed endpoints are retained. Apply the exact candidate, then save/reopen. Explicit end/east/metre/Z convention is required for extension. New points have no invented assay/depth attributes.")
+    add("surpac_preview_change", PreviewInput, "preview", "Create and independently verify an editable candidate in a new native layer; retain the original. For drag_point_in_view first capture with layer/expected_digest, resolve the vertex with query_view_vertices, then pass its segment-local identity, capture ID/image SHA, end_pixel and explicit constraint. This converts a view movement to native coordinates without host input; locked axes and closed endpoints are retained. restore_descriptions copies D1-D100 from a fresh source ObjectRef only when all ordered IDs and XYZ match; preserves target coordinates, refuses changed topology and creates a new branch. Apply rechecks source/base/candidate digests; then save/reopen. Explicit end/east/metre/Z convention is required for extension. New points have no invented assay/depth attributes.")
     add("surpac_apply_change", ApplyInput, "apply", "Recheck original and exact candidate digests; apply only the verified preview into a new working-copy layer. Manual changes invalidate the preview. Same command ID never replays.")
     add("surpac_restore_checkpoint", RestoreInput, "restore", "Restore the checkpoint into a new native branch while retaining later manual work. This is object recovery, not universal Undo or deletion.")
     add("surpac_save_copy", SaveInput, "save", "Save a fresh native String copy, reopen it in a separate editable layer, then independently verify coordinates, order and supported D1-D100 description fields within the documented length limit.")

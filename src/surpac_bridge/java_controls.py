@@ -46,6 +46,14 @@ class TextInfo(C.Structure):
     _fields_ = [("charCount", C.c_int), ("caretIndex", C.c_int), ("indexAtPoint", C.c_int)]
 
 
+class GuiThreadInfo(C.Structure):
+    _fields_ = [("cbSize", W.DWORD), ("flags", W.DWORD),
+                ("hwndActive", W.HWND), ("hwndFocus", W.HWND),
+                ("hwndCapture", W.HWND), ("hwndMenuOwner", W.HWND),
+                ("hwndMoveSize", W.HWND), ("hwndCaret", W.HWND),
+                ("rcCaret", W.RECT)]
+
+
 def layout_digest(nodes):
     """Bind an action to the observed layout; transient focus/value states are excluded."""
     layout = [[n["path"], n["name"], n["description"], n["role"], n["children"],
@@ -59,14 +67,16 @@ def validate_request(request):
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", str(request.get("session_id", ""))):
         raise ValueError("Use an exact owned session_id")
     action = request.get("action")
-    if action not in ("windows", "observe", "invoke", "set_text", "select", "prepare"):
+    if action not in ("windows", "observe", "invoke", "set_text", "select", "prepare", "capture", "close_window", "cancel_interaction"):
         raise ValueError("Only Java semantic controls are supported; no physical input or scripts")
     if action == "prepare" and set(request) != {"session_id", "action"}:
         raise ValueError("Private layout preparation accepts no caller window, coordinates or controls")
+    if action == "capture" and (set(request) != {"session_id", "action", "window_id"} or request["window_id"] is None):
+        raise ValueError("Window capture requires one explicit owned window_id and no controls or input")
     window = request.get("window_id")
     if window is not None and (type(window) is not int or window <= 0):
         raise ValueError("Use an exact returned window_id")
-    if action in ("invoke", "set_text", "select"):
+    if action in ("invoke", "set_text", "select", "close_window", "cancel_interaction"):
         if not re.fullmatch(r"[0-9a-f]{64}", str(request.get("expected_layout_digest", ""))):
             raise ValueError("Bind each action to the exact observed control layout")
         target = request.get("target")
@@ -77,6 +87,8 @@ def validate_request(request):
             raise ValueError("Invalid observed control path")
         if not isinstance(target["name"], str) or not isinstance(target["role"], str):
             raise ValueError("Control name and role must be observed strings")
+        if action in {"close_window", "cancel_interaction"} and (window is None or path or target["role"] not in {"frame", "dialog"}):
+            raise ValueError("Close/cancel requires the exact observed root frame or dialog")
     if action == "set_text":
         if not isinstance(request.get("text"), str) or len(request["text"]) > 1023 or "\0" in request["text"]:
             raise ValueError("Use at most 1023 literal characters without NUL")
@@ -218,10 +230,14 @@ class JabClient:
         self.callback_type = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
         u.EnumDesktopWindows.argtypes = [W.HANDLE, self.callback_type, W.LPARAM]
         u.GetWindowThreadProcessId.argtypes = [W.HWND, C.POINTER(W.DWORD)]
+        u.GetWindowThreadProcessId.restype = W.DWORD
+        u.GetGUIThreadInfo.argtypes, u.GetGUIThreadInfo.restype = [W.DWORD, C.POINTER(GuiThreadInfo)], W.BOOL
+        u.IsChild.argtypes, u.IsChild.restype = [W.HWND, W.HWND], W.BOOL
         u.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, C.c_int]
         u.GetWindowTextW.argtypes = [W.HWND, W.LPWSTR, C.c_int]
         u.IsWindowVisible.argtypes = [W.HWND]
         u.IsWindowEnabled.argtypes = [W.HWND]
+        u.PostMessageW.argtypes, u.PostMessageW.restype = [W.HWND, W.UINT, W.WPARAM, W.LPARAM], W.BOOL
         u.GetWindowRect.argtypes, u.GetWindowRect.restype = [W.HWND, C.POINTER(W.RECT)], W.BOOL
         u.ShowWindow.argtypes, u.ShowWindow.restype = [W.HWND, C.c_int], W.BOOL
         u.SetWindowPos.argtypes, u.SetWindowPos.restype = [W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT], W.BOOL
@@ -250,6 +266,9 @@ class JabClient:
         }
         for function, (arguments, result) in signatures.items():
             getattr(self.jab, function).argtypes, getattr(self.jab, function).restype = arguments, result
+        focus = getattr(self.jab, "requestFocus", None)
+        if focus is not None:
+            focus.argtypes, focus.restype = [C.c_long, C.c_int64], W.BOOL
         self.jab.Windows_run()
         self.vm = C.c_long()
 
@@ -270,6 +289,67 @@ class JabClient:
         if not self.u.EnumDesktopWindows(self.desktop, collect, 0):
             raise C.WinError(C.get_last_error())
         return found
+
+    def request_close(self, hwnd):
+        """Queue an ordinary WM_CLOSE; native save prompts remain observable."""
+        current = self.windows()
+        targets = [w for w in current if w["window_id"] == hwnd
+                   and w["class"] in {"SunAwtFrame", "SunAwtDialog"}]
+        actual = _process_identity(self.pid)
+        owner = W.DWORD()
+        self.u.GetWindowThreadProcessId(hwnd, C.byref(owner))
+        if (len(targets) != 1 or not actual or actual[0] != self.pid
+                or actual[1] != self.start_time or owner.value != self.pid):
+            raise ValueError("Owned process/window generation changed before normal close")
+        if not self.u.IsWindowEnabled(hwnd):
+            raise ValueError("Window is blocked by a modal; observe and finish that dialog first")
+        if not self.u.PostMessageW(hwnd, 0x0010, 0, 0):
+            raise C.WinError(C.get_last_error())
+        return dict(api_returned=True, close_requested=True, window_closed_verified=False,
+                    window_id=hwnd, physical_input_sent=False, input_desktop_switch_sent=False,
+                    foreground_forced=False)
+
+    def request_cancel(self, hwnd):
+        """Post one fixed Escape pair to this private window's existing focus.
+
+        This is a window message, not SendInput or a host key stroke. Never
+        changes focus or chooses a foreign thread's focused window. Delivery
+        does not establish that the native function ended or undid edits.
+        """
+        targets = [w for w in self.windows() if w["window_id"] == hwnd
+                   and w["class"] in {"SunAwtFrame", "SunAwtDialog"}]
+        actual = _process_identity(self.pid)
+        owner = W.DWORD()
+        thread = self.u.GetWindowThreadProcessId(hwnd, C.byref(owner))
+        if (len(targets) != 1 or not actual or actual[0] != self.pid
+                or actual[1] != self.start_time or owner.value != self.pid or not thread):
+            raise ValueError("Owned process/window generation changed before cancel")
+        if not self.u.IsWindowEnabled(hwnd):
+            raise ValueError("Window is blocked by a modal; observe that dialog first")
+        gui = GuiThreadInfo()
+        gui.cbSize = C.sizeof(gui)
+        if not self.u.GetGUIThreadInfo(thread, C.byref(gui)):
+            raise C.WinError(C.get_last_error())
+        target = gui.hwndFocus
+        target_owner = W.DWORD()
+        target_thread = self.u.GetWindowThreadProcessId(target, C.byref(target_owner)) if target else 0
+        if (not target or target_owner.value != self.pid or target_thread != thread
+                or (target != hwnd and not self.u.IsChild(hwnd, target))):
+            raise ValueError("No existing focused control belongs to this exact private window/thread")
+        # Recheck generation immediately before the first message. No focus
+        # attachment, keyboard-state modification or broadcast fallback.
+        actual = _process_identity(self.pid)
+        if not actual or actual[0] != self.pid or actual[1] != self.start_time:
+            raise ValueError("Owned process generation changed before cancel delivery")
+        scan = 1 | (1 << 16)  # Escape, one press; no modifiers or caller keys.
+        if not self.u.PostMessageW(target, 0x0100, 0x1B, scan):
+            raise C.WinError(C.get_last_error())
+        if not self.u.PostMessageW(target, 0x0101, 0x1B, scan | (1 << 30) | (1 << 31)):
+            raise C.WinError(C.get_last_error())
+        return dict(api_returned=True, cancel_requested=True, native_finished_verified=False,
+                    window_id=hwnd, target_window_id=int(target),
+                    physical_input_sent=False, input_desktop_switch_sent=False,
+                    foreground_forced=False, transport="PRIVATE_WINDOW_MESSAGE_ESCAPE")
 
     def prepare_layout(self):
         """Repair only an undersized owned private frame, without activation."""
@@ -313,7 +393,28 @@ class JabClient:
             if self.jab.getAccessibleContextFromHWND(hwnd, C.byref(self.vm), C.byref(context)) and context.value:
                 return context.value
             time.sleep(.03)
-        raise ValueError("Java accessibility is not ready in this process. Open a new controls-enabled work copy; do not run jabswitch or fall back to the host cursor")
+        raise ValueError("The selected window did not return a Java accessible context. It may be an unsupported window or a modal action blocking the bridge; reconcile the original action/window first. Do not start duplicate work, run jabswitch or use the host cursor")
+
+    def focus_editable_field(self, context, info):
+        """Give a field Java component focus inside this verified private window.
+
+        Native file fields commit on focus loss. Merely changing their Swing
+        document leaves linked object/ID choices stale. This calls the public
+        JAB component API only; no host input, foreground call or desktop switch.
+        """
+        states = set(info.states_en_US.split(","))
+        if "focused" in states:
+            return False
+        focus = getattr(self.jab, "requestFocus", None)
+        if "focusable" not in states or focus is None or not focus(self.vm, context):
+            raise ValueError("Editable field could not receive private Java component focus; use native form parameters or another observed control before writing")
+        deadline = time.monotonic() + 1
+        while True:
+            if "focused" in self.info(context).states_en_US.split(","):
+                return True
+            if time.monotonic() >= deadline:
+                raise ValueError("Private Java field focus was not confirmed; no text was written")
+            time.sleep(.02)
 
     def info(self, context):
         info = Info()
@@ -371,7 +472,16 @@ class JabClient:
                 if info.accessibleAction and "password" not in info.role_en_US:
                     node["action_names"] = [name for name in self.actions(context) if name in SUPPORTED_ACTIONS]
                 if info.accessibleSelection and info.role_en_US in {"list", "combo box", "page tab list"}:
-                    node["selected_items"] = self.selection(context)
+                    try:
+                        node["selected_items"] = self.selection(context)
+                        node["selection_readback_available"] = True
+                    except ValueError as error:
+                        # Some empty native attribute browsers advertise a
+                        # selection but return a null item. Keep that unknown;
+                        # it must not suppress unrelated form controls. Actual
+                        # select actions still require full before/after readback.
+                        node["selection_readback_available"] = False
+                        node["selection_readback_error"] = str(error)
                 if "password" in info.role_en_US:
                     node["value_redacted"] = True
                 nodes.append(node)
@@ -401,12 +511,21 @@ class JabClient:
             info = self.info(context)
             validate_target(info, target, operation)
             if operation == "set_text":
+                focused = self.focus_editable_field(context, info)
+                validate_target(self.info(context), target, operation)
                 before = self.text(context)
                 returned = bool(self.jab.setTextContents(self.vm, context, value))
                 after = self.text(context)
-                if not returned or after != value:
-                    raise ValueError("Java field text did not read back as requested; observe before further action")
-                return dict(api_returned=True, before=before, after=after, target=target, action="set_text")
+                if not returned:
+                    raise ValueError("Java field API did not acknowledge text input; observe before further action")
+                # Native forms legitimately translate case (constraint formulas
+                # to lower-case, file fields to upper-case). Preserve the exact
+                # observed value rather than losing it behind an UNKNOWN error.
+                # The owning Agent must decide whether normalization is intended.
+                return dict(api_returned=True, before=before, after=after, requested_text=value,
+                            text_readback_exact=after == value, target=target, action="set_text",
+                            private_component_focus_acquired=focused,
+                            foreground_forced=False)
             if operation == "select":
                 before = self.selection(context)
                 self.jab.addAccessibleSelectionFromContext(self.vm, context, selection_index)
@@ -430,7 +549,8 @@ def execute(root, request):
     binding, launch = owned_binding(root, request["session_id"])
     if request["action"] == "prepare":
         return JabClient(binding["identity"], launch, load_accessibility=False).prepare_layout()
-    client = JabClient(binding["identity"], launch)
+    client = (JabClient(binding["identity"], launch, load_accessibility=False)
+              if request["action"] == "capture" else JabClient(binding["identity"], launch))
     windows = client.windows()
     if not windows:
         raise ValueError("No visible owned Java Surpac window is available")
@@ -441,8 +561,22 @@ def execute(root, request):
         if request["action"] == "windows":
             selected = selected[:1]
     if len(selected) != 1:
+        if request["action"] == "observe" and not request.get("window_id"):
+            return dict(state="WINDOW_SELECTION_REQUIRED", windows=windows,
+                        physical_input_sent=False, input_desktop_switch_sent=False,
+                        next_action="Choose the intended owned window_id and observe it; no window was selected or acted on.")
         raise ValueError("Select one current owned window_id from " + json.dumps(windows, ensure_ascii=False))
     window = selected[0]["window_id"]
+    if request["action"] == "capture":
+        import base64
+        from .window_capture import capture_window_png
+        pixels = capture_window_png(client, window)
+        after_binding, _ = owned_binding(root, request["session_id"])
+        if after_binding["identity"] != binding["identity"] or selected[0] not in client.windows():
+            raise ValueError("Owned window changed during capture; observe again")
+        return dict(window_id=window, window=selected[0], png_base64=base64.b64encode(pixels).decode("ascii"),
+                    pid=binding["identity"]["pid"], process_start_time=str(binding["identity"]["start_time"]),
+                    physical_input_sent=False, input_desktop_switch_sent=False, foreground_forced=False)
     context = client.attach(window)
     result = dict(window_id=window, vm_id=client.vm.value, windows=windows,
                   execution_desktop=launch["execution_desktop"], java_bridge_dll=str(client.dll_path),
@@ -462,6 +596,15 @@ def execute(root, request):
         if request["action"] == "select":
             validate_selection(current_nodes, request["target"], request["selection_index"], request["selection_label"])
         context = client.attach(window)
+        if request["action"] in {"close_window", "cancel_interaction"}:
+            try:
+                validate_target(client.info(context), request["target"], request["action"])
+            finally:
+                client.jab.releaseJavaObject(client.vm, context)
+            owned_binding(root, request["session_id"])
+            result.update(client.request_close(window) if request["action"] == "close_window"
+                          else client.request_cancel(window))
+            return result
         result.update(client.act(context, request["target"], request["action"], request.get("text"),
                                  request.get("action_name", "click"), request.get("selection_index"), request.get("selection_label")))
     return result

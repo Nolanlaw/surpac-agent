@@ -80,6 +80,13 @@ proc SclFail {} {error {native failure; do not repeat}}
         with self.assertRaises(ValueError):
             self.compile([dict(id="bad", receiver="SclViewport", method="SclGetId")])
 
+    def test_documented_guido_script_body_is_not_a_data_only_api(self):
+        source = dict(SOURCE, text=SOURCE["text"] + " SclCreateGuidoForm")
+        with self.assertRaisesRegex(ValueError, "script/global/interactive"):
+            self.compile([dict(id="form", command="SclCreateGuidoForm",
+                               args=[{"out": "form"}, "GuidoForm f {}", "set x 1"])],
+                         sources=[source])
+
     def test_paths_and_external_connections_cannot_escape_owned_cwd(self):
         for path in ("../source.mdb", "//server/file.mdb", "DSN=external", "https://example.com/data", str(ROOT.parent / "outside.mdb")):
             with self.subTest(path=path), self.assertRaises(ValueError):

@@ -1,0 +1,1255 @@
+{
+  "schema": "surpac-public-workflows/v1",
+  "build": "0.5.0-candidate.4",
+  "input_task_count": 71,
+  "workflows": 45,
+  "counts": {
+    "ROUTE_READY": 9,
+    "ACCEPTED_COMPARABLE": 28,
+    "RUNTIME_FAILURE": 1,
+    "EXTERNAL_DATA_OR_SYSTEM": 7
+  },
+  "catalog_functions": 1449,
+  "form_declarations": 462,
+  "rows": [
+    {
+      "id": "W01",
+      "workflow": "地质数据库建库、字段映射、生产孔导入",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_geo_01_db_schema_setup",
+        "task_geo_02_db_import_linking",
+        "task_mine_16_blasthole_database_compositing"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_01_db_schema_setup",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_14_csdn_geodb_build_and_validation",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        },
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_02_db_import_linking",
+          "source_ids": [
+            "src_14_csdn_geodb_build_and_validation",
+            "src_16_csdn_full_modeling_resource",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        },
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_16_blasthole_database_compositing",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.54297/minetech-journal.v3i1.569"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "已核验本地课程 DDB/MDB 连接与导入；补做全新空库、可选区间表和字段映射的原生建库回读。"
+    },
+    {
+      "id": "W02",
+      "workflow": "新增孔、区间与化验质量检查",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_03_drillhole_validation"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_03_drillhole_validation",
+          "source_ids": [
+            "src_14_csdn_geodb_build_and_validation",
+            "src_16_csdn_full_modeling_resource",
+            "src_17_csdn_data_to_jorc_resource"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../intake-mcp-acceptance-01/acceptance.json"
+      ],
+      "next_concrete_outcome": "继续复用已验收的 intake；真实矿区缺失 QAQC 记录必须保留缺项。"
+    },
+    {
+      "id": "W03",
+      "workflow": "测斜、孔迹、岩性与化验显示",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_04_trajectory_calculation"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_04_trajectory_calculation",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_15_csdn_section_interpretation",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../chat-native-update-01/independent_verification.json"
+      ],
+      "next_concrete_outcome": "已验收单位、测斜约定和原生孔迹；新矿区仍需明确其坐标与测斜约定。"
+    },
+    {
+      "id": "W04",
+      "workflow": "剖面切片与边界数字化",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_05_section_slicing",
+        "task_geo_11_sectional_interpretation"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_05_section_slicing",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_15_csdn_section_interpretation",
+            "src_16_csdn_full_modeling_resource"
+          ]
+        },
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_11_sectional_interpretation",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_15_csdn_section_interpretation",
+            "src_16_csdn_full_modeling_resource"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../section-reopen-02/str-acceptance.json"
+      ],
+      "next_concrete_outcome": "复用原生剖面与无鼠标点选/拖拽；批量任意斜剖面单列为扩展验收。"
+    },
+    {
+      "id": "W05",
+      "workflow": "多视口、钻孔柱状图与工程图纸",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_geo_06_autoplot_multi_viewport",
+        "task_mine_21_autoplot_sections_batch_plotting",
+        "task_mine_22_mining_engineering_plans_drafting"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_06_autoplot_multi_viewport",
+          "source_ids": [
+            "src_06_surpac_plotting_training",
+            "src_10_3ds_autoplot_viewports"
+          ]
+        },
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_21_autoplot_sections_batch_plotting",
+          "source_ids": [
+            "10.32629/btr.v3i6.3210",
+            "10.3799/dqkx.2022.291"
+          ]
+        },
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_22_mining_engineering_plans_drafting",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.32629/btr.v3i6.3210"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "已有真实单剖面 DWF；补做多视口版式、任意输入模板和钻孔柱状图，核对 Z、图例、比例与单位。"
+    },
+    {
+      "id": "W06",
+      "workflow": "等长、地质和品位组合样",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_07_downhole_compositing"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_07_downhole_compositing",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_16_csdn_full_modeling_resource",
+            "src_17_csdn_data_to_jorc_resource",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../chat-native-update-01/composite_conservation.json"
+      ],
+      "next_concrete_outcome": "复用按域组合及边界检查；不同 native composite 菜单保留独立参数检验。"
+    },
+    {
+      "id": "W07",
+      "workflow": "高值、截顶和金属敏感性",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_08_capping_topcut_analysis"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_08_capping_topcut_analysis",
+          "source_ids": [
+            "src_07_3ds_topcut_analysis",
+            "src_16_csdn_full_modeling_resource",
+            "src_17_csdn_data_to_jorc_resource",
+            "src_18_mjg_teberbie_gold_surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../grade-audit-01/independent_verification.json"
+      ],
+      "next_concrete_outcome": "已做高值与截顶敏感性；缺密度时只给品位和体积，不推算真实金属量。"
+    },
+    {
+      "id": "W08",
+      "workflow": "方向实验变异函数",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_09_experimental_variogram"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_09_experimental_variogram",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_17_csdn_data_to_jorc_resource",
+            "src_18_mjg_teberbie_gold_surpac",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../expert-operator-20261030-01/c3-native-roundtrip-independent.json"
+      ],
+      "next_concrete_outcome": "120 个合成样点、924 对及 EVG 保存已验收；参数选择仍以训练集内验证为准。"
+    },
+    {
+      "id": "W09",
+      "workflow": "理论变异函数与拟合",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_geo_10_variogram_modeling"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_10_variogram_modeling",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_18_mjg_teberbie_gold_surpac",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "已验收原生嵌套球状模型输入、保存与召回；自动拟合及其他模型族需与独立数值结果比较。"
+    },
+    {
+      "id": "W10",
+      "workflow": "矿体线框、封口与实体校验",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_12_solid_triangulation"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_12_solid_triangulation",
+          "source_ids": [
+            "src_08_3ds_dynamic_anisotropy",
+            "src_09_3ds_triangulation_solids",
+            "src_16_csdn_full_modeling_resource"
+          ]
+        }
+      ],
+      "verification_records": [
+        "drive-independent-verification.json",
+        "../expert-operator-20261030-01/model050-independent-verification.json"
+      ],
+      "next_concrete_outcome": "闭合性、体积和原生重开已验收；复杂接触关系按实际解释数据建立。"
+    },
+    {
+      "id": "W11",
+      "workflow": "断层曲面、错断和实体分割",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_geo_13_fault_structural_partitioning",
+        "task_comm_16_thick_orebody_3d_wireframing"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_13_fault_structural_partitioning",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_11_3ds_implicit_modeling",
+            "src_16_csdn_full_modeling_resource"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_16_thick_orebody_3d_wireframing",
+          "source_ids": [
+            "doi:10.56578/atg020201"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "补做明确位移的合成断层面切割，读回每个分块体积、边界及总量守恒。"
+    },
+    {
+      "id": "W12",
+      "workflow": "隐式建模与动态网格",
+      "status": "RUNTIME_FAILURE",
+      "source_task_ids": [
+        "task_geo_14_implicit_dynamic_mesh"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_14_implicit_dynamic_mesh",
+          "source_ids": [
+            "src_01_surpac2020_whatsnew",
+            "src_03_surpac2022_whatsnew",
+            "src_11_3ds_implicit_modeling"
+          ]
+        }
+      ],
+      "verification_records": [
+        "dynamic-shells-runtime-failure.json"
+      ],
+      "next_concrete_outcome": "真实连接副本数据库后启动 Dynamic Shells，厂商 ServiceController 报 WPF 类型初始化错误；已能读出并关闭其标准模态，但该模块求解尚未成功。SDM 是数据模型成果，不是此模块参数 XML。"
+    },
+    {
+      "id": "W13",
+      "workflow": "块体框架、子块及空间约束",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_15_block_model_definition",
+        "task_geo_16_block_model_constraining"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_15_block_model_definition",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_16_csdn_full_modeling_resource",
+            "src_17_csdn_data_to_jorc_resource",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        },
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_16_block_model_constraining",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_16_csdn_full_modeling_resource",
+            "src_17_csdn_data_to_jorc_resource"
+          ]
+        }
+      ],
+      "verification_records": [
+        "subblock-independent-verification.json",
+        "nested-constraints-independent-verification.json"
+      ],
+      "next_concrete_outcome": "非整数 X=12.5 边界产生176个物理子块；512个最细单元无重叠/空缺。嵌套约束28块、28000立方米，逐块核对。"
+    },
+    {
+      "id": "W14",
+      "workflow": "IDW、多元素与幂次对照",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_17_idw_estimation",
+        "task_comm_14_laterite_nickel_idw_block_modeling"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_17_idw_estimation",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_18_mjg_teberbie_gold_surpac"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_14_laterite_nickel_idw_block_modeling",
+          "source_ids": [
+            "doi:10.54297/minetech-journal.v3i1.569"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../methods-qv2-01/independent_verification.json"
+      ],
+      "next_concrete_outcome": "原生估值和独立结果已验收；新矿区继续分域、按孔/空间分组比较。"
+    },
+    {
+      "id": "W15",
+      "workflow": "普通克里金及克里金方差",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_18_ordinary_kriging_estimation"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_18_ordinary_kriging_estimation",
+          "source_ids": [
+            "src_04_xialei_mn_3d_surpac",
+            "src_05_meiling_hongshi_cu_surpac",
+            "src_17_csdn_data_to_jorc_resource",
+            "src_18_mjg_teberbie_gold_surpac",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../expert-operator-20261030-01/model050-independent-verification.json"
+      ],
+      "next_concrete_outcome": "64 块、嵌套球状及固定三角旋转已核验；其他协方差族按具体样本接入同一比较流程。"
+    },
+    {
+      "id": "W16",
+      "workflow": "局部变化的动态各向异性",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_geo_19_dynamic_anisotropy_estimation"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_19_dynamic_anisotropy_estimation",
+          "source_ids": [
+            "src_08_3ds_dynamic_anisotropy"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "固定旋转已通过；另做逐位置方位变化的弯曲矿体，核对局部角度属性和估值。"
+    },
+    {
+      "id": "W17",
+      "workflow": "Swath 趋势验证",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_20_model_swath_validation"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_20_model_swath_validation",
+          "source_ids": [
+            "src_12_3ds_swath_plot_validation",
+            "src_17_csdn_data_to_jorc_resource",
+            "src_18_mjg_teberbie_gold_surpac",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "model-reports-independent-verification.json"
+      ],
+      "next_concrete_outcome": "X/Y/Z 原生 swath 与64块、62组合样的独立分箱核对；真实项目继续按域和支持尺度解释趋势。"
+    },
+    {
+      "id": "W18",
+      "workflow": "按孔/空间外层验证",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_21_cross_validation"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_21_cross_validation",
+          "source_ids": [
+            "src_18_mjg_teberbie_gold_surpac",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../grouped-validation-01/independent_verification.json"
+      ],
+      "next_concrete_outcome": "复用分组验证；禁止将同孔随机点切分当独立预测能力。"
+    },
+    {
+      "id": "W19",
+      "workflow": "资源分类属性和专业审查",
+      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "source_task_ids": [
+        "task_geo_22_resource_classification"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_22_resource_classification",
+          "source_ids": [
+            "src_17_csdn_data_to_jorc_resource",
+            "src_19_tarkwa_thesis_surpac"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "软件可写分类属性；分类依据、QAQC 和专业签署由实际项目证据提供，不能从格式合规生成结论。"
+    },
+    {
+      "id": "W20",
+      "workflow": "品位—吨位与边界品位报表",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_23_grade_tonnage_reporting"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_23_grade_tonnage_reporting",
+          "source_ids": [
+            "src_02_surpac2021_whatsnew",
+            "src_03_surpac2022_whatsnew",
+            "src_04_xialei_mn_3d_surpac",
+            "src_16_csdn_full_modeling_resource",
+            "src_17_csdn_data_to_jorc_resource"
+          ]
+        }
+      ],
+      "verification_records": [
+        "model-reports-independent-verification.json"
+      ],
+      "next_concrete_outcome": "原生边界品位表与逐块体积汇总一致；无真实密度，原报告中的 SG=1/零吨位占位值不能用作真实吨位，交付吨位及金属量为空。"
+    },
+    {
+      "id": "W21",
+      "workflow": "新增孔、复测和采掘扣除更新",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_24_model_depletion_updating",
+        "task_mine_17_bench_short_term_block_model"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_24_model_depletion_updating",
+          "source_ids": [
+            "src_01_surpac2020_whatsnew",
+            "src_02_surpac2021_whatsnew",
+            "src_03_surpac2022_whatsnew"
+          ]
+        },
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_17_bench_short_term_block_model",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.54297/minetech-journal.v3i1.569",
+            "10.66411/jer.v41i1.120"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../chat-native-update-01/independent_verification.json"
+      ],
+      "next_concrete_outcome": "新增孔/复测完整链已验收；地表采空扣除和局部全量对照另做专门案例。"
+    },
+    {
+      "id": "W22",
+      "workflow": "通用自动化与项目配方",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_geo_25_tcl_automation_scripting"
+      ],
+      "research_sources": [
+        {
+          "family": "geology-resource",
+          "task_id": "task_geo_25_tcl_automation_scripting",
+          "source_ids": [
+            "src_13_3ds_tcl_scripting_guido",
+            "src_15_csdn_section_interpretation"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../expert-operator-20261030-01/codex-current-c3-independent.json",
+        "../expert-operator-20261030-01/dsh-original-c3-independent.json"
+      ],
+      "next_concrete_outcome": "Agent 已真实组合官方帮助、原生命令/SCL、保存和重开；既有宏的 OS/全局副作用不自动导入。"
+    },
+    {
+      "id": "W23",
+      "workflow": "露天台阶、平盘与排土场几何",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_01_openpit_bench_berm_design",
+        "task_mine_04_waste_dump_stockpile_design",
+        "task_comm_13_openpit_bench_berm_slope_design"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_01_openpit_bench_berm_design",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.33271/nvngu/2026-4/028",
+            "10.54297/minetech-journal.v3i1.569"
+          ]
+        },
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_04_waste_dump_stockpile_design",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "wits:a8794cdb-41b6-49c4-984e-e156350586b3"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_13_openpit_bench_berm_slope_design",
+          "source_ids": [
+            "github:Samabhi8830/Ultimate_pit_design",
+            "github:Swapnilkr2006/Overburden-Volume-Estimation-and-Mine-Planning-using-Surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "pit-independent-verification.json"
+      ],
+      "next_concrete_outcome": "两个 10m 台阶、45 度坡面和 3m 平盘已保存重开；地质分区坡角和最终地表相交另做对照。"
+    },
+    {
+      "id": "W24",
+      "workflow": "运输道路、斜坡道和中心线",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_02_haul_road_ramp_design",
+        "task_mine_06_decline_tunnel_alignment"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_02_haul_road_ramp_design",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "wits:a8794cdb-41b6-49c4-984e-e156350586b3"
+          ]
+        },
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_06_decline_tunnel_alignment",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.55779/ng61554"
+          ]
+        }
+      ],
+      "verification_records": [
+        "road-independent-verification.json"
+      ],
+      "next_concrete_outcome": "原生水平曲线、抛物线纵曲线、纵断面应用和道路轮廓共127点已保存重开；半径、里程、高程及左右5米宽度独立核验。设计标准仍由项目给出。"
+    },
+    {
+      "id": "W25",
+      "workflow": "开采境界、推帮分期与优化接口",
+      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "source_task_ids": [
+        "task_mine_03_final_pit_limits_pushbacks",
+        "task_comm_15_openpit_pushback_sequencing"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_03_final_pit_limits_pushbacks",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.33271/nvngu/2026-4/028",
+            "10.54297/minetech-journal.v3i1.569"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_15_openpit_pushback_sequencing",
+          "source_ids": [
+            "doi:10.31284/j.jemt.2021.v2i1.1725"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "Surpac 负责几何设计和交换；Whittle/MineSched 等优化/排程不是 Surpac 原生求解器。几何分期仍需原生验收。"
+    },
+    {
+      "id": "W26",
+      "workflow": "地表炮孔网几何与数据库",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_05_surface_drill_blast_pattern",
+        "task_comm_08_drill_and_blast_gui"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_05_surface_drill_blast_pattern",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "ISSN:2682-5848"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_08_drill_and_blast_gui",
+          "source_ids": [
+            "github:denismikulich91/geovia_scripts:drill_and_blast_gui.py",
+            "github:denismikulich91/MyMine-SurPy:MyMineFunctions.py"
+          ]
+        }
+      ],
+      "verification_records": [
+        "blast-independent-verification.json"
+      ],
+      "next_concrete_outcome": "合成3×4孔网、12孔24点，孔长10米及直径0.1米已核对；装药/起爆和真实炮孔数据库仍需项目资料及单独验收。"
+    },
+    {
+      "id": "W27",
+      "workflow": "巷道断面拉伸与采场实体",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_07_drive_profile_extrusion",
+        "task_mine_09_lhos_stope_solid_modeling"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_07_drive_profile_extrusion",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.55779/ng61554",
+            "10.56578/atg020201"
+          ]
+        },
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_09_lhos_stope_solid_modeling",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.55779/ng61554",
+            "10.1515/amsc-2015-0037"
+          ]
+        }
+      ],
+      "verification_records": [
+        "drive-independent-verification.json"
+      ],
+      "next_concrete_outcome": "20 个三角形、闭合体积 240m³、表面积 304m² 已核对；不把拉伸几何当采矿方法批准。"
+    },
+    {
+      "id": "W28",
+      "workflow": "采场优化",
+      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "source_task_ids": [
+        "task_mine_08_stope_optimization_mso"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_08_stope_optimization_mso",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.55779/ng61554"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "单列 MSO/相关优化模块与输入要求，先实测当前模块可运行性，再对照给定经济参数。"
+    },
+    {
+      "id": "W29",
+      "workflow": "地下钻环与扇形孔",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_mine_10_underground_ring_blast_design"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_10_underground_ring_blast_design",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.55779/ng61554"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "补做合成环平面、孔向/孔长和输出表；保存与召回环数据库。"
+    },
+    {
+      "id": "W30",
+      "workflow": "测量点导入、分层和格式转换",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_mine_11_survey_control_and_intake",
+        "task_comm_03_total_station_import_layering",
+        "task_comm_18_csv_to_surpac_str_converter"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_11_survey_control_and_intake",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.55779/ng61554"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_03_total_station_import_layering",
+          "source_ids": [
+            "github:albyp/alby-surpac:Macros/import_pickup.tcl",
+            "github:albyp/alby-surpac"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_18_csv_to_surpac_str_converter",
+          "source_ids": [
+            "github:ekorostianto/csvtostr",
+            "github:ekorostianto/csvtostr:csv_to_str_v0.2.1.py"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "已有 XYZ 与 STR 复制；补做 PNEZD 明确映射、测点编码分层和闭合导线平差。"
+    },
+    {
+      "id": "W31",
+      "workflow": "点云地形",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_12_uav_lidar_terrain_dtm",
+        "task_comm_05_uav_pointcloud_to_dtm"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_12_uav_lidar_terrain_dtm",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.1515/amsc-2015-0037"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_05_uav_pointcloud_to_dtm",
+          "source_ids": [
+            "github:albyp/alby-surpac:Macros/drone_to_dtm.tcl",
+            "github:albyp/alby-surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "interop-independent-verification.json"
+      ],
+      "next_concrete_outcome": "真实 XYZ→原生 DTM 两三角形已核对；大型 LAS/LAZ 和缓存目录复制另列实现项。"
+    },
+    {
+      "id": "W32",
+      "workflow": "填挖方、按边界属性与逐台阶体积",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_13_eom_earthworks_dtm_volumes",
+        "task_comm_10_cut_fill_volumetrics_d1_mapping",
+        "task_comm_11_flitch_by_flitch_bench_reporting"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_13_eom_earthworks_dtm_volumes",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.54297/minetech-journal.v3i1.569",
+            "10.66411/jer.v41i1.120"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_10_cut_fill_volumetrics_d1_mapping",
+          "source_ids": [
+            "github:albyp/alby-surpac:Macros/append_d1_cut_fill_vol.tcl",
+            "github:albyp/alby-surpac"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_11_flitch_by_flitch_bench_reporting",
+          "source_ids": [
+            "github:24je0468-lgtm/Mine-Excavation-Volume-Analysis",
+            "github:rabinarayansahoo981-code/Surpac-portfolio"
+          ]
+        }
+      ],
+      "verification_records": [
+        "volume-independent-verification.json"
+      ],
+      "next_concrete_outcome": "200m³ 填挖方及边界 D1–D6 已保存重开；补做混合填/挖、多个边界和分高程结果。"
+    },
+    {
+      "id": "W33",
+      "workflow": "断面法体积",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_14_cross_section_volume_method"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_14_cross_section_volume_method",
+          "source_ids": [
+            "10.32629/btr.v3i6.3210",
+            "10.66411/jer.v41i1.120"
+          ]
+        }
+      ],
+      "verification_records": [
+        "endarea-independent-verification.json",
+        "endarea-boundary-probe.json"
+      ],
+      "next_concrete_outcome": "三角棱柱端面积法100立方米与解析值一致；平顶闭合体端点恰落边界时原生漏端面积，已记录失败。该类输入改用已核验的DTM体积或显式处理端点，不伪造边界。剖面STR的Z是里程。"
+    },
+    {
+      "id": "W34",
+      "workflow": "CMS 空腔和超欠挖",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_mine_15_cms_cavity_laser_solid_reconciliation"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_15_cms_cavity_laser_solid_reconciliation",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.1515/amsc-2015-0037",
+            "10.55779/ng61554"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "先做已知闭合空腔和设计体的差异；设备采集、扫描盲区和噪声过滤需真实来源。"
+    },
+    {
+      "id": "W35",
+      "workflow": "矿石多边形切割",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_18_insitu_dig_limits_delineation",
+        "task_comm_09_short_term_ore_polygon_clipping"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_18_insitu_dig_limits_delineation",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "ISSN:2682-5848"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_09_short_term_ore_polygon_clipping",
+          "source_ids": [
+            "github:albyp/alby-surpac:Macros/Geology/ore_in_bdy.tcl",
+            "github:albyp/alby-surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "polygon-independent-verification.json"
+      ],
+      "next_concrete_outcome": "两10×10方形的相交/外切/并集面积50/50/150平方米，闭合与属性继承守恒，实际另存重开。"
+    },
+    {
+      "id": "W36",
+      "workflow": "爆堆位移数据与边界平移",
+      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "source_task_ids": [
+        "task_mine_19_bmm_blast_movement_translation"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_19_bmm_blast_movement_translation",
+          "source_ids": [
+            "ISSN:2682-5848"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "几何平移已验收；BMM 测量与位移场是外部输入，不从无数据推导真实爆堆运动。"
+    },
+    {
+      "id": "W37",
+      "workflow": "调度和设备系统交接",
+      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "source_task_ids": [
+        "task_mine_20_dispatch_fleet_management_handover"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_20_dispatch_fleet_management_handover",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "wits:a8794cdb-41b6-49c4-984e-e156350586b3",
+            "ISSN:2682-5848"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "交接文件需目标系统 schema 和往返读取；不能把文件导出称为 MineStar/ERP 已接入。"
+    },
+    {
+      "id": "W38",
+      "workflow": "CAD/GIS 与二进制 DTM 交换",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_mine_23_cad_gis_interoperability",
+        "task_comm_19_qgis_to_surpac_str_writer",
+        "task_comm_20_surpac_str_to_qgis_importer",
+        "task_comm_21_dtm_to_skua_binary_converter"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_23_cad_gis_interoperability",
+          "source_ids": [
+            "3DS-GEOVIA-Surpac-Overview",
+            "10.3799/dqkx.2022.291"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_19_qgis_to_surpac_str_writer",
+          "source_ids": [
+            "github:fishzam/string_writer",
+            "github:fishzam/string_writer:string_writer.py"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_20_surpac_str_to_qgis_importer",
+          "source_ids": [
+            "github:basilrabi/string_reader",
+            "github:basilrabi/string_reader:string_importer.py",
+            "github:0xordinaryday/surpac_parser"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_21_dtm_to_skua_binary_converter",
+          "source_ids": [
+            "github:stdonn/DTM2SKUA"
+          ]
+        }
+      ],
+      "verification_records": [
+        "interop-independent-verification.json",
+        "cad-roundtrip-independent-verification.json",
+        "cad-units-independent-verification.json"
+      ],
+      "next_concrete_outcome": "OBJ→DTM及DXF原生往返已核验。DXF新副本按明确依据声明米制，127点XYZ、原线号和D1–D100最终完全一致；GIS及其他目标版本交换仍逐格式验证。"
+    },
+    {
+      "id": "W39",
+      "workflow": "FLAC3D/3DEC 数值分析交接",
+      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "source_task_ids": [
+        "task_mine_24_surpac_to_flac3d_numerical_mesh",
+        "task_comm_17_surpac_to_flac3d_coupling"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_24_surpac_to_flac3d_numerical_mesh",
+          "source_ids": [
+            "10.1515/amsc-2015-0037",
+            "10.56578/atg020201"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_17_surpac_to_flac3d_coupling",
+          "source_ids": [
+            "doi:10.56578/atg020201"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "Surpac 仅负责几何/属性输出；FLAC3D 网格、材料、边界条件和求解是独立系统。"
+    },
+    {
+      "id": "W40",
+      "workflow": "监测数据空间叠加与报警",
+      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "source_task_ids": [
+        "task_mine_25_spatial_hazard_monitoring_overlay"
+      ],
+      "research_sources": [
+        {
+          "family": "mine-survey-delivery",
+          "task_id": "task_mine_25_spatial_hazard_monitoring_overlay",
+          "source_ids": [
+            "10.1515/amsc-2015-0037",
+            "10.56578/atg020201"
+          ]
+        }
+      ],
+      "verification_records": [],
+      "next_concrete_outcome": "测点空间叠加可走绘图接口；持续采集、阈值和报警投递需要外部数据及服务契约。"
+    },
+    {
+      "id": "W41",
+      "workflow": "底板 RL 偏差和 GCP 核对",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_comm_01_floor_rl_deviation",
+        "task_comm_04_drone_gcp_check"
+      ],
+      "research_sources": [
+        {
+          "family": "github-community",
+          "task_id": "task_comm_01_floor_rl_deviation",
+          "source_ids": [
+            "github:albyp/alby-surpac:Macros/floor_rl_deviation.tcl",
+            "github:albyp/alby-surpac"
+          ]
+        },
+        {
+          "family": "github-community",
+          "task_id": "task_comm_04_drone_gcp_check",
+          "source_ids": [
+            "github:albyp/alby-surpac:Macros/gcp_check.tcl",
+            "github:albyp/alby-surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "gcp-independent-verification.json"
+      ],
+      "next_concrete_outcome": "原生STR MATHS对6个明确基准点生成有符号/绝对高程差及超差标记；3点超出0.2米，XYZ和其他D1–D100保留，实际保存重开。真值由项目提供。"
+    },
+    {
+      "id": "W42",
+      "workflow": "每日地形和等高线更新",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_comm_02_daily_pit_contours_update"
+      ],
+      "research_sources": [
+        {
+          "family": "github-community",
+          "task_id": "task_comm_02_daily_pit_contours_update",
+          "source_ids": [
+            "github:albyp/alby-surpac:Macros/currentpit_contours.tcl",
+            "github:albyp/alby-surpac"
+          ]
+        }
+      ],
+      "verification_records": [
+        "../expert-operator-20261030-01/dtm050-independent-verification.json"
+      ],
+      "next_concrete_outcome": "原生地形/等高线已验收；toe/crest 识别另需测点编码规则。"
+    },
+    {
+      "id": "W43",
+      "workflow": "多期最低开挖面",
+      "status": "ROUTE_READY",
+      "source_task_ids": [
+        "task_comm_06_multiepoch_lowest_elev_dem"
+      ],
+      "research_sources": [
+        {
+          "family": "github-community",
+          "task_id": "task_comm_06_multiepoch_lowest_elev_dem",
+          "source_ids": [
+            "github:sptx64/GRADE-mining-lowest-elev",
+            "github:sptx64/GRADE-mining-lowest-elev:functions.py"
+          ]
+        }
+      ],
+      "verification_records": [
+        "minimum-surface-probe.json"
+      ],
+      "next_concrete_outcome": "两解析平面原生Lower返回0，但边界变为9.8×9.8米且高程偏差约0.02米，未通过；保留失败，需查清交线/边界处理或改用有明确分区的DTM Maths。"
+    },
+    {
+      "id": "W44",
+      "workflow": "闭合边界内炮区号赋值",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_comm_07_blasthole_shot_tagging_scl"
+      ],
+      "research_sources": [
+        {
+          "family": "github-community",
+          "task_id": "task_comm_07_blasthole_shot_tagging_scl",
+          "source_ids": [
+            "github:0xordinaryday/surpac_thing:shot_numbers.tcl",
+            "github:0xordinaryday/surpac_thing"
+          ]
+        }
+      ],
+      "verification_records": [
+        "boundary-independent-verification.json"
+      ],
+      "next_concrete_outcome": "SclInside 的内/外/边界 1/0/-1 已核对；仅内部点 D1 改写，其余描述至 D100 保留。"
+    },
+    {
+      "id": "W45",
+      "workflow": "块体分区与数学赋值",
+      "status": "ACCEPTED_COMPARABLE",
+      "source_task_ids": [
+        "task_comm_12_geotech_slope_sector_block_maths"
+      ],
+      "research_sources": [
+        {
+          "family": "github-community",
+          "task_id": "task_comm_12_geotech_slope_sector_block_maths",
+          "source_ids": [
+            "github:Agosti92/OptimalZones_Assign:optimal_zones.m",
+            "github:Agosti92/OptimalZones_Assign:test.tcl"
+          ]
+        }
+      ],
+      "verification_records": [
+        "block-maths-independent-verification.json",
+        "reblock-independent-verification.json"
+      ],
+      "next_concrete_outcome": "块数学 grade×2、X分区32/32块、单元体积均核对；64个10米块重分为8个20米块，总量和体积加权品位一致。"
+    }
+  ]
+}

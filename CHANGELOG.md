@@ -1,4 +1,52 @@
+## 0.5.0 candidate.4 — native workflow composition
 
+- 原生段选择增加明确的窗口坐标用法；真实菜单重编号、保存和重开核验通过。
+- 根据已安装官方DAE教程支持局部方位属性，并兼容表单级动作声明；64块动态普通克里金和独立品位、方差核对通过。
+
+- Return directly usable forward-slash native paths; find exact installed command examples without a special query prefix.
+- Confirm private Java component focus before text entry so linked native file fields commit correctly.
+- Discover named forms and exact help-linked commands; preserve native checkbox machine values, nullable choices, ranges and repeating tables.
+- Separate native snap-mode and digitise events so supplied three-dimensional coordinates retain their Z value.
+- Preserve an empty first description when writing STR files.
+- Restore D1–D100 from an exact source object after CAD roundtrips, with ordered identity and coordinate checks before preview/apply.
+- Inspect DXF units and declare sourced units in a new ASCII DXF2000+ copy without scaling coordinates. Keep the raw export unchanged.
+- Support selected compound data dependencies, including copied local Access ACCDB databases and DSPC caches.
+- Observe actual vendor ServiceController modal dialogs on the owned private desktop; require fresh layout and process identity for actions.
+- Exercise roads, block maths/reblocking/subblocks, swath, grade-volume reports, blast grids, polygon booleans and end-area volumes in real Surpac. Record the Dynamic Shells runtime failure and end-area endpoint case explicitly.
+
+## 0.5.0 candidate.3 — window vision and report readback
+
+- Reduce in-place updates to changed-file rollback backups; preserve unchanged running Python files and remove partial new files on rollback.
+- Verify generic SCL editing, saved-file reopen and all point attributes from the original Codex desktop chat.
+
+- Read an owned private Surpac frame or dialog as an actual PNG through PrintWindow, without capturing the host desktop or activating a window.
+- Read hash-bound native text reports directly through MCP, with explicit UTF-8, legacy Chinese and UTF-16 encoding and character pagination.
+- Exercise native experimental variograms, model creation, actual model-report controls, saving and file recall with normal Chinese startup settings.
+- Keep raw semivariance units separate from Normalised model parameters; preserve native file-format differences during readback.
+- Stage saved EVG/VGM files by hash, recall them in a fresh native session, return the actual model window, then exit the module before geometry save/reopen.
+- Preserve process creation times as exact strings across the MCP image transport.
+- Recover an interrupted read lock only after its owned native process generation has exited; preserve uncertain and write operations, with no replay.
+- Explain deferred tool discovery and native module handoff to the Agent.
+- Return the native STR Y/X/Z record convention explicitly; use named XYZ for reports and preserve source-dependent units.
+
+## 0.5.0 candidate.2 — legacy forms and native statistics
+
+- Encode declared legacy GUIDO checkboxes as Y/N; leave ordinary numeric fields unchanged.
+- Accept exact table layouts from the installed form or its pinned official recording.
+- Return an explicit window choice when several Surpac frames are open.
+- Include unfamiliar native output formats in the owned work-directory inventory.
+- Verify native experimental variogram calculations and a changed-data/save/recall/resave round trip, with independent numeric and byte checks.
+- Verify an Agent-driven CREATE DTM task against saved native topology, vertex attributes and independent areas.
+
+## 0.5.0 candidate.1 — compose native operations
+
+- Add `surpac_scl_call`: documented, source-bound object API programs with per-program refs, expected identities and partial error receipts.
+- Drive native point edits, 3D point dragging, triangle selection/deletion and window operations using coordinate tables; keep the host cursor free.
+- Search installed Tcl tutorial examples without executing them. Report malformed examples while keeping intact results usable.
+- Stage local Access DDB/MDB copies with explicit source encoding and relocated copied headers.
+- Extend native estimation to three-angle anisotropy and nested spherical structures. Record equal-distance informing ambiguity in independent validation.
+- Add semantic standard Win32 modal controls and inventory native model/database/report outputs.
+- Preserve existing sources, scientific unknowns and previous accepted evidence. The connected chat reports its own loaded build.
 ## 0.4.10 — native view editing
 
 - Address vertices in an object-bound native orthographic capture; retain overlapping depth candidates.
@@ -27,12 +75,3 @@
 安装与打包过程对 Windows 临时目录共享冲突作短时重试；目标目录已被其他进程创建或错误持续时，保留错误并停止。
 
 0.4.8 的原生剖面流程支持准备孔号、已有化验／岩性柱和区间来源表，生成 DWF、PNG 与 STR，再由新进程召回并核对。原生函数支持表格参数、重复表单和后续表单接续。
-## 0.5.0 candidate — compose native operations
-
-- Add `surpac_scl_call`: documented, source-bound object API programs with per-program refs, expected identities and partial error receipts.
-- Drive native point edits, 3D point dragging, triangle selection/deletion and window operations using coordinate tables; keep the host cursor free.
-- Search installed Tcl tutorial examples without executing them. Report malformed examples while keeping intact results usable.
-- Stage local Access DDB/MDB copies with explicit source encoding and relocated copied headers.
-- Extend native estimation to three-angle anisotropy and nested spherical structures. Record equal-distance informing ambiguity in independent validation.
-- Add semantic standard Win32 modal controls and inventory native model/database/report outputs.
-- Preserve existing sources, scientific unknowns and previous accepted evidence. The connected chat reports its own loaded build.

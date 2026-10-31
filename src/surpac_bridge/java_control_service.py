@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import base64
 import json
 from pathlib import Path
 import subprocess
@@ -39,10 +40,53 @@ class JavaControlService(GuiService):
         if not str(launch.get("execution_desktop", "")).startswith("SurpacNative_"):
             raise ValueError("Native semantic controls require an owned private-desktop copy; no user-window or physical-input fallback")
         action = operation
-        if action not in ("windows", "observe", "invoke", "set_text", "select", "prepare"):
+        if action not in ("windows", "observe", "invoke", "set_text", "select", "prepare", "capture", "close_window", "cancel_interaction"):
             raise ValueError("Only semantic observe, invoke, set_text and select are available; no mouse, keyboard or focus actions")
         result = self.semantic_runner({"session_id": session_id, "action": action, **arguments})
         return result["windows"] if operation == "windows" else result
+
+    def capture(self, session_id, window_id):
+        """Read one explicit owned window without acquiring or changing a native lease."""
+        from .image_artifacts import MAX_FILE_BYTES, read_png
+        if type(window_id) is not int or window_id <= 0:
+            raise ValueError("Use one exact current owned window_id")
+        with self._serial(session_id):
+            try:
+                raw = self._call(session_id, "capture", window_id=window_id)
+            except subprocess.TimeoutExpired as error:
+                raise RuntimeError("Owned window capture timed out; no host-input fallback was used") from error
+            if raw.get("window_id") != window_id or raw.get("window", {}).get("window_id") != window_id:
+                raise ValueError("Capture did not return the requested owned window")
+            encoded = raw.get("png_base64")
+            if not isinstance(encoded, str) or len(encoded) > 4 * MAX_FILE_BYTES // 3 + 8:
+                raise ValueError("Invalid or oversized window PNG transport")
+            try:
+                pixels = base64.b64decode(encoded, validate=True)
+            except ValueError as error:
+                raise ValueError("Invalid window PNG transport") from error
+            directory = self._directory(session_id) / "snapshots"
+            if not directory.resolve().is_relative_to(self._directory(session_id).resolve()):
+                raise ValueError("Window snapshot directory escaped its session boundary")
+            directory.mkdir(exist_ok=True)
+            identifier = uuid4().hex
+            path = directory / (identifier + ".png")
+            with path.open("xb") as stream:
+                stream.write(pixels)
+            artifact = path.relative_to(self.root).as_posix()
+            try:
+                metadata, _ = read_png(self.root, artifact, hashlib.sha256(pixels).hexdigest())
+            except (ValueError, OSError):
+                path.unlink(missing_ok=True)
+                raise
+            result = dict(schema="surpac-owned-window-capture/v1", capture_id=identifier,
+                session_id=session_id, captured_at=self.clock(), window=raw["window"],
+                source_identity={"pid": raw.get("pid"), "start_time": str(raw.get("process_start_time"))},
+                image=metadata, physical_input_sent=False, input_desktop_switch_sent=False,
+                foreground_forced=False, native_geometry_read=False,
+                scope="WINDOW_PIXELS_NOT_ACTIONABLE_CONTROL_OBSERVATION",
+                renderer="PrintWindow; canvas rendering depends on the native window")
+            write_json(directory / (identifier + ".json"), result)
+            return result
 
     def _semantic_helper(self, request):
         directory = self._directory(request["session_id"]) / "requests"
@@ -69,6 +113,10 @@ class JavaControlService(GuiService):
         with self._serial(session_id):
             self._lease(session_id)
             raw = self._call(session_id, "observe", **({"window_id": window_id} if window_id else {}))
+            if raw.get("state") == "WINDOW_SELECTION_REQUIRED":
+                return dict(session_id=session_id, state="WINDOW_SELECTION_REQUIRED", windows=raw["windows"],
+                            physical_input_sent=False, input_desktop_switch_sent=False,
+                            next_action="Choose the intended window_id, call surpac_controls_observe again, then use its observation_id for actions or lease release.")
             identifier = uuid4().hex
             nodes = []
             for node in raw.get("nodes", []):
@@ -114,8 +162,14 @@ class JavaControlService(GuiService):
             if len(matched) != 1:
                 raise ValueError("Select an exact node_id from the current observation")
             target = matched[0]
-            if operation not in ("invoke", "set_text", "select") or (operation == "set_text" and not isinstance(text, str)) or (operation != "set_text" and text is not None):
+            if operation not in ("invoke", "set_text", "select", "close_window", "cancel_interaction") or (operation == "set_text" and not isinstance(text, str)) or (operation != "set_text" and text is not None):
                 raise ValueError("Use invoke, literal set_text or an observed selection; no coordinates, keys or scripts")
+            if operation in {"close_window", "cancel_interaction"} and (target["path"] or target["role"] not in {"frame", "dialog"}):
+                raise ValueError("Close/cancel requires an observed root frame or dialog")
+            if operation == "cancel_interaction":
+                from .native_functions import pending_function
+                if not pending_function(self.root, session_id):
+                    raise ValueError("Cancel is available only while this owned session has a pending native function")
             if action_name is not None and (operation != "invoke" or action_name not in SUPPORTED_ACTIONS
                                             or action_name not in target.get("action_names", [])):
                 raise ValueError("Use a supported action_name advertised by this observed control")
@@ -144,6 +198,23 @@ class JavaControlService(GuiService):
                 receipt = self._call(session_id, operation, **arguments)
                 record.update(state="SUCCEEDED" if receipt.get("api_returned") is True else "FAILED", receipt=receipt,
                               next_action="Observe the real outcome before another action. End the lease before native object readback/save/reopen.")
+                if operation == "set_text" and receipt.get("text_readback_exact") is False:
+                    record.update(state="VALUE_REVIEW_REQUIRED", next_action=(
+                        "Native input was acknowledged, but its actual text differs from the request. "
+                        "Compare receipt.requested_text with receipt.after (for example native case normalization). "
+                        "Do not resend blindly or assume the requested value was accepted exactly."))
+                if receipt.get("close_requested"):
+                    record.update(state="CLOSE_REQUESTED", next_action=(
+                        "Normal close was queued, not confirmed. Reconcile get_launch for this original run_id. "
+                        "If still active, observe native save/confirmation dialogs; no prompt was accepted. "
+                        "After the exact process exits, reconcile pending function IDs and end the owned control lease without observation_id. "
+                        "Saved artifacts remain; this operation never force-kills a process."))
+                elif receipt.get("cancel_requested"):
+                    record.update(state="CANCEL_REQUESTED", next_action=(
+                        "One fixed Escape pair was posted only to the observed private window's existing focus. "
+                        "Reconcile the original native function with function_get, then observe idle and end controls. "
+                        "Cancel can retain edits already made; read native objects and save/reopen before judging the result. "
+                        "Delivery alone does not establish completion; do not repeat this action blindly."))
             except Exception as error:
                 record.update(state="UNKNOWN", error=str(error),
                               next_action="Do not resend. Observe this owned Surpac session and reconcile this same command_id; native side effects may already have occurred.")
@@ -156,14 +227,23 @@ class JavaControlService(GuiService):
         return json.loads((self._directory(session_id) / "commands" / (command_id + ".json")).read_text(encoding="utf8"))
 
     def end(self, session_id, observation_id=None):
+        windows = []
         if observation_id:
             _, value = self._observation(session_id, observation_id)
+            windows = value["raw"].get("windows", [])
             if any(w.get("class") in {"SunAwtDialog", "SunAwtWindow"} for w in value["raw"].get("windows", [])):
                 raise ValueError("An owned Java dialog is still open. Finish or cancel it, then observe the idle state before releasing native tools")
             from .native_functions import pending_function
             if pending_function(self.root, session_id):
                 raise ValueError("A native function is still pending. Reconcile its original command before releasing native tools")
-        return super().end(session_id, observation_id)
+        result = super().end(session_id, observation_id)
+        result["native_windows_after_end"] = windows
+        result["native_module_context_requires_review"] = len(windows) > 1
+        if len(windows) > 1:
+            result["next_action"] = ("The control lease ended, but multiple native frames remain open. "
+                "Use installed help to finish/exit the non-graphics module before geometry read/save; "
+                "ending controls does not switch the native module context. Then read fresh objects/digests.")
+        return result
 
     def get_launch(self, run_id):
         if not run_id or len(run_id) > 80 or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in run_id):

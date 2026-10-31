@@ -1,0 +1,68 @@
+[
+  {
+    "string_id": 11,
+    "segment_index": 0,
+    "point_index": 0,
+    "x": 1000,
+    "y": 2000,
+    "z": 100,
+    "d1": "A",
+    "d2": "SRC_1",
+    "d100": "LAST_1"
+  },
+  {
+    "string_id": 11,
+    "segment_index": 0,
+    "point_index": 1,
+    "x": 1010,
+    "y": 2000,
+    "z": 101,
+    "d1": "B",
+    "d2": "SRC_2",
+    "d100": "LAST_2"
+  },
+  {
+    "string_id": 11,
+    "segment_index": 0,
+    "point_index": 2,
+    "x": 1020,
+    "y": 2010,
+    "z": 105,
+    "d1": "C",
+    "d2": "SRC_3",
+    "d100": "LAST_3"
+  },
+  {
+    "string_id": 31,
+    "segment_index": 0,
+    "point_index": 0,
+    "x": 1002,
+    "y": 2015,
+    "z": 99,
+    "d1": "",
+    "d2": "SRC_4",
+    "d100": "LAST_4"
+  },
+  {
+    "string_id": 31,
+    "segment_index": 0,
+    "point_index": 1,
+    "x": 1012,
+    "y": 2015,
+    "z": 104,
+    "d1": "E",
+    "d2": "SRC_5",
+    "d100": "LAST_5"
+  },
+  {
+    "string_id": 31,
+    "segment_index": 0,
+    "point_index": 2,
+    "x": 1022,
+    "y": 2025,
+    "z": 111,
+    "d1": "F",
+    "d2": "SRC_6",
+    "d100": "LAST_6"
+  }
+]

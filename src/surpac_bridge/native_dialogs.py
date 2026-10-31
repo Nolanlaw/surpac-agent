@@ -1,7 +1,8 @@
 """Real project-owned native Win32 modal dialog observation and semantic response.
 
 Coordinates with existing GUI/Java channels without mouse, keyboard, or focus hijacking.
-Only operates on standard #32770 dialogs of the exact verified owned Surpac process on its private desktop.
+Only operates on standard #32770 dialogs of the verified owned Surpac process
+and its exact vendor ServiceController child on the same private desktop.
 """
 from __future__ import annotations
 
@@ -20,6 +21,57 @@ from .session import _process_identity
 
 
 WC_DIALOG = "#32770"
+
+
+def _process_relations():
+    """Read PID/parent pairs only; no command lines, memory reads or injection."""
+    class Entry(C.Structure):
+        _fields_ = [("dwSize", W.DWORD), ("cntUsage", W.DWORD),
+            ("th32ProcessID", W.DWORD), ("th32DefaultHeapID", C.c_size_t),
+            ("th32ModuleID", W.DWORD), ("cntThreads", W.DWORD),
+            ("th32ParentProcessID", W.DWORD), ("pcPriClassBase", W.LONG),
+            ("dwFlags", W.DWORD), ("szExeFile", W.WCHAR * 260)]
+    kernel = C.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.argtypes, kernel.CreateToolhelp32Snapshot.restype = [W.DWORD, W.DWORD], W.HANDLE
+    kernel.Process32FirstW.argtypes, kernel.Process32FirstW.restype = [W.HANDLE, C.POINTER(Entry)], W.BOOL
+    kernel.Process32NextW.argtypes, kernel.Process32NextW.restype = [W.HANDLE, C.POINTER(Entry)], W.BOOL
+    kernel.CloseHandle.argtypes = [W.HANDLE]
+    handle = kernel.CreateToolhelp32Snapshot(2, 0)
+    if handle == C.c_void_p(-1).value:
+        raise C.WinError(C.get_last_error())
+    try:
+        entry, result = Entry(), []
+        entry.dwSize = C.sizeof(entry)
+        if not kernel.Process32FirstW(handle, C.byref(entry)):
+            raise C.WinError(C.get_last_error())
+        while True:
+            result.append((int(entry.th32ProcessID), int(entry.th32ParentProcessID)))
+            if not kernel.Process32NextW(handle, C.byref(entry)):
+                if C.get_last_error() != 18:  # ERROR_NO_MORE_FILES
+                    raise C.WinError(C.get_last_error())
+                return result
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def trusted_module_children(identity, *, records=None, probe=None):
+    """Only the vendor's exact direct child joins this owned dialog scope.
+
+    The window must separately be on the verified private desktop. A parent PID
+    alone is insufficient: verify image path and creation time against the live
+    root generation. No arbitrary descendants or caller-selected process IDs.
+    """
+    expected = Path(identity["executable"]).parent / "ServiceController" / "ServiceController.exe"
+    expected = os.path.normcase(os.path.realpath(expected))
+    result = {}
+    for pid, parent in _process_relations() if records is None else records:
+        if parent != identity["pid"]:
+            continue
+        actual = (probe or _process_identity)(pid)
+        if (actual and actual[0] == pid and int(actual[1]) >= int(identity["start_time"])
+                and os.path.normcase(os.path.realpath(actual[2])) == expected):
+            result[pid] = actual
+    return result
 
 # Win32 Window Styles & Metrics
 GWL_STYLE = -16
@@ -92,6 +144,8 @@ def dialog_digest(dialog_info: dict, controls: list[dict]) -> str:
     """Compute a deterministic hash of the dialog layout and control structure."""
     basis = [
         dialog_info.get("hwnd"),
+        dialog_info.get("pid"),
+        dialog_info.get("process_start_time"),
         dialog_info.get("title", ""),
         dialog_info.get("class_name", ""),
         [
@@ -118,6 +172,9 @@ class DialogBackend:
 
     def get_desktop_windows(self) -> list[dict]:
         raise NotImplementedError
+
+    def owns_pid(self, pid) -> bool:
+        return self.pid is None or pid is None or pid == self.pid
 
     def get_main_window(self) -> dict | None:
         windows = self.get_desktop_windows()
@@ -171,6 +228,7 @@ class Win32DialogBackend(DialogBackend):
         self.launch = launch
         self.start_time = identity["start_time"]
         self.desktop_name = launch["execution_desktop"]
+        self.module_identities = trusted_module_children(identity)
 
         # Reuse JabClient without Java accessibility to verify private desktop isolation and setup USER32
         self.client = JabClient(identity, launch, load_accessibility=False)
@@ -216,7 +274,7 @@ class Win32DialogBackend(DialogBackend):
         def collect(hwnd, unused):
             pid = W.DWORD()
             self.u.GetWindowThreadProcessId(hwnd, C.byref(pid))
-            if pid.value != self.pid or not self.u.IsWindowVisible(hwnd):
+            if not self.owns_pid(pid.value) or not self.u.IsWindowVisible(hwnd):
                 return True
             cls, title = C.create_unicode_buffer(128), C.create_unicode_buffer(1024)
             self.u.GetClassNameW(hwnd, cls, len(cls))
@@ -229,6 +287,8 @@ class Win32DialogBackend(DialogBackend):
             found.append({
                 "hwnd": int(hwnd),
                 "pid": int(pid.value),
+                "process_start_time": str(self.start_time if pid.value == self.pid else self.module_identities[pid.value][1]),
+                "process_scope": "OWNED_SURPAC" if pid.value == self.pid else "VERIFIED_VENDOR_DIRECT_CHILD",
                 "title": title.value,
                 "class_name": cls.value,
                 "style": int(style),
@@ -243,8 +303,15 @@ class Win32DialogBackend(DialogBackend):
             raise C.WinError(C.get_last_error())
         return found
 
+    def owns_pid(self, pid) -> bool:
+        return pid == self.pid or pid in self.module_identities
+
     def get_child_controls(self, dialog_hwnd: int, limit: int = 50) -> list[dict]:
         controls: list[dict] = []
+        dialog_pid = W.DWORD()
+        self.u.GetWindowThreadProcessId(dialog_hwnd, C.byref(dialog_pid))
+        if not self.owns_pid(dialog_pid.value):
+            raise ValueError("Dialog no longer belongs to the exact owned process or verified vendor child")
 
         @self._child_callback_type
         def collect_child(hwnd, unused):
@@ -252,7 +319,7 @@ class Win32DialogBackend(DialogBackend):
                 return False
             pid = W.DWORD()
             self.u.GetWindowThreadProcessId(hwnd, C.byref(pid))
-            if pid.value != self.pid:
+            if pid.value != dialog_pid.value:
                 return True
             if not self.u.IsChild(dialog_hwnd, hwnd) and self.u.GetParent(hwnd) != dialog_hwnd:
                 return True
@@ -341,6 +408,20 @@ class Win32DialogBackend(DialogBackend):
         method: str = "BM_CLICK",
         timeout_ms: int = 3000,
     ) -> dict:
+        actual = _process_identity(self.pid)
+        if (not actual or actual[0] != self.pid
+                or int(actual[1]) != int(self.identity["start_time"])
+                or os.path.normcase(os.path.realpath(actual[2])) !=
+                   os.path.normcase(os.path.realpath(self.identity["executable"]))):
+            raise ValueError("Owned Surpac generation changed before dialog input")
+        dialog_pid, button_pid = W.DWORD(), W.DWORD()
+        self.u.GetWindowThreadProcessId(dialog_hwnd, C.byref(dialog_pid))
+        self.u.GetWindowThreadProcessId(button_hwnd, C.byref(button_pid))
+        if (not self.owns_pid(dialog_pid.value) or button_pid.value != dialog_pid.value
+                or not self.u.IsChild(dialog_hwnd, button_hwnd)):
+            raise ValueError("Dialog/button ownership changed before input")
+        if dialog_pid.value != self.pid and _process_identity(dialog_pid.value) != self.module_identities.get(dialog_pid.value):
+            raise ValueError("Vendor module generation changed before dialog input")
         res = C.c_size_t()
         if method == "BM_CLICK":
             ok = self.u.SendMessageTimeoutW(
@@ -387,8 +468,7 @@ def execute(root: Path, request: dict, backend: DialogBackend | None = None) -> 
         backend = Win32DialogBackend(binding["identity"], launch)
 
     windows = backend.get_desktop_windows()
-    if backend.pid is not None:
-        windows = [w for w in windows if w.get("pid") is None or w.get("pid") == backend.pid]
+    windows = [w for w in windows if backend.owns_pid(w.get("pid"))]
     dialogs = [w for w in windows if w["class_name"] == WC_DIALOG]
     main_disabled, main_hwnd = backend.is_main_window_disabled()
 
@@ -455,7 +535,7 @@ def execute(root: Path, request: dict, backend: DialogBackend | None = None) -> 
             "layout_digest": digest,
             "main_window_disabled": main_disabled,
             "main_window_hwnd": main_hwnd,
-            "next_action": "Choose an enabled button by control_id and call act with this observation_id",
+            "next_action": "Choose an enabled button by control_id and call act with this layout_digest as expected_layout_digest",
         }
 
     elif action == "act":
@@ -490,7 +570,13 @@ def execute(root: Path, request: dict, backend: DialogBackend | None = None) -> 
 
         current_controls = backend.get_child_controls(dialog_hwnd, limit=200)
         current_digest = dialog_digest(target_dialog, current_controls)
-        if expected_digest and current_digest != expected_digest:
+        if not isinstance(expected_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_digest):
+            return {
+                "ok": False,
+                "state": "REFUSED_BEFORE_INPUT",
+                "reason": "Use the exact 64-character expected_layout_digest returned by observe",
+            }
+        if current_digest != expected_digest:
             return {
                 "ok": False,
                 "state": "REFUSED_BEFORE_INPUT",

@@ -324,13 +324,22 @@ class NativeDialogsTest(unittest.TestCase):
             "control_id": 1,
             "dialog_hwnd": self.dialog_hwnd,
             "button_hwnd": 2003,
-            "expected_layout_digest": "stale_hash_value_that_does_not_match",
+            "expected_layout_digest": "0" * 64,
         }
         result = execute(self.root, request, backend=self.backend)
         self.assertFalse(result["ok"])
         self.assertEqual(result["state"], "REFUSED_BEFORE_INPUT")
         self.assertIn("controls changed", result["reason"])
         self.assertEqual(len(self.backend.sent_actions), 0)
+
+    def test_act_requires_observed_layout_digest(self):
+        for value in (None, "", "not-a-sha256"):
+            request = dict(action="act", session_id="test-session", control_id=1,
+                           dialog_hwnd=self.dialog_hwnd, expected_layout_digest=value)
+            result = execute(self.root, request, backend=self.backend)
+            self.assertEqual(result["state"], "REFUSED_BEFORE_INPUT")
+            self.assertIn("expected_layout_digest", result["reason"])
+        self.assertEqual(self.backend.sent_actions, [])
 
     def test_act_refuses_disabled_button(self):
         # Disable OK button

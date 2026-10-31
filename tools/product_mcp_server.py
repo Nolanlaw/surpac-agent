@@ -22,6 +22,8 @@ from surpac_bridge import PRODUCT_VERSION, PRODUCT_BUILD
 from surpac_bridge.execution_environment import require_isolated_gui
 
 INSTRUCTIONS="""Use these tools from the user's existing chat. No Companion panel is required.
+For unfamiliar work compose installed help, literal native forms/tables, generic SCL and observed semantic controls. Read docs/NATIVE_WORKFLOWS.md for tested road, block, polygon and CAD workflows; no per-task recorded macro is required. The runtime registry is discovery metadata, not a list of completed jobs. A normalized control value returns VALUE_REVIEW_REQUIRED: compare requested/actual values before Apply.
+CAD exports may contain incorrect default INSUNITS despite correct XYZ. Inspect surpac_get_artifact_info; establish actual coordinate units from source evidence. surpac_session_stage_inputs can declare dxf_coordinate_unit plus dxf_unit_evidence in a NEW copied ASCII DXF2000+ header without scaling XYZ or changing the raw export. Reimport and verify geometry. CAD can renumber strings and lose descriptions: reconcile IDs using actual CAD layer labels, then preview operation=restore_descriptions from a fresh same-session source ObjectRef. It requires exact ordered IDs/point counts and XYZ within0.001 project units, copies only D1-D100 and retains target XYZ. Never use nearest-neighbour guessing. Apply/save/reopen and independently compare all original attributes. End-area section STR uses X=world easting, Y=world elevation, Z=section chainage; it is not a world-XYZ surface. Inspect endpoint areas: the native flat closed-boundary test undercounted volume. Unknown density leaves tonnes/metal null even when a raw native report substitutes SG=1 or zero.
 First inspect capabilities relevant to the request. Stage explicitly selected external input files with surpac_stage_inputs; preserve originals. Use returned project-relative paths, inspect CSV/XLSX fields, unit/dip/north conventions and source evidence. Never infer missing density, QAQC, lab IDs, survey, geology or assay units. Unknown means unknown.
 For an external DTM with its same-named STR, use surpac_stage_mesh_pair to copy both together while preserving their filenames. For an existing project artifact, use surpac_get_artifact_info to obtain its SHA256 and paired STR fingerprint without a shell. Neither step by itself proves native geometry validity.
 When reporting a three-dimensional separation calculated from two XYZ coordinates in the same Cartesian basis, use surpac_measure_xyz or another deterministic calculation; do not estimate by mental arithmetic. For a delivered measurement report, use surpac_report_measurement, then surpac_verify_measurement_report with its original input_sha256, and deliver the verified artifact or its exact report_text. The saved Markdown, calculation JSON and receipt are checked against deterministic recomputation, so unknown units and axis directions cannot be rewritten in an accepted report. Do not replace this artifact with model-written numerical prose. Report project units unless a source establishes the physical unit. Do not describe a negative X change as west or a positive Z change as up without a sourced axis convention. Do not use this Euclidean calculation as a geographic distance or if the coordinate bases differ. This verification does not validate arbitrary surrounding chat text or the provenance of caller-supplied coordinates.
@@ -86,6 +88,19 @@ def artifact_info(params: ArtifactInfoInput, root: Path=ROOT):
         return dict(artifact=file.relative_to(root).as_posix(),sha256=checksum,size_bytes=after.st_size)
     result=metadata(path)
     result.update(scope='PROJECT_ARTIFACT',geometry_or_geological_validity_verified=False)
+    if path.suffix.lower()=='.dxf':
+        from surpac_bridge.dxf_units import inspect_dxf_units, MAX_DXF_SIZE
+        if result['size_bytes'] <= MAX_DXF_SIZE:
+            raw=path.read_bytes()
+            if hashlib.sha256(raw).hexdigest()!=result['sha256']:
+                raise ValueError('DXF changed during metadata inspection; inspect the new artifact')
+            try:
+                result['dxf_unit_metadata']=dict(inspect_dxf_units(raw),
+                    unit_source='DXF_HEADER_ONLY',actual_coordinate_unit_confirmed=False)
+            except ValueError as exc:
+                result['dxf_unit_metadata']=dict(state='NOT_INSPECTED',reason=str(exc))
+        else:
+            result['dxf_unit_metadata']=dict(state='NOT_INSPECTED',reason='Metadata inspection is limited to32MiB ASCII DXF')
     if path.suffix.lower()=='.dtm':
         companion=path.with_suffix('.str')
         if companion.is_file():
@@ -197,14 +212,21 @@ async def capabilities() -> dict:
         tool_arguments='Tools with a params argument require exactly one params object. Use the advertised input schema; do not guess file_path or edit adapter source.',
         open_copy_example={'params':{'run_id':'a-fresh-launch-id','artifact':'runs/input-batches/your-batch/your-file.str'}},
         string_description_support='D1-D100, documented total512-character description limit; original bytes retained and nonempty fields checked. Never strip fields to bypass a refusal.',
+        coordinate_conventions=dict(public_named_coordinates='XYZ', native_ascii_str_record_prefix=['string_id','y','x','z'],
+            report_coordinates='Use named x/y/z from native readback. A raw STR row is Y,X,Z; do not label its numeric order as XYZ.',
+            physical_units_and_axis_directions='Require the actual task source; not implied by numeric values or STR column order'),
         supported=['object_bound_view_vertex_addressing','constrained_view_point_and_segment_edits','native_3d_viewport_inline_png','snapshot_bound_native_mesh_ray_queries','orthographic_snapshot_pixel_mesh_candidates','project_artifact_fingerprints','paired_dtm_str_input_copy','source_hash_bound_image_artifact_readback','installed_official_help_retrieval','java_semantic_window_controls','observed_combo_list_and_popup_selection','source_bound_native_form_discovery_and_interactive_open','source_bound_native_parameter_tables','ordered_repeated_native_forms','explicit_native_parameter_apply','installed_english_and_chinese_command_registry_discovery','native_geometry_query_by_identity_proximity_bounds_and_description','native_view_presets_and_explicit_camera_frame','input_copy_csv_xlsx_str_stl','drillhole_qc_normalization','native_session_and_interpretation','native_point_polyline_drawing','segment_translation_rotation_reversal','vertex_insertion_removal','typed_finite_composition','closed_single_body_or_contact_hypothesis','native_database_desurvey_solids_block_model','idw','spherical_ordinary_kriging','axis_aligned_anisotropy','grouped_fixed_parameter_validation','sample_cap_sensitivity','new_holes_and_explicit_reassay_profile_version','source_bound_version_comparison_and_exact_cell_deltas','source_bound_native_section_and_dwf','native_xy_terrain_dtm_breaklines_and_contours','source_bound_cutoff_block_reports','explicit_per_cell_density_engineering_reports'],
         expert_native_protocol=dict(scl_tool='surpac_scl_call',prewritten_task_macro_required=False,aliases_scope='ONE_PROGRAM',
+            text_artifact_tool='surpac_read_text_artifact',text_encodings=['utf-8-sig','utf-8','gb18030','utf-16'],
+            window_pixels_tool='surpac_controls_capture',window_pixels_source='PrintWindow on an owned non-input desktop',
             graphical_tables=['select_point','digitise_point','world_drag','window_drag','select_triangle'],
             graphical_context='Active working layer, actual visibility/framing, native plane/window mode; verify requested outcome and save/reopen',
             copied_database_tool='surpac_session_stage_inputs',tutorial_search='tutorial:keywords',
             no_host_mouse_or_keyboard=True,native_3d_pick_and_drag_verified=True,
             arbitrary_rotated_anisotropy=True,nested_spherical=True),
-        not_implemented=['arbitrary_Tcl_shell_or_global_configuration_mutation','nonspherical_native_variogram_verification','automatic_optimal_variogram_fit','automatic_multilens_or_fault_interpretation','automatic_density_estimation','resource_or_reserve_certification'],
+        native_variogram_editor_types=['Spherical','Exponential','Gaussian','Hole Effect'],
+        deposit_estimation_adapter_models=['Spherical'],
+        not_implemented=['arbitrary_Tcl_shell_or_global_configuration_mutation','automatic_optimal_variogram_fit','automatic_multilens_or_fault_interpretation','automatic_density_estimation','resource_or_reserve_certification'],
         native_configuration_isolation='New owned sessions, model jobs and plot jobs use per-run SSI_ETC/SSI_PROFILES startup logicals. Pre-existing user windows retain their own startup settings; the bridge does not close them.',
         no_global_configuration_writes=True,originals_preserved=True)
 
@@ -215,7 +237,7 @@ async def stage_inputs(params: StageInput) -> dict:
 
 @mcp.tool(name='surpac_get_artifact_info',annotations=hints(True))
 async def get_artifact_info(params: ArtifactInfoInput) -> dict:
-    """Read SHA256 and size for one explicitly selected project-relative file under runs/ or deliverables/. For a DTM also report its same-named STR and fingerprint if present. Use before inspect_mesh_artifact when the source hash is not already known; no terminal needed. Does not validate geological content or mutate the file."""
+    """Read SHA256 and size for one explicitly selected project-relative file under runs/ or deliverables/. DTM also reports its paired STR. ASCII DXF2000+ reports actual HEADER INSUNITS metadata, which does not confirm the source coordinate unit. A known unit may be declared in a new session_stage_inputs copy without scaling XYZ. No terminal needed; does not validate geological content or mutate the file."""
     return await asyncio.to_thread(artifact_info,params)
 
 @mcp.tool(name='surpac_stage_mesh_pair',annotations=hints(False))

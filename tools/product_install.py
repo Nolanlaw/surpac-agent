@@ -664,13 +664,16 @@ def update(
 
     # 3. Detect collisions with unowned customer files before mutation
     incoming_files: dict[str, Path] = {}
+    incoming_hashes: dict[str, str] = {}
     for entry in bundle_manifest["files"]:
         rel = entry["path"]
         if rel.startswith("application/"):
             target_rel = rel[len("application/"):]
             incoming_files[target_rel] = bundle_dir / rel
+            incoming_hashes[target_rel] = entry["sha256"]
         elif rel.startswith("runtime/"):
             incoming_files[rel] = bundle_dir / rel
+            incoming_hashes[rel] = entry["sha256"]
 
     old_owned_paths = {entry["path"] for entry in validated_old_files}
     for target_rel in incoming_files:
@@ -680,14 +683,19 @@ def update(
                 f"Collision detected: new release would overwrite unowned customer file: {target_rel}"
             )
 
-    # 4. Create rollback backup of current owned files and configs
+    # 4. Back up only owned files that can change, plus generated configs.
+    # Bundle and installed hashes were verified above. Unchanged runtime files
+    # need neither a write nor a duplicate backup during an application update.
     while True:
         backup_dir = target_dir / f".update_backup_{uuid.uuid4().hex}"
         if not backup_dir.exists():
             backup_dir.mkdir(parents=True, exist_ok=False)
             break
 
-    files_to_backup = set(old_owned_paths) | {
+    files_to_backup = {
+        entry["path"] for entry in validated_old_files
+        if incoming_hashes.get(entry["path"]) != entry["sha256"]
+    } | {
         "installed_manifest.json",
         "runtime.local.json",
         "mcp.json",
@@ -727,9 +735,9 @@ def update(
             if dst.is_file() and sha256_file(dst) == sha256_file(src_path):
                 continue
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src_path, dst)
             if not existed:
                 created_paths.append(target_rel)
+            shutil.copy2(src_path, dst)
 
         generated_candidates = [
             "runtime.local.json",

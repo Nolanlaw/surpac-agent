@@ -20,7 +20,7 @@ class NativeTable(BaseModel):
     rows: list[list[str | int | float]] = Field(max_length=10000)
 
 
-NativeFields = dict[str, str | int | float | NativeTable]
+NativeFields = dict[str, str | int | float | bool | NativeTable]
 
 
 def public_record(value):
@@ -66,13 +66,18 @@ class WorkspaceFile(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     source: str = Field(min_length=1, max_length=1024, description="Explicitly selected absolute source data file; preserved unchanged.")
     source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}$")
+    name: str = Field(min_length=1, max_length=512,
+        description="Explicit relative ASCII data path, up to8 components. Use forward slashes to retain selected cache/material/image dependencies. No recursive source scan or reference rewriting. DTM/STR pairs keep original filenames.")
 
 
 class WorkspaceInput(FunctionGetInput):
     files: list[WorkspaceFile] = Field(min_length=1, max_length=64)
     ddb_encoding: Literal["utf-8", "gb18030"] | None = Field(default=None,
-        description="Required for a local Access DDB/MDB pair; only the copied database name/directory headers are relocated. Targets must be same-named .ddb/.mdb.")
+        description="Required for a local Access DDB/database pair; only copied database name/directory headers are relocated. Select same-named same-directory DDB and MDB(access2000) or MDB/ACCDB(access); ambiguous pairs are refused.")
+    dxf_coordinate_unit: Literal["unitless", "inch", "foot", "millimetre", "centimetre", "metre", "kilometre"] | None = Field(default=None,
+        description="Optional declaration of the ACTUAL existing coordinate unit in a NEW copied ASCII DXF2000+ file. Changes HEADER INSUNITS only; does not scale coordinates or infer units. Raw source is retained. Requires dxf_unit_evidence. Up to32MiB; binary/ambiguous DXF refuses.")
+    dxf_unit_evidence: str | None = Field(default=None, min_length=1, max_length=1024,
+        description="Explicit project/user/source evidence for the actual coordinate unit. Never use the default DXF header itself as evidence that mine coordinates are inches or metres.")
 
 
 class SclProgramInput(FunctionGetInput):
@@ -94,7 +99,7 @@ def register(mcp, root: Path, controls):
 
     @mcp.tool(name="surpac_session_stage_inputs", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def stage_inputs(params: WorkspaceInput) -> dict:
-        """Copy explicitly selected, SHA-bound data into this owned Surpac session. Supports native model/mesh/drillhole files. Same-named local Access DDB/MDB pairs have only copied connection headers relocated, with explicit DDB encoding; original files remain unchanged. Scripts, executable files, global settings and remote database connections are excluded. Call before opening database functions; then use returned native paths. No native function is executed by this staging step."""
+        """Copy explicitly selected, SHA-bound data into this owned Surpac session. Preserve selected relative cache/material/image paths; no recursive scan. DTM keeps its original filename and same-named STR. Local Access pairs relocate copied connection headers with explicit DDB encoding. Optional dxf_coordinate_unit plus dxf_unit_evidence declares the known coordinate unit in a new ASCII DXF copy without scaling XYZ; original bytes remain unchanged. Use returned native paths and fingerprints. Scripts, global settings and remote connections are excluded. Staging does not validate a native import; reopen and read actual results."""
         return public_record(await asyncio.to_thread(service.stage_inputs, **params.model_dump()))
 
     @mcp.tool(name="surpac_function_catalog", annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))

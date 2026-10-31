@@ -4,10 +4,11 @@ Connect GEOVIA Surpac 2020 to a local MCP-capable agent. Describe the task in ch
 
 [Download](https://github.com/Nolanlaw/surpac-agent/releases) · [Chinese guide](USER_GUIDE.md) · [Native protocol](docs/NATIVE_OPERATIONS.md) · [中文](README.md)
 
-The current source candidate is 0.5.0: documented SCL API composition, native coordinate picks/drags, copied local databases, rotated anisotropy and nested-spherical estimation. See [validation](docs/VALIDATION.md) for actual execution and delivery status.
+The current source candidate is 0.5.0-candidate.4: documented SCL API composition, native coordinate picks/drags, copied local databases, rotated and block-varying anisotropy, nested-spherical estimation, roads and CAD roundtrips. See [validation](docs/VALIDATION.md) for actual execution and delivery status.
 
 ## Features
 
+- Inspect native private-window PNGs and saved reports, including legacy Chinese text.
 - Inspect drillhole tables and report field, depth, survey, and interval problems.
 - Read and edit strings and points, then save and reopen the actual native file.
 - Discover installed help, native commands, parameters, and interactive forms for agent-composed tasks.
@@ -24,12 +25,12 @@ You need Windows x64, a working Surpac 2020 installation with the relevant modul
 .\Install.ps1 --target 'D:\SurpacAgent' --surpac-executable 'D:\Surpac\x64\bin\surpac2.exe'
 ```
 
-The target contains generated configuration snippets for Codex, DSH, and other MCP clients. Merge the relevant entry while preserving other services. The 0.5.0 candidate reports **0.5.0**, build `0.5.0-candidate.1`, and **100 tools**. Check the actual chat response after loading the connection. The bundle includes private Python, not Surpac, its licence, or mine datasets.
+The target contains generated configuration snippets for Codex, DSH, and other MCP clients. Merge the relevant entry while preserving other services. The 0.5.0 candidate reports **0.5.0**, build `0.5.0-candidate.4`, and **102 tools**. Check the actual chat response after loading the connection. The bundle includes private Python, not Surpac, its licence, or mine datasets.
 
 Try asking: “Open this string file as a new working copy, produce a three-decimal summary, save it, and verify the saved file by reopening it.”
 
 ## Scope
 
-Earlier engineering releases were exercised in the original Codex and DSH desktop chats, including saved-file verification, native solids, volume reports, and section delivery. A Gemini MCP session exercised the 0.5.0 candidate from an independent installation: it read the official SCL manual, composed object calls, saved and natively reopened the result. An independent file reader verified every D1–D100 field and the intended coordinates. Current original-desktop reloads are tracked separately. Other software versions and untested native operations need their own validation. The project does not infer missing geology, density, QAQC, or units. See [validation](docs/VALIDATION.md) and [development](docs/DEVELOPMENT.md).
+Earlier engineering releases were exercised in the original Codex and DSH desktop chats, including saved-file verification, native solids, volume reports, and section delivery. A Gemini MCP session exercised the 0.5.0 candidate from an independent installation: it read the official SCL manual, composed object calls, saved and natively reopened the result. An independent file reader verified every D1–D100 field and the intended coordinates. Both original Codex and DSH desktop chats passed the candidate.3 generic SCL edit, save and native reopen task. Their saved files match, and every XYZ value and D1–D100 field was independently verified. Other software versions and untested native operations need their own validation. The project does not infer missing geology, density, QAQC, or units. See [validation](docs/VALIDATION.md) and [development](docs/DEVELOPMENT.md).
 
 This repository is private and does not currently specify an open-source licence. Third-party notices are in [NOTICE.md](NOTICE.md). Surpac is a product of Dassault Systèmes GEOVIA; this is an independent integration.

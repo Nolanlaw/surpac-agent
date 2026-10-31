@@ -549,6 +549,95 @@ class TestProductBundleAndInstall(unittest.TestCase):
         # Verify user file not overwritten
         self.assertEqual((target_dir / "src" / "core.py").read_text("utf-8"), "user customized code")
 
+    def test_update_does_not_back_up_identical_locked_runtime(self):
+        bundle = self.base / "bundle_small_update"
+        build_bundle(self.src_root, self.manifest_file, self.rt_dir, bundle, "1.0.0")
+        native = self.base / "surpac2.exe"
+        native.write_text("nonexecuted fixture", encoding="utf8")
+        target = self.base / "small_update"
+        install(bundle, target, native)
+        (self.src_root / "src/core.py").write_text("changed\n", encoding="utf8")
+        incoming = self.base / "incoming_small"
+        build_bundle(self.src_root, self.manifest_file, self.rt_dir, incoming, "1.1.0")
+        original_copy = shutil.copy2
+        backed_up = []
+
+        def copy_without_runtime_backup(source, destination, *args, **kwargs):
+            dest = Path(destination)
+            if any(part.startswith(".update_backup_") for part in dest.parts):
+                backed_up.append(Path(source).relative_to(target).as_posix())
+                if "runtime" in dest.parts:
+                    raise PermissionError("unchanged runtime must not be backed up")
+            return original_copy(source, destination, *args, **kwargs)
+
+        with patch("product_install.shutil.copy2", side_effect=copy_without_runtime_backup):
+            result = update(incoming, target)
+        self.assertEqual(result["status"], "UPDATED")
+        self.assertIn("src/core.py", backed_up)
+        self.assertIn("installed_manifest.json", backed_up)
+        self.assertNotIn("tools/mcp_server.py", backed_up)
+        self.assertEqual((target / "src/core.py").read_text("utf8"), "changed\n")
+
+    def test_update_rolls_back_partial_new_file(self):
+        bundle = self.base / "bundle_rollback_delta"
+        build_bundle(self.src_root, self.manifest_file, self.rt_dir, bundle, "1.0.0")
+        native = self.base / "surpac2.exe"
+        native.write_text("nonexecuted fixture", encoding="utf8")
+        target = self.base / "rollback_delta"
+        install(bundle, target, native)
+        old_manifest = (target / "installed_manifest.json").read_bytes()
+        original_core = (target / "src/core.py").read_bytes()
+        (target / "customer.csv").write_text("keep\n", encoding="utf8")
+        (self.src_root / "src/new_feature.py").write_text("new\n", encoding="utf8")
+        self.manifest_file.write_text(json.dumps([
+            "src/new_feature.py", "tools/mcp_server.py", "tools/product_install.py"
+        ]), encoding="utf8")
+        incoming = self.base / "incoming_rollback_delta"
+        build_bundle(self.src_root, self.manifest_file, self.rt_dir, incoming, "1.1.0")
+        original_copy = shutil.copy2
+
+        def partial_new_file(source, destination, *args, **kwargs):
+            if Path(destination) == target / "src/new_feature.py":
+                Path(destination).write_bytes(b"partial")
+                raise OSError("interrupted new-file copy")
+            return original_copy(source, destination, *args, **kwargs)
+
+        with patch("product_install.shutil.copy2", side_effect=partial_new_file):
+            with self.assertRaisesRegex(OSError, "interrupted new-file copy"):
+                update(incoming, target)
+        self.assertFalse((target / "src/new_feature.py").exists())
+        self.assertEqual((target / "src/core.py").read_bytes(), original_core)
+        self.assertEqual((target / "installed_manifest.json").read_bytes(), old_manifest)
+        self.assertEqual((target / "customer.csv").read_text("utf8"), "keep\n")
+
+    def test_update_restores_removed_file_after_config_failure(self):
+        bundle = self.base / "bundle_removed_rollback"
+        build_bundle(self.src_root, self.manifest_file, self.rt_dir, bundle, "1.0.0")
+        native = self.base / "surpac2.exe"
+        native.write_text("nonexecuted fixture", encoding="utf8")
+        target = self.base / "removed_rollback"
+        install(bundle, target, native)
+        core_bytes = (target / "src/core.py").read_bytes()
+        manifest_bytes = (target / "installed_manifest.json").read_bytes()
+        (self.src_root / "src/new_feature.py").write_text("new\n", encoding="utf8")
+        self.manifest_file.write_text(json.dumps([
+            "src/new_feature.py", "tools/mcp_server.py", "tools/product_install.py"
+        ]), encoding="utf8")
+        incoming = self.base / "incoming_removed_rollback"
+        build_bundle(self.src_root, self.manifest_file, self.rt_dir, incoming, "1.1.0")
+
+        def config_failure(*args, **kwargs):
+            self.assertFalse((target / "src/core.py").exists())
+            self.assertTrue((target / "src/new_feature.py").is_file())
+            raise RuntimeError("config generation failed after file updates")
+
+        with patch("product_install._generate_target_configs", side_effect=config_failure):
+            with self.assertRaisesRegex(RuntimeError, "config generation failed"):
+                update(incoming, target)
+        self.assertEqual((target / "src/core.py").read_bytes(), core_bytes)
+        self.assertEqual((target / "installed_manifest.json").read_bytes(), manifest_bytes)
+        self.assertFalse((target / "src/new_feature.py").exists())
+
     def test_update_rollback_on_failure(self):
         bundle_v1 = self.base / "bundle_v1"
         build_bundle(
@@ -567,6 +656,7 @@ class TestProductBundleAndInstall(unittest.TestCase):
         original_core = (target_dir / "src" / "core.py").read_text("utf-8")
 
         # Bundle v2 with a valid bundle, but we mock failure during copy
+        (self.src_root / "src/core.py").write_text("changed for rollback\n", encoding="utf8")
         bundle_v2 = self.base / "bundle_v2"
         build_bundle(
             source_root=self.src_root,

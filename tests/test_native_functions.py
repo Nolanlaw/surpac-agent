@@ -17,7 +17,8 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools")]
 from surpac_bridge.native_functions import NativeFunctionService, body_for, parse_catalogue, pending_function
 from surpac_bridge.session import SessionIdentity
 from surpac_bridge.help_library import HelpLibrary
-from native_functions_mcp import register
+from native_functions_mcp import FunctionOpenInput, register
+from surpac_bridge.native_parameters import render_body
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
@@ -27,6 +28,29 @@ METADATA = '''"_FUNCTION.CREATE DTM._FORM.frm00126.0._FIELD.location" LAST_VALUE
 "_FUNCTION.CREATE DTM._FORM.frm00200.0._FIELD.enabled" CONSTANT "Y"
 "_FUNCTION.MACRO PLAYBACK._FORM.frm00100.0._FIELD.file_name" LAST_VALUE
 '''
+
+
+class WireCheckboxTests(unittest.TestCase):
+    def test_json_boolean_reaches_declared_checkbox_without_numeric_coercion(self):
+        request = FunctionOpenInput.model_validate({
+            "session_id": "sp-checkbox", "command_id": "checkbox-wire",
+            "function_name": "CREATE DTM", "catalog_sha256": "0" * 64,
+            "forms": {"frm00126": {"enabled": False}}, "mode": "apply"})
+        values = request.forms["frm00126"]
+        self.assertIs(values["enabled"], False)
+        body = render_body({"frm00126": ["enabled"]}, {"frm00126": values},
+            parameter_specs={"forms": {"frm00126": {"enabled": {
+                "kind": "scalar", "metadata": {"kind": "checkbox",
+                    "selected_value": "Yes", "unselected_value": "No"}}}}}, mode="apply")
+        self.assertIn('enabled="No"', body)
+
+    def test_wire_boolean_is_rejected_for_an_ordinary_literal_field(self):
+        request = FunctionOpenInput.model_validate({
+            "session_id": "sp-checkbox", "command_id": "checkbox-wrong-field",
+            "function_name": "CREATE DTM", "catalog_sha256": "0" * 64,
+            "forms": {"frm00126": {"location": False}}, "mode": "apply"})
+        with self.assertRaises(ValueError):
+            render_body({"frm00126": ["location"]}, request.forms, mode="apply")
 
 
 class FunctionTests(unittest.TestCase):
@@ -171,6 +195,48 @@ class FunctionTests(unittest.TestCase):
         self.assertEqual(same['intent'], opened['intent'])
         self.assertEqual(len([c for c in self.calls if c[0] == 'native']), 1)
         self.release.set()
+
+    def test_literal_lowercase_menu_command_and_named_form_are_discovered(self):
+        self.install_ui_resource('''GuidoMenuItem bench {
+ -label "Multi bench design"
+ -command server "multi bench design"
+}
+GuidoMenuItem script { -command server "unsafe.tcl" }
+''')
+        form = self.root / "share/resource/forms/MultiBenchDesign.tcl"
+        form.parent.mkdir(parents=True, exist_ok=True)
+        form.write_text('''GuidoForm MultiBenchDesign {
+ -label "Multi bench design"
+ GuidoField bench_height { -format double -low_bound 0.1 }
+ GuidoTable benchlist {
+  GuidoField slope_angle { -format double -low_bound 0.1 -high_bound 89.9 }
+ }
+}''', encoding="utf8")
+        result = self.service.catalog("MULTI BENCH DESIGN")
+        self.assertEqual(result["total_matches"], 1)
+        item = result["matches"][0]
+        self.assertIn("MultiBenchDesign", item["forms"])
+        definition = item["form_definitions"]["MultiBenchDesign"]
+        self.assertEqual(definition["association"], "EXACT_NORMALISED_FILENAME_CANDIDATE")
+        self.assertEqual(definition["source"]["sha256"], hashlib.sha256(form.read_bytes()).hexdigest())
+        body = body_for("MULTI BENCH DESIGN", {"MultiBenchDesign": {"bench_height": 10,
+            "benchlist": {"columns": ["slope_angle"], "rows": [[45]]}}},
+            {"MULTI BENCH DESIGN": item["forms"]}, parameter_specs=item["parameter_schema"], mode="apply")
+        self.assertIn("MultiBenchDesign=", body)
+        self.assertIn('benchlist=table {slope_angle}', body)
+        self.assertEqual(self.service.catalog("UNSAFE.TCL")["total_matches"], 0)
+
+    def test_exact_canonical_command_precedes_a_different_commands_matching_label(self):
+        self.install_ui_resource('''GuidoButton cloud {
+ -label "CREATE DTM"
+ -command server "CLOUD EDIT"
+}''')
+        first = self.service.catalog("CREATE DTM", limit=1)
+        self.assertEqual(first["total_matches"], 2)
+        self.assertEqual(first["matches"][0]["function_name"], "CREATE DTM")
+        second = self.service.catalog("CREATE DTM", limit=1, offset=1,
+            expected_catalog_sha256=first["catalog_sha256"])
+        self.assertEqual(second["matches"][0]["function_name"], "CLOUD EDIT")
 
     def test_official_command_proof_does_not_enable_blocked_route_or_drift(self):
         help_root = self.root / 'official-help'
@@ -349,6 +415,30 @@ GuidoButton blocked {
         self.assertEqual(self.calls, [])
         with self.assertRaisesRegex(ValueError, "eligible"):
             self.service.open("sp-owner", "blocked", "MACRO PLAYBACK", self.sha)
+        self.assertEqual(self.calls, [])
+
+    def test_geometric_profiles_are_not_configuration_profiles(self):
+        functions = (
+            "PROFILE SURVEY", "US PROFILE SURVEY", "STOPE PROFILE",
+            "STOPE PROFILE CALC", "TRIANGULATE CENTRE LINE AND PROFILE",
+            "CREATE ROAD PROFILE", "CREATE LONGITUDINAL PROFILE", "APPLY LONGITUDINAL PROFILE",
+        )
+        metadata = METADATA + "".join(
+            f'"_FUNCTION.{name}._FORM.frm00497.0._FIELD.scale" LAST_VALUE\n'
+            for name in functions
+        )
+        self.catalogue.write_text(metadata, encoding="utf8")
+        for name in functions:
+            with self.subTest(function=name):
+                entry = self.service.catalog(name)["matches"]
+                entry = next(item for item in entry if item["function_name"] == name)
+                self.assertTrue(entry["open_supported"])
+                body = body_for(name, {"frm00497": {"scale": 1}}, parse_catalogue(metadata))
+                self.assertIn("frm00497", body)
+        # Matching a geometric word must not open administrative profile routes.
+        for name in ("PROFILE", "LOAD PROFILE", "SAVE PROFILE", "STOPE PROFILE EXECUTE", "PROFILE SURVEY SHELL"):
+            with self.subTest(function=name), self.assertRaisesRegex(ValueError, "eligible"):
+                body_for(name, {}, {name: {}})
         self.assertEqual(self.calls, [])
 
     def test_catalogue_pages_reach_every_match_without_mixing_source_generations(self):
