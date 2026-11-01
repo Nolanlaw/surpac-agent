@@ -2,7 +2,7 @@
 
 把 Surpac 2020 接入支持本地 MCP 的 Agent。在聊天里描述工作目标，Agent 可以查本机手册、操作 Surpac 工作副本，并交付原生文件和检查结果。
 
-[下载 Windows 安装包](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7) · [安装与使用](USER_GUIDE.md) · [通用原生操作](docs/NATIVE_OPERATIONS.md) · [English](README.en.md)
+[下载 Windows 安装包](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7-r1) · [安装与使用](USER_GUIDE.md) · [通用原生操作](docs/NATIVE_OPERATIONS.md) · [English](README.en.md)
 
 当前源码候选为 0.5.0-candidate.7。已打通通用 SCL、三维点选/拖动、建模估值、动态网格、钻环、专业出图和测量成果。本版又补齐原生采场优化、推帮与Whittle往返、资源审查属性、爆堆位移/监测叠加，以及保留分组身份和法向的网格交换。具体调用做法见[原生工作流程](docs/NATIVE_WORKFLOWS.md)。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
 
@@ -25,7 +25,7 @@
 
 需要 Windows x64、已安装且能够运行所需功能的 **GEOVIA Surpac 2020**，以及支持本地 stdio MCP 的 Agent。candidate.7 已在 DSH 原桌面聊天完成自查手册、真实推帮、保存重开和窗口清理，独立安装也通过 Gemini 自主组合 SCL 与原生命令的任务。Codex 原聊天保留 candidate.3 的完整验收，新版连接状态单独记录。验收使用合成输入，版本和具体范围见[验证记录](docs/VALIDATION.md)。
 
-1. 在 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7) 下载 `SurpacAgent-0.5.0-candidate.7-native-Windows-x64.zip`，并完整解压。仓库网页的 Code ZIP 只有源码，不含 Python 运行时。私有仓库的下载需要具有仓库访问权的 GitHub 账户。
+1. 在 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7-r1) 下载 `SurpacAgent-0.5.0-candidate.7-r1-native-Windows-x64.zip`，并完整解压。仓库网页的 Code ZIP 只有源码，不含 Python 运行时。私有仓库的下载需要具有仓库访问权的 GitHub 账户。
 2. 在解压目录打开 PowerShell，使用一个**尚不存在的安装目录**，并把 Surpac 路径替换成你电脑上的 `surpac2.exe`：
 
    ```powershell

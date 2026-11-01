@@ -1,6 +1,6 @@
 {
   "version": "0.5.0",
-  "distribution": "0.5.0-candidate.7",
+  "distribution": "0.5.0-candidate.7-r1",
   "scope": "Windows x64; Surpac2020; engineering product",
   "current": {
     "build": "0.5.0-candidate.7",
@@ -131,7 +131,13 @@
       "Native2020 angular adjustment and flat end-area edge cases retain explicit independently verified alternatives",
       "External fleet/ERP/Itasca/Whittle execution and professional signoff need their own systems and real project inputs",
       "Human operator comparison and another machine field installation deferred by user"
-    ]
+    ],
+    "packaging_revision": {
+      "revision": 1,
+      "fix": "Preserve SHA-bound native exchange fixture bytes on Windows Git checkout",
+      "implementation_changed": false,
+      "build": "0.5.0-candidate.7"
+    }
   },
   "accepted_baselines": {
     "original_desktop_candidate3": {

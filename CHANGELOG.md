@@ -1,5 +1,9 @@
 ## 0.5.0 candidate.7 — native workflow completion
 
+## 0.5.0-candidate.7-r1
+
+- 打包修订：Git检出时保留交换样例的原始字节，避免Windows换行转换破坏SHA绑定。插件build仍为candidate.7，原生实现与已验收任务不变。
+
 - Execute native stope optimization, validate closed output meshes and actual pillar clearance; validate project references before submission.
 - Verify pit pushback and Whittle export/import/save/reopen against independent geometry and block checks.
 - Preserve review status, missing QAQC and explicitly sourced operational observations.

@@ -1,0 +1,8 @@
+# Native exchange examples are bound by exact SHA256 in their sidecars.
+# Preserve vendor DXF CRLF and generated CSV/DXF/STL LF byte-for-byte.
+examples/exchange/*.csv -text
+examples/exchange/*.dxf -text
+examples/exchange/prepared/*.csv -text
+examples/exchange/prepared/*.dxf -text
+examples/exchange/prepared/*.stl -text
+examples/stope_optimizer/*.mdl -text

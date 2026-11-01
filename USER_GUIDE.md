@@ -4,7 +4,7 @@
 
 准备 Windows x64、能够正常运行的 Surpac 2020、所需模块和支持本地 stdio MCP 的 Agent。Surpac、许可与业务数据需要自行准备。
 
-从私有仓库 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7) 下载名字含 `native-Windows-x64.zip` 的完整安装包；Code ZIP只包含源码。下载需要仓库访问权。安装包已经包含独立运行时，普通原生操作无需另装 Python 或 Sandbox。
+从私有仓库 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7-r1) 下载名字含 `native-Windows-x64.zip` 的完整安装包；Code ZIP只包含源码。下载需要仓库访问权。安装包已经包含独立运行时，普通原生操作无需另装 Python 或 Sandbox。
 
 完整解压发布 ZIP，在解压目录的 PowerShell 中执行；目标目录必须不存在。下面的 `surpac2.exe` 路径只是示例，请换成自己机器上的实际路径：
 

@@ -2,7 +2,7 @@
 
 Connect GEOVIA Surpac 2020 to a local MCP-capable agent. Describe the task in chat; the agent can consult the installed manual, operate a working copy, and return native files with checks.
 
-[Windows download](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7) · [Installation](USER_GUIDE.md) · [Native protocol](docs/NATIVE_OPERATIONS.md) · [中文](README.md)
+[Windows download](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7-r1) · [Installation](USER_GUIDE.md) · [Native protocol](docs/NATIVE_OPERATIONS.md) · [中文](README.md)
 
 The current source candidate is 0.5.0-candidate.7: documented SCL API composition, native coordinate picks/drags, copied local databases, rotated and block-varying anisotropy, nested-spherical estimation, roads and CAD roundtrips. See [validation](docs/VALIDATION.md) for actual execution and delivery status.
 
@@ -21,7 +21,7 @@ Routine native and semantic-form operations do not use the host mouse. A separat
 
 ## Install
 
-You need Windows x64, a working Surpac 2020 installation with the relevant modules, and a local stdio MCP client. Download `SurpacAgent-0.5.0-candidate.7-native-Windows-x64.zip` from [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7) and extract it. Access requires a GitHub account with permission to this private repository. The Code ZIP contains source only. From the extracted folder, choose a new target directory and replace the example Surpac path:
+You need Windows x64, a working Surpac 2020 installation with the relevant modules, and a local stdio MCP client. Download `SurpacAgent-0.5.0-candidate.7-r1-native-Windows-x64.zip` from [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7-r1) and extract it. Access requires a GitHub account with permission to this private repository. The Code ZIP contains source only. From the extracted folder, choose a new target directory and replace the example Surpac path:
 
 ```powershell
 .\Install.ps1 --target 'D:\SurpacAgent' --surpac-executable 'D:\Surpac\x64\bin\surpac2.exe'
