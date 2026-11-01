@@ -4,7 +4,7 @@
 
 准备 Windows x64、能够正常运行的 Surpac 2020、所需模块和支持本地 stdio MCP 的 Agent。Surpac、许可与业务数据需要自行准备。
 
-从私有仓库 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.6) 下载名字含 `native-Windows-x64.zip` 的完整安装包；Code ZIP只包含源码。下载需要仓库访问权。安装包已经包含独立运行时，普通原生操作无需另装 Python 或 Sandbox。
+从私有仓库 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7) 下载名字含 `native-Windows-x64.zip` 的完整安装包；Code ZIP只包含源码。下载需要仓库访问权。安装包已经包含独立运行时，普通原生操作无需另装 Python 或 Sandbox。
 
 完整解压发布 ZIP，在解压目录的 PowerShell 中执行；目标目录必须不存在。下面的 `surpac2.exe` 路径只是示例，请换成自己机器上的实际路径：
 
@@ -18,7 +18,7 @@
 - **DSH**：使用安装目录生成的 `dsh.cordis.patch.yml` 条目，按所用 DSH 版本的配置方式追加 Surpac 服务，保留其他条目和凭据。
 - **其他 MCP 客户端**：参考安装目录的 `mcp.json`，按客户端的 stdio MCP 格式添加服务。
 
-重新加载对应客户端连接后，先在聊天里说：“检查 Surpac 插件版本和执行路线。” 0.5.0 候选服务端返回 `0.5.0`、构建标识 `0.5.0-candidate.6` 和 110 项工具。已打开的聊天可能仍连接旧进程，以实际返回为准。
+重新加载对应客户端连接后，先在聊天里说：“检查 Surpac 插件版本和执行路线。” 0.5.0 候选服务端返回 `0.5.0`、构建标识 `0.5.0-candidate.7` 和 110 项工具。已打开的聊天可能仍连接旧进程，以实际返回为准。
 
 ## 直接提出工作目标
 

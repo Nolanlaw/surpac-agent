@@ -1,0 +1,12 @@
+{
+  "coordinate_unit": "metre",
+  "axis": "X_E_Y_N_Z_UP",
+  "coordinate_reference": "LOCAL UNKNOWN - SYNTHETIC engineering grid",
+  "source_evidence": "Explicit SYNTHETIC acceptance fixture, not site measurements",
+  "data_kind": "SYNTHETIC",
+  "displacement_unit": "millimetre",
+  "threshold_unit": "millimetre_per_day",
+  "threshold": 10,
+  "threshold_source": "SYNTHETIC demonstration threshold, not site TARP",
+  "negative_change_policy": "review"
+}

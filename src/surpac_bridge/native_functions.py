@@ -390,7 +390,8 @@ class NativeFunctionService:
         manager = SessionCommands(self.root, session_id, None)
         return copy_inputs(self.root, manager, binding["cwd"], identifier(command_id), files,
                            ddb_encoding=ddb_encoding, dxf_coordinate_unit=dxf_coordinate_unit,
-                           dxf_unit_evidence=dxf_unit_evidence)
+                            dxf_unit_evidence=dxf_unit_evidence,
+                            stope_dtd=surpac_executable(self.root).parent / 'StopeOptimization/Resources/STOPEOPT_Activity.dtd')
 
     def app_catalog(self, query="", limit=8):
         from .native_apps import catalogue
@@ -664,6 +665,12 @@ class NativeFunctionService:
             raise ValueError("Use a short literal catalogue query, limit1-20 and a nonnegative integer offset")
         if offset and expected_catalog_sha256 is None:
             raise ValueError("Later catalogue pages require expected_catalog_sha256 from the first page")
+        if query.lower().startswith("form:"):
+            if parameter_source is not None or command_source is not None:
+                raise ValueError("Search form:keyword first, then use its citation with an exact native function name")
+            from .installed_forms import search_forms
+            return search_forms(self.catalogue_path.parent.parent / "resource/forms", query[5:].strip(),
+                                limit, offset, expected_catalog_sha256)
         catalogue, sha, metadata = self._catalogue()
         if expected_catalog_sha256 is not None and expected_catalog_sha256 != sha:
             raise ValueError("Native catalogue changed; restart discovery from the first page")
@@ -700,7 +707,8 @@ class NativeFunctionService:
                 raise ValueError("Use an exact canonical function name. If absent from the legacy catalog, also supply command_source from hash-pinned installed help or a literal official tutorial; parameter_source alone declares fields, not commands")
             page = matches[offset:offset + limit]
             specs, source = load_parameter_specs(self.root, matches[0]["function_name"], parameter_source,
-                                                library=self.help_library)
+                                                library=self.help_library,
+                                                forms_dir=self.catalogue_path.parent.parent / "resource/forms")
             for entry in page:
                 entry.update(parameter_schema=declared_specs(entry["forms"], entry["form_definitions"], specs),
                              parameter_source=parameter_source, parameter_evidence=source)
@@ -854,7 +862,8 @@ class NativeFunctionService:
         specs, source = None, None
         if parameter_source is not None:
             specs, source = load_parameter_specs(self.root, function_name, parameter_source,
-                                                library=self.help_library)
+                                                library=self.help_library,
+                                                forms_dir=self.catalogue_path.parent.parent / "resource/forms")
         specs = declared_specs(catalogue.get(function_name, {}), metadata["form_definitions"], specs)
         graphics = GraphicsParameters(parameters)
         # Validate ordinary fields and all graphic table syntax before acquiring
@@ -865,6 +874,19 @@ class NativeFunctionService:
         if not launch.get("java_accessibility_enabled"):
             raise ValueError("Native interactive functions need this owned Java-enabled copy")
         _validate_locations(binding["cwd"], forms, graphics.normal)
+        stope_projects = []
+        if function_name == 'STOPE OPTIMIZER MULTIPLE':
+            from .stope_project import validate_stope_project
+            projects = [value for key,value in _literal_values(forms, graphics.normal)
+                        if key == 'projectFileName' and isinstance(value,str) and value]
+            if mode == 'apply' and not projects:
+                raise ValueError('Supply explicit owned SSO project XML files before automatic apply')
+            for value in projects:
+                path = (Path(binding['cwd']) / value).resolve()
+                if not path.is_relative_to(Path(binding['cwd']).resolve()):
+                    raise ValueError('SSO project must remain in the owned work copy')
+                stope_projects.append(validate_stope_project(path, binding['cwd'],
+                    surpac_executable(self.root).parent / 'StopeOptimization/Resources/STOPEOPT_Activity.dtd'))
         if function_name == "SAVE RING DEFAULTS":
             form = (forms or {}).get("frm70004", {})
             if isinstance(form, list):
@@ -985,6 +1007,7 @@ class NativeFunctionService:
                           graphics_inputs=list(graphics.groups), resolved_graphics_targets=resolved_graphics,
                           native_submitted=True,
                           copied_database_context=database_context,
+                          stope_project_inputs=stope_projects,
                           owned_cwd=binding["cwd"],
                           before_files=self._files(binding["cwd"]),
                           state="SUBMITTED", executor_pid=os.getpid(),

@@ -1,0 +1,85 @@
+{
+  "schema": "surpac-model-acceptance/v1",
+  "build": "0.5.0-candidate.7",
+  "state": "VERIFIED_GEMINI_COMPOSED_NATIVE_SCL_AND_FUNCTION_SAVE_REOPEN",
+  "data_kind": "SYNTHETIC_ENGINEERING_FIXTURE",
+  "native_task": "Unconstrained outward5m pit-wall pushback; derived computational clipping envelope",
+  "model": "Gemini3.8FlashHigh through formal installed MCP",
+  "generic_scl_program_steps": 30,
+  "generic_scl_terminal": "RETURNED_OK",
+  "prewritten_task_macro": false,
+  "implementation_writes": false,
+  "host_physical_input": false,
+  "input_desktop_switch": false,
+  "native_persistence_verified": true,
+  "independent_geometry": {
+    "state": "VERIFIED_MODEL_NATIVE_PUSHBACK_SAVE_REOPEN",
+    "points": 20,
+    "segments": 4,
+    "requested_offset_m": 5,
+    "all_D1_D100_preserved": true,
+    "source_sha256": "b33be1d237f430db4c227a0ec1d8cfe27d29e0cecfe928b611cf7b56d70dc2a3",
+    "native_output_sha256": "4c2bb2748d8795365008b680f38c95f86debf565f2a6a527b867402e60eeb96a",
+    "saved_sha256": "7b3a295176c19b971c85b4093ce4996645c79e8321e271e242df29a8421bccea",
+    "exact_persisted_coordinates": true,
+    "checks": [
+      {
+        "string_id": 1,
+        "points": 5,
+        "closed": true,
+        "outward_shift_m": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      {
+        "string_id": 2,
+        "points": 5,
+        "closed": true,
+        "outward_shift_m": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      {
+        "string_id": 3,
+        "points": 5,
+        "closed": true,
+        "outward_shift_m": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      {
+        "string_id": 4,
+        "points": 5,
+        "closed": true,
+        "outward_shift_m": [
+          5,
+          5,
+          5,
+          5
+        ]
+      }
+    ]
+  },
+  "source_preserved": true,
+  "lease_end_verified": true,
+  "owned_process_ended_after_worker_exit": true,
+  "model_clicked_native_close": false,
+  "worker_report_correction": "Worker final report retained the main window and included inaccurate command aliases; acceptance uses real native receipts and independent files, not those claims.",
+  "initial_attempts_retained": [
+    {
+      "reason": "Forbidden installation scan; CLI cancelled, source preserved"
+    },
+    {
+      "reason": "Test harness omitted independent clipping boundary / construction tools; unchanged output rejected"
+    }
+  ]
+}

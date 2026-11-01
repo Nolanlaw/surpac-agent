@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-candidate5-distribution
+  group: windows-candidate7-distribution
   cancel-in-progress: false
 
 jobs:
@@ -30,8 +30,8 @@ jobs:
           python -X utf8 tools/build_product_bundle.py
           --source-root . --source-manifest release_manifest.json
           --runtime-dir build/runtime --output-dir build/bundle
-          --version 0.5.0-candidate.6
-          --zip-path build/SurpacAgent-0.5.0-candidate.6-native-Windows-x64.zip
+          --version 0.5.0-candidate.7
+          --zip-path build/SurpacAgent-0.5.0-candidate.7-native-Windows-x64.zip
       - name: Verify fresh installation without inventing a Surpac host
         shell: pwsh
         run: |
@@ -45,7 +45,7 @@ jobs:
           assert result['interpreter']['imports'] == 'PASS', result
           assert result['manifest']['verified_files'] == result['manifest']['file_count'], result
           assert result['surpac']['status'] == 'MISSING', result
-          archive = pathlib.Path('build/SurpacAgent-0.5.0-candidate.6-native-Windows-x64.zip')
+          archive = pathlib.Path('build/SurpacAgent-0.5.0-candidate.7-native-Windows-x64.zip')
           with zipfile.ZipFile(archive) as packed:
               assert packed.testzip() is None
               manifest = json.loads(packed.read('bundle_manifest.json'))
@@ -74,18 +74,18 @@ jobs:
                       reply = await client.call_tool('surpac_get_capabilities', {})
                       assert not reply.isError
                       caps = reply.structuredContent or json.loads(reply.content[0].text)
-                      assert caps['build'] == '0.5.0-candidate.6'
+                      assert caps['build'] == '0.5.0-candidate.7'
                       assert caps['surpac_present'] is False
                       Path('build/MCP_VERIFICATION.json').write_text(json.dumps(dict(build=caps['build'], tools=len(catalog.tools), native_execution_verified=False), indent=2), encoding='utf8')
           asyncio.run(main())
           '@ | .\build\verify-install\runtime\python.exe -X utf8 -B -
       - uses: actions/upload-artifact@v4
         with:
-          name: candidate5-windows-native
+          name: candidate7-windows-native
           if-no-files-found: error
           retention-days: 30
           path: |
-            build/SurpacAgent-0.5.0-candidate.6-native-Windows-x64.zip
+            build/SurpacAgent-0.5.0-candidate.7-native-Windows-x64.zip
             build/SHA256SUMS
             build/PACKAGING_VERIFICATION.json
             build/MCP_VERIFICATION.json
@@ -99,7 +99,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: candidate5-windows-native
+          name: candidate7-windows-native
           path: release-assets
       - name: Publish this private prerelease once
         working-directory: release-assets
@@ -114,6 +114,6 @@ jobs:
 
           Download the native Windows ZIP and follow USER_GUIDE.md inside. It contains the private Python runtime and all 49 hash-pinned dependencies; no global Python installation is needed. Surpac, its licence, official manuals and mine data are not included. The optional physical-GUI provider is omitted; ordinary native SCL, Java and WPF semantic tools are included.
 
-          The maintainer verified the application with real Surpac2020 and a fresh Gemini-composed PNEZD task, including native save/reopen. This CI run additionally checks clean installation, runtime imports, archive hashes and the actual installed 110-tool MCP catalog. It does not run Surpac or certify all native modules. See CURRENT_ACCEPTANCE.json and docs/VALIDATION.md for the exact results and remaining prerequisites.
+          The maintainer verified the application with real Surpac2020, an independent Gemini-composed generic SCL/native pushback task, and the original DSH desktop chat2m pushback task, including native save/reopen. This CI run additionally checks clean installation, runtime imports, archive hashes and the actual installed 110-tool MCP catalog. It does not run Surpac or certify all native modules. See CURRENT_ACCEPTANCE.json and docs/VALIDATION.md for the exact results and remaining prerequisites.
           NOTES
-          gh release create v0.5.0-candidate.6 SurpacAgent-0.5.0-candidate.6-native-Windows-x64.zip SHA256SUMS PACKAGING_VERIFICATION.json MCP_VERIFICATION.json runtime-build.json --repo "$GH_REPO" --target "$SOURCE_SHA" --prerelease --title 'Surpac Agent 0.5.0 candidate.6' --notes-file RELEASE_NOTES.md
+          gh release create v0.5.0-candidate.7 SurpacAgent-0.5.0-candidate.7-native-Windows-x64.zip SHA256SUMS PACKAGING_VERIFICATION.json MCP_VERIFICATION.json runtime-build.json --repo "$GH_REPO" --target "$SOURCE_SHA" --prerelease --title 'Surpac Agent 0.5.0 candidate.7' --notes-file RELEASE_NOTES.md

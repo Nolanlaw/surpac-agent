@@ -1,3 +1,13 @@
+## 0.5.0 candidate.7 — native workflow completion
+
+- Execute native stope optimization, validate closed output meshes and actual pillar clearance; validate project references before submission.
+- Verify pit pushback and Whittle export/import/save/reopen against independent geometry and block checks.
+- Preserve review status, missing QAQC and explicitly sourced operational observations.
+- Produce compact DXF/STL group identities; detect native import winding changes and reconstruct an exact triangle identity crosswalk.
+- Discover composite installed forms, honour source-proven conditional file fields, and expose segment winding.
+- Fix mixed point/polyline ordering and ordinary-command lease recovery.
+- Pass 709 scientific/product and 78 Tcl tests, with no failures or skips.
+
 ## 0.5.0 candidate.6 — native parameter files
 
 - Load and save Dynamic Shells DSMP/DSEP through observed native controls. Fresh-process resaves match both original files byte for byte.

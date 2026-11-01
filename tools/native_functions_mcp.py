@@ -35,13 +35,14 @@ def public_record(value):
 
 class CatalogInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    query: str = Field(default="", max_length=120)
+    query: str = Field(default="", max_length=120,
+        description="Native function keywords, or form:filename-keywords to discover installed composite Guido form citations.")
     limit: int = Field(default=8, ge=1, le=20)
     offset: int = Field(default=0, ge=0)
     expected_catalog_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$",
         description="Required after the first page; use the first response's catalog_sha256")
     parameter_source: ParameterSource | None = Field(default=None,
-        description="For an exact function query, derive structured parameter definitions from this installed help citation.")
+        description="For an exact function query, derive literal fields/tables from installed help or a Forms/name.tcl citation returned by form: discovery. Form hashes bind the root and every literal include.")
     command_source: ParameterSource | None = Field(default=None,
         description="Admit an exact command absent from the legacy registry only when pinned installed help explicitly names it under Function Name or Function Chooser. This does not declare parameter fields.")
 
@@ -135,7 +136,7 @@ def register(mcp, root: Path, controls):
 
     @mcp.tool(name="surpac_function_catalog", annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def catalog(params: CatalogInput) -> dict:
-        """Discover installed native functions, fields, choices, bounds, table columns and common graphical-input tables. Missing canonical names may use a pinned installed command_source; exact installed help/tutorial examples may add parameter_source. Database functions require a local DDB/MDB staged by session_stage_inputs. No Tcl evaluation, executable scripts or global settings. Discovery is not execution proof."""
+        """Discover installed native functions, fields, choices, bounds, table columns and common graphical-input tables. Use query='form:stope' to find installed composite form citations; pass a matching citation as parameter_source with an exact command to inspect its literal fields, including included parameter panels. A form citation adds data definitions only, never command authority. Missing canonical names need pinned installed command_source. Database functions require a staged local DDB/MDB. No Tcl evaluation, executable scripts or global settings. Discovery is not execution proof."""
         values = params.model_dump()
         if values['command_source'] is None:
             values.pop('command_source')
@@ -143,7 +144,7 @@ def register(mcp, root: Path, controls):
 
     @mcp.tool(name="surpac_function_open", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def open_function(params: FunctionOpenInput) -> dict:
-        """Invoke a discovered native function on an owned Java-enabled work copy. forms supports ordered repeated field maps; parameters supports literal scalar/table data pinned to parameter_source from official help. Use catalog with the same source to discover exact table columns. mode=apply submits supplied values without mouse input; omitted known forms remain interactive. Reconcile function_get before controls_end and native readback/save/reopen. SUBMITTED/return0 alone is not output proof. No arbitrary Tcl/shell, host input or global changes. UNKNOWN may have effects; never replay."""
+        """Invoke a discovered native function on an owned Java-enabled work copy. forms supports repeated field maps; parameter_source accepts installed help or a Forms/name.tcl declaration citation. Use catalog with the same citation to discover exact form ID, fields and table columns. Composite forms are read without running their callbacks. Begin unfamiliar forms in interactive mode with explicit values and inspect the actual window. apply submits supplied values without mouse input; omitted forms stay interactive. Reconcile function_get, finish controls and verify native readback/save/reopen. Return0 alone is not output proof. No arbitrary Tcl/shell, host input or global changes. UNKNOWN may have effects; never replay."""
         values = params.model_dump()
         if values['command_source'] is None:
             values.pop('command_source')

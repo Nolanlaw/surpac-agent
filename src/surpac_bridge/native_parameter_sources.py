@@ -372,8 +372,20 @@ def load_command_source(root, function_name, source, *, library=None):
     raise ValueError('This installed passage does not document the exact requested native command')
 
 
-def load_parameter_specs(root, function_name, source, *, library=None):
+def load_parameter_specs(root, function_name, source, *, library=None, forms_dir=None):
     """Validate the existing help citation, then read those same original bytes."""
+    if isinstance(source, dict) and str(source.get("document_id", "")).startswith("Forms/"):
+        if set(source) != {"document_id", "source_sha256"}:
+            raise ValueError("Supply exactly document_id and source_sha256 for the installed form")
+        from .installed_forms import load_form
+        from .native_functions import declared_specs
+        directory = (Path(forms_dir) if forms_dir is not None else
+                     surpac_executable(Path(root)).parents[2] / "share/resource/forms")
+        definition, receipt = load_form(directory, source["document_id"], source["source_sha256"])
+        form_id = definition["form_id"]
+        specs = declared_specs({form_id: list(definition["fields"]) + list(definition["tables"])},
+                               {form_id: definition})
+        return specs, dict(receipt, function_name=function_name)
     text, receipt = _load_help_source(root, source, library)
     specs = extract_parameter_specs(text, function_name)
     receipt.update(function_name=function_name, source=receipt.get("source_kind", "INSTALLED_OFFICIAL_HELP"))

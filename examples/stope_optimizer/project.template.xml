@@ -1,0 +1,110 @@
+<?xml version="1.0"?>
+<Activity description="SYNTHETIC ENGINEERING TEST" version="3.1.1" create_guid="no">
+  <License>
+    <vendor name="geovia" product_suite="ug"></vendor>
+  </License>
+  <Logger emit_verbose_messages="no"><log_file name="sso_out/run_v6.log" append="no"/><console xml_display="no"/></Logger>
+  <MIP_Solver timeLimitHours="0.5" presolve="on" emphasis="balanced" gapRelativeTolerance="0.00001" integralityTolerance="0.00001">
+    <lp_solve></lp_solve>
+  </MIP_Solver>
+  <Scenario description="SYNTHETIC TEST_SCORE NOT RESOURCE">
+    <Input>
+      <block_model>
+        <input_data>
+          <geovia_blockmodel file_name="sso_synthetic.mdl"></geovia_blockmodel>
+        </input_data>
+        <optimisation>
+          <field name="score" default="0.000"></field>
+        </optimisation>
+        <density>
+          <field name="unit_mass" default="1.000"></field>
+        </density>
+      </block_model>
+    </Input>
+    <Output>
+      <stope_wireframe>
+        <output_data_wireframe>
+          <geovia_output_triangulation database_name="sso_out/run_v6.dtm">
+            <geovia_shapes shape_id="1" subeconomic_id="2" failed_id="3"></geovia_shapes>
+          </geovia_output_triangulation>
+        </output_data_wireframe>
+        <colour number="15" red="0" green="255" blue="0"></colour>
+        <subeconomic_stope_design>
+          <colour number="20" red="51" green="8" blue="0"></colour>
+        </subeconomic_stope_design>
+      </stope_wireframe>
+      <stope_report>
+        <detailed_report>
+          <output_data>
+            <csv file_name="sso_out/run_v6.csv"></csv>
+          </output_data>
+        </detailed_report>
+      </stope_report>
+    </Output>
+    <Control>
+      <stope_orientation plane="xz"></stope_orientation>
+      <layout_framework>
+        <volume_specification xmorig="1000.000" ymorig="2000.000" zmorig="100.000" xextent="40.000" yextent="40.000" zextent="40.000"></volume_specification>
+        <slice_framework>
+          <regular_framework>
+            <u_regular uinc="10" nu="4"></u_regular>
+            <v_regular vinc="10" nv="4"></v_regular>
+          </regular_framework>
+        </slice_framework>
+      </layout_framework>
+      <optimisation_method>
+        <cutoff_type>
+          <grade_cutoff></grade_cutoff>
+        </cutoff_type>
+        <cutoff_evaluation>
+          <single_value value="2.000"></single_value>
+        </cutoff_evaluation>
+      </optimisation_method>
+      <evaluation_parameters>
+        <evaluation_report report_type="total"></evaluation_report>
+        <stope_waste maximum_fraction="1.000"></stope_waste>
+        <model_discretisation_interval unumber="4" vnumber="4"></model_discretisation_interval>
+        <exact_wireframe_cell_evaluation></exact_wireframe_cell_evaluation>
+      </evaluation_parameters>
+      <stope_shape>
+        <slice_method>
+          <stope_layout>
+            <stoping_unit></stoping_unit>
+          </stope_layout>
+          <stope_geometry>
+            <vertical>
+              <vertical_stope_slice interval="1.000">
+                <vertical_apparent_dip default_dip="90.000" default_strike="0.000"></vertical_apparent_dip>
+              </vertical_stope_slice>
+              <stope_width>
+                <range min="5.000" max="10.000"></range>
+              </stope_width>
+              <waste_pillar_width minimum="2.600"></waste_pillar_width>
+              <wall_dilution>
+                <global_offset>
+                  <near_distance>
+                    <single_value value="0.000"></single_value>
+                  </near_distance>
+                  <far_distance>
+                    <single_value value="0.000"></single_value>
+                  </far_distance>
+                </global_offset>
+              </wall_dilution>
+              <dip_angle>
+                <global_wall_angle>
+                  <equal_near_far>
+                    <limited_range max="90.010" max_change="0.010" min="89.990"></limited_range>
+                  </equal_near_far>
+                </global_wall_angle>
+              </dip_angle>
+              <strike_angle>
+                <limited_range max="0.010" max_change="0.010" min="-0.010"></limited_range>
+              </strike_angle>
+              <vertical_side_length_ratio front_back_maximum="10.000" top_bottom_maximum="10.000"></vertical_side_length_ratio>
+            </vertical>
+          </stope_geometry>
+        </slice_method>
+      </stope_shape>
+    </Control>
+  </Scenario>
+</Activity>

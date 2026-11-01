@@ -1,0 +1,342 @@
+{
+  "bundle_id": "surpac_w37_native_mesh_exchange_bundle",
+  "work_order": "W37",
+  "title": "Surpac Native Mesh Handover Exchange Bundle",
+  "purpose": "Deterministic geometry and attribute-keyed identity sidecar for native Surpac DXF mesh handover",
+  "provenance": {
+    "source_software": "Surpac Agent",
+    "export_mode": "Native 3DFACE DXF mesh export",
+    "dxf_standard": "Derived ASCII DXF AC1009",
+    "native_naming_convention": "SSO_obj_{object_id}_tris_{trisolation_id}",
+    "native_exporter_observed_layer_length": 16,
+    "derived_grouping": "Compact unique O{object}_T{trisolation}; no collided groups"
+  },
+  "crs": {
+    "status": "EXPLICIT_LOCAL",
+    "name": "local UNKNOWN",
+    "epsg": null,
+    "axis_convention": [
+      "X_EAST",
+      "Y_NORTH",
+      "Z_ELEVATION"
+    ],
+    "note": "Explicitly declared as local UNKNOWN coordinate reference system. No implicit EPSG projection is assumed."
+  },
+  "units": {
+    "coordinate_unit": "metre",
+    "insunits_code": 6,
+    "declaration_status": "EXPLICIT_SIDECAR",
+    "dxf_insunits_status": "ABSENT_IN_AC1009_HEADER",
+    "note": "The actual native export omits INSUNITS. Metre comes from the explicit synthetic engineering contract, with no coordinate scaling."
+  },
+  "bound_files": {
+    "geometry_dxf": {
+      "path": "mesh1.dxf",
+      "sha256": "10385f206be2a07b968434612ca52a53efef219c84ff79fad8f7b5994d839254"
+    },
+    "attribute_csv": {
+      "path": "native-triangles.csv",
+      "sha256": "c41e1afca8c8d37dcd8108575e8b57d1e3cfe48dee4bffe1fc1e06c492fd164f"
+    },
+    "geometry_stl": {
+      "path": "mesh.stl",
+      "sha256": "354b20f40072aaba0a312cc3c57e4da660fa2de208d29ad9b8630d826cc8d0b3"
+    }
+  },
+  "target_recipes": {
+    "itasca": {
+      "target_software": "Itasca FLAC3D / 3DEC (v9.2+)",
+      "primary_source_url": "https://docs.itascacg.com/itasca920/common/geometry/doc/manual/commands/cmd_geometry.import.html",
+      "command": "geometry import 'mesh1.dxf' format dxf",
+      "syntax": "geometry import <filename> format dxf [set <name>] [group <name> [slot <slot>]] [offset <vector>]",
+      "supported_formats": [
+        "dxf (partial AutoCAD 12)",
+        "geometry (.geom)",
+        "stl"
+      ],
+      "unsupported_formats": [
+        "obj (NOT supported by Itasca geometry import)"
+      ],
+      "layer_assignment": "DXF layer names are automatically assigned to group slot 1.",
+      "surpac_side_boundary_note": "This handover specification defines Surpac-side geometry export and sidecar attribution only. It does NOT execute FLAC3D numerical simulation, boundary conditions, constitutive models, or mesh zoning.",
+      "stl_command": "geometry import 'mesh.stl' format stl"
+    }
+  },
+  "attribute_keyed_identity": {
+    "scope": "Exchange bundle geometry + attribute keyed identity sidecar",
+    "disclaimer": "Documents exchange bundle geometry + attribute keyed identity sidecar. We do NOT claim that a generic CSV is an ISA-95/B2MML enterprise integration or Caterpillar MineStar integration. No fabricated mining, grade, density, or QAQC data are included.",
+    "key_schema": {
+      "object_id": "integer",
+      "trisolation_id": "integer",
+      "triangle_id": "integer"
+    },
+    "summary": {
+      "total_objects": 1,
+      "total_trisolations": 64,
+      "total_triangles": 1024,
+      "triangles_per_trisolation": 16
+    }
+  },
+  "schema": "SurpacAgent-MeshExchange/v1",
+  "data_kind": "SYNTHETIC_ENGINEERING_FIXTURE",
+  "native_export_preserved": true,
+  "derived_from_sha256": "781f3074ddb3746778d0e6fd137422baa81e0666d627b2558c43bb3ebb71a796",
+  "group_identity": {
+    "O1_T1": {
+      "object_id": 1,
+      "trisolation_id": 1
+    },
+    "O1_T2": {
+      "object_id": 1,
+      "trisolation_id": 2
+    },
+    "O1_T3": {
+      "object_id": 1,
+      "trisolation_id": 3
+    },
+    "O1_T4": {
+      "object_id": 1,
+      "trisolation_id": 4
+    },
+    "O1_T5": {
+      "object_id": 1,
+      "trisolation_id": 5
+    },
+    "O1_T6": {
+      "object_id": 1,
+      "trisolation_id": 6
+    },
+    "O1_T7": {
+      "object_id": 1,
+      "trisolation_id": 7
+    },
+    "O1_T8": {
+      "object_id": 1,
+      "trisolation_id": 8
+    },
+    "O1_T9": {
+      "object_id": 1,
+      "trisolation_id": 9
+    },
+    "O1_T10": {
+      "object_id": 1,
+      "trisolation_id": 10
+    },
+    "O1_T11": {
+      "object_id": 1,
+      "trisolation_id": 11
+    },
+    "O1_T12": {
+      "object_id": 1,
+      "trisolation_id": 12
+    },
+    "O1_T13": {
+      "object_id": 1,
+      "trisolation_id": 13
+    },
+    "O1_T14": {
+      "object_id": 1,
+      "trisolation_id": 14
+    },
+    "O1_T15": {
+      "object_id": 1,
+      "trisolation_id": 15
+    },
+    "O1_T16": {
+      "object_id": 1,
+      "trisolation_id": 16
+    },
+    "O1_T17": {
+      "object_id": 1,
+      "trisolation_id": 17
+    },
+    "O1_T18": {
+      "object_id": 1,
+      "trisolation_id": 18
+    },
+    "O1_T19": {
+      "object_id": 1,
+      "trisolation_id": 19
+    },
+    "O1_T20": {
+      "object_id": 1,
+      "trisolation_id": 20
+    },
+    "O1_T21": {
+      "object_id": 1,
+      "trisolation_id": 21
+    },
+    "O1_T22": {
+      "object_id": 1,
+      "trisolation_id": 22
+    },
+    "O1_T23": {
+      "object_id": 1,
+      "trisolation_id": 23
+    },
+    "O1_T24": {
+      "object_id": 1,
+      "trisolation_id": 24
+    },
+    "O1_T25": {
+      "object_id": 1,
+      "trisolation_id": 25
+    },
+    "O1_T26": {
+      "object_id": 1,
+      "trisolation_id": 26
+    },
+    "O1_T27": {
+      "object_id": 1,
+      "trisolation_id": 27
+    },
+    "O1_T28": {
+      "object_id": 1,
+      "trisolation_id": 28
+    },
+    "O1_T29": {
+      "object_id": 1,
+      "trisolation_id": 29
+    },
+    "O1_T30": {
+      "object_id": 1,
+      "trisolation_id": 30
+    },
+    "O1_T31": {
+      "object_id": 1,
+      "trisolation_id": 31
+    },
+    "O1_T32": {
+      "object_id": 1,
+      "trisolation_id": 32
+    },
+    "O1_T33": {
+      "object_id": 1,
+      "trisolation_id": 33
+    },
+    "O1_T34": {
+      "object_id": 1,
+      "trisolation_id": 34
+    },
+    "O1_T35": {
+      "object_id": 1,
+      "trisolation_id": 35
+    },
+    "O1_T36": {
+      "object_id": 1,
+      "trisolation_id": 36
+    },
+    "O1_T37": {
+      "object_id": 1,
+      "trisolation_id": 37
+    },
+    "O1_T38": {
+      "object_id": 1,
+      "trisolation_id": 38
+    },
+    "O1_T39": {
+      "object_id": 1,
+      "trisolation_id": 39
+    },
+    "O1_T40": {
+      "object_id": 1,
+      "trisolation_id": 40
+    },
+    "O1_T41": {
+      "object_id": 1,
+      "trisolation_id": 41
+    },
+    "O1_T42": {
+      "object_id": 1,
+      "trisolation_id": 42
+    },
+    "O1_T43": {
+      "object_id": 1,
+      "trisolation_id": 43
+    },
+    "O1_T44": {
+      "object_id": 1,
+      "trisolation_id": 44
+    },
+    "O1_T45": {
+      "object_id": 1,
+      "trisolation_id": 45
+    },
+    "O1_T46": {
+      "object_id": 1,
+      "trisolation_id": 46
+    },
+    "O1_T47": {
+      "object_id": 1,
+      "trisolation_id": 47
+    },
+    "O1_T48": {
+      "object_id": 1,
+      "trisolation_id": 48
+    },
+    "O1_T49": {
+      "object_id": 1,
+      "trisolation_id": 49
+    },
+    "O1_T50": {
+      "object_id": 1,
+      "trisolation_id": 50
+    },
+    "O1_T51": {
+      "object_id": 1,
+      "trisolation_id": 51
+    },
+    "O1_T52": {
+      "object_id": 1,
+      "trisolation_id": 52
+    },
+    "O1_T53": {
+      "object_id": 1,
+      "trisolation_id": 53
+    },
+    "O1_T54": {
+      "object_id": 1,
+      "trisolation_id": 54
+    },
+    "O1_T55": {
+      "object_id": 1,
+      "trisolation_id": 55
+    },
+    "O1_T56": {
+      "object_id": 1,
+      "trisolation_id": 56
+    },
+    "O1_T57": {
+      "object_id": 1,
+      "trisolation_id": 57
+    },
+    "O1_T58": {
+      "object_id": 1,
+      "trisolation_id": 58
+    },
+    "O1_T59": {
+      "object_id": 1,
+      "trisolation_id": 59
+    },
+    "O1_T60": {
+      "object_id": 1,
+      "trisolation_id": 60
+    },
+    "O1_T61": {
+      "object_id": 1,
+      "trisolation_id": 61
+    },
+    "O1_T62": {
+      "object_id": 1,
+      "trisolation_id": 62
+    },
+    "O1_T63": {
+      "object_id": 1,
+      "trisolation_id": 63
+    },
+    "O1_T64": {
+      "object_id": 1,
+      "trisolation_id": 64
+    }
+  }
+}

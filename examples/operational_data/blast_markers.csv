@@ -1,0 +1,4 @@
+marker_id,before_x,before_y,before_z,after_x,after_y,after_z
+B1,1000,2000,100,1002,1999,100.5
+B2,1010,2010,100,1012,2009,100.5
+B3,1020,2000,100,,,

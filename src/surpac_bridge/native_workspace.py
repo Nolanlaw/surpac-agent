@@ -22,6 +22,8 @@ DATA_SUFFIXES = {
     ".sdb", ".sna",  # Survey connection definitions and saved network observations.
     ".swa", ".lpf", ".dwf",  # Native workspace, saved log format and plotted work copies.
     ".dsmp", ".dsep",  # Dynamic Shells model and estimation parameters.
+    ".mod", ".par", ".res", ".msq", ".pil",  # Whittle exchange data, never executed.
+    ".xml",  # Only bounded native SSO Activity projects are admitted below.
 }
 DATABASE_DEFINITION_SUFFIXES = {".ddb", ".sdb"}
 PARAMETER_ROOTS = {".dsmp": "RapidResourceModellingData", ".dsep": "EstimationParametersData"}
@@ -131,7 +133,7 @@ def _manifest(root, session_id):
 
 
 def copy_inputs(root, manager, cwd, command_id, files, *, ddb_encoding=None,
-                dxf_coordinate_unit=None, dxf_unit_evidence=None):
+                dxf_coordinate_unit=None, dxf_unit_evidence=None, stope_dtd=None):
     root, cwd = Path(root).resolve(), Path(cwd).resolve()
     if not cwd.is_relative_to(root) or cwd == root:
         raise ValueError("Native inputs require the exact owned work-copy directory")
@@ -154,6 +156,10 @@ def copy_inputs(root, manager, cwd, command_id, files, *, ddb_encoding=None,
             raise ValueError("Selected source hash changed; inspect it before creating a new copy")
         if source.suffix.lower() in PARAMETER_ROOTS:
             validate_parameter_file(source)
+        if source.suffix.lower() == '.xml':
+            from .stope_project import validate_stope_project
+            validate_stope_project(source, cwd, stope_dtd,
+                                   require_inputs=False, require_fresh_outputs=False)
         total += source.stat().st_size
         if total > 2 * 1024**3:
             raise ValueError("Selected inputs exceed 2 GiB; split by meaningful project units")

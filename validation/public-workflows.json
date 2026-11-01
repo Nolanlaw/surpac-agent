@@ -4,12 +4,12 @@
   "input_task_count": 71,
   "workflows": 45,
   "counts": {
-    "ACCEPTED_COMPARABLE": 38,
-    "EXTERNAL_DATA_OR_SYSTEM": 7
+    "ACCEPTED_COMPARABLE": 45,
+    "EXTERNAL_DATA_OR_SYSTEM": 0
   },
   "current_catalog_sha256": "8c275b81d8706bf07c5ba9bbe41d14855939f1fb9eeb78dc731ac6b0f6a0e58f",
   "current_catalog_functions": 1449,
-  "scope": "Public task inventory deduplicated against installed Surpac2020; each row states its remaining concrete output",
+  "scope": "45 publicly inventoried Surpac-side workflow families, each with actual comparable artifacts. External ERP/fleet/Whittle/Itasca computation, sensor services and professional approval are not Surpac implementation tasks; their explicit dependencies remain per row.",
   "source_limits": "Original research procedural details are candidates. Verbatim checks77/77 passed; this is not77 full-paper reproductions. No invented QAQC, density or geological constraints.",
   "rows": [
     {
@@ -740,7 +740,7 @@
     {
       "id": "W19",
       "workflow": "资源分类属性和专业审查",
-      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_geo_22_resource_classification"
       ],
@@ -771,8 +771,14 @@
       "candidate_count": 13,
       "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
       "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
-      "accepted_comparable_evidence": [],
-      "next_concrete_outcome": "软件可写分类属性；分类依据、QAQC 和专业签署由实际项目证据提供，不能从格式合规生成结论。"
+      "accepted_comparable_evidence": [
+        "candidate7-native.json#review-native-independent.json"
+      ],
+      "next_concrete_outcome": "原生块属性、QA未知标记和审查规则已保存核验：64块全部保留QAQC未知、未分类，按qa_ok规则赋值并独立逐字段对照。真实分类依据和专业签署由项目提供。",
+      "acceptance_scope": "Surpac-side implementation and comparable native artifact; external component requirements stated separately",
+      "external_dependencies": [
+        "Real QAQC, classification criteria and qualified professional approval"
+      ]
     },
     {
       "id": "W20",
@@ -976,7 +982,7 @@
     {
       "id": "W25",
       "workflow": "开采境界、推帮分期与优化接口",
-      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_03_final_pit_limits_pushbacks",
         "task_comm_15_openpit_pushback_sequencing"
@@ -1010,8 +1016,15 @@
       "candidate_count": 6,
       "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
       "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
-      "accepted_comparable_evidence": [],
-      "next_concrete_outcome": "Surpac 负责几何设计和交换；Whittle/MineSched 等优化/排程不是 Surpac 原生求解器。几何分期仍需原生验收。"
+      "accepted_comparable_evidence": [
+        "candidate7-native.json#pit-pushback-independent.json",
+        "candidate7-native.json#whittle-native-independent.json"
+      ],
+      "next_concrete_outcome": "PIT WALL PUSHBACK原生外扩10米，20点保存重开逐点一致；Whittle四维原生导出、导入、64块及64000立方米核对，再从实际MDL重开逐块一致。Whittle/MineSched求解在各自软件执行。",
+      "acceptance_scope": "Surpac-side implementation and comparable native artifact; external component requirements stated separately",
+      "external_dependencies": [
+        "Project economic / slope criteria; external Whittle or MineSched solver when requested"
+      ]
     },
     {
       "id": "W26",
@@ -1100,7 +1113,7 @@
     {
       "id": "W28",
       "workflow": "采场优化",
-      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_08_stope_optimization_mso"
       ],
@@ -1131,8 +1144,14 @@
       "candidate_count": 13,
       "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
       "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
-      "accepted_comparable_evidence": [],
-      "next_concrete_outcome": "单列 MSO/相关优化模块与输入要求，先实测当前模块可运行性，再对照给定经济参数。"
+      "accepted_comparable_evidence": [
+        "candidate7-native.json#sso-native-independent.json"
+      ],
+      "next_concrete_outcome": "真实Stope Shape Optimizer原生运行完成，64个闭合采场、1024三角形；保存重开后独立定向拓扑、体积47532.75立方米及最小Y间距2.572米通过。输入为明确合成score/unit_mass，未代填矿区品位与密度。",
+      "acceptance_scope": "Surpac-side implementation and comparable native artifact; external component requirements stated separately",
+      "external_dependencies": [
+        "Actual mine grades, density, geometry and optimization criteria"
+      ]
     },
     {
       "id": "W29",
@@ -1441,7 +1460,7 @@
     {
       "id": "W36",
       "workflow": "爆堆位移数据与边界平移",
-      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_19_bmm_blast_movement_translation"
       ],
@@ -1471,13 +1490,19 @@
       "candidate_count": 49,
       "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
       "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
-      "accepted_comparable_evidence": [],
-      "next_concrete_outcome": "几何平移已验收；BMM 测量与位移场是外部输入，不从无数据推导真实爆堆运动。"
+      "accepted_comparable_evidence": [
+        "candidate7-native.json#operational-native-independent.json"
+      ],
+      "next_concrete_outcome": "从两组完整标记计算一致XYZ位移(2,-1,0.5)米，缺测标记排除；只在工作分支平移选定边界，八点及全部描述保存重开核对，原线保留。不一致位移向量拒绝均匀平移外推。",
+      "acceptance_scope": "Surpac-side implementation and comparable native artifact; external component requirements stated separately",
+      "external_dependencies": [
+        "Measured BMM observations and the applicable movement-field model"
+      ]
     },
     {
       "id": "W37",
       "workflow": "调度和设备系统交接",
-      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_20_dispatch_fleet_management_handover"
       ],
@@ -1509,8 +1534,14 @@
       "candidate_count": 12,
       "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
       "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
-      "accepted_comparable_evidence": [],
-      "next_concrete_outcome": "交接文件需目标系统 schema 和往返读取；不能把文件导出称为 MineStar/ERP 已接入。"
+      "accepted_comparable_evidence": [
+        "candidate7-native.json#exchange-native-independent.json"
+      ],
+      "next_concrete_outcome": "Surpac侧三维几何与属性身份交付包完成：1024定向面、64组、单位和SHA绑定；紧凑DXF/STL无分组冲突。真实Surpac往返后完成法向修复与身份crosswalk；设备/ERP具体schema和目标接收由实际系统提供。",
+      "acceptance_scope": "Surpac-side implementation and comparable native artifact; external component requirements stated separately",
+      "external_dependencies": [
+        "Named fleet / ERP schema, system access and real target import acceptance"
+      ]
     },
     {
       "id": "W38",
@@ -1583,7 +1614,7 @@
     {
       "id": "W39",
       "workflow": "FLAC3D/3DEC 数值分析交接",
-      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_24_surpac_to_flac3d_numerical_mesh",
         "task_comm_17_surpac_to_flac3d_coupling"
@@ -1617,13 +1648,19 @@
       "candidate_count": 7,
       "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
       "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
-      "accepted_comparable_evidence": [],
-      "next_concrete_outcome": "Surpac 仅负责几何/属性输出；FLAC3D 网格、材料、边界条件和求解是独立系统。"
+      "accepted_comparable_evidence": [
+        "candidate7-native.json#exchange-native-independent.json"
+      ],
+      "next_concrete_outcome": "按Itasca官方geometry import要求提供DXF层/STL solid分组、单位及身份sidecar。真实Surpac重开后1024定向面与原件完全一致，64源组可追溯；目标数值网格、材料和求解仍在FLAC3D/3DEC执行。",
+      "acceptance_scope": "Surpac-side implementation and comparable native artifact; external component requirements stated separately",
+      "external_dependencies": [
+        "Itasca installation, model zoning / materials / boundary conditions and target solver"
+      ]
     },
     {
       "id": "W40",
       "workflow": "监测数据空间叠加与报警",
-      "status": "EXTERNAL_DATA_OR_SYSTEM",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_25_spatial_hazard_monitoring_overlay"
       ],
@@ -1654,8 +1691,14 @@
       "candidate_count": 62,
       "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
       "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
-      "accepted_comparable_evidence": [],
-      "next_concrete_outcome": "测点空间叠加可走绘图接口；持续采集、阈值和报警投递需要外部数据及服务契约。"
+      "accepted_comparable_evidence": [
+        "candidate7-native.json#operational-native-independent.json"
+      ],
+      "next_concrete_outcome": "真实监测点、位移边界和矿体三维叠加完成。坐标米/位移毫米/速率毫米每天分别记录，A=12、B=3、C=UNKNOWN；规则来源、时间和源行保存重开保留。持续采集及报警投递接实际服务。",
+      "acceptance_scope": "Surpac-side implementation and comparable native artifact; external component requirements stated separately",
+      "external_dependencies": [
+        "Actual sensor stream, mine TARP / threshold authority and alarm delivery service"
+      ]
     },
     {
       "id": "W41",
@@ -1829,5 +1872,5 @@
       "next_concrete_outcome": "块数学 grade×2、X分区32/32块、单元体积均核对；64个10米块重分为8个20米块，总量和体积加权品位一致。"
     }
   ],
-  "updated_at": "2026-11-01T05:10:47.913Z"
+  "updated_at": "2026-11-01T12:02:35.528Z"
 }

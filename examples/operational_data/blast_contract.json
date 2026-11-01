@@ -1,0 +1,9 @@
+{
+  "coordinate_unit": "metre",
+  "axis": "X_E_Y_N_Z_UP",
+  "coordinate_reference": "LOCAL UNKNOWN - SYNTHETIC engineering grid",
+  "source_evidence": "Explicit SYNTHETIC acceptance fixture, not site measurements",
+  "data_kind": "SYNTHETIC",
+  "method": "uniform_translation",
+  "uniformity_tolerance_m": 0.001
+}

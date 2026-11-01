@@ -14,6 +14,49 @@ MAX_NESTING_DEPTH: int = 32         # Maximum container nesting depth
 MAX_FIELD_COUNT: int = 10_000       # Maximum declared fields per form
 
 
+def _attach_dependencies(text, fields, tables):
+    """Read the small literal dependency subset; never evaluate Tcl expressions.
+
+    Read options as complete commands, so semicolons, callbacks and compound
+    expressions cannot be mistaken for a simple inactive branch. Unknown
+    conditions are retained and remain mandatory in automatic file preflight.
+    """
+    declaration = re.compile(r'(Guido\w+)\s+([A-Za-z][A-Za-z0-9_]*)\s+\{(.*)\}\s*', re.S)
+    containers = {"GuidoForm", "GuidoPanel", "GuidoScrollPane", "GuidoTabbedPane",
+                  "GuidoButtonGroupPanel", "GuidoTable"}
+    expression = re.compile(
+        r'-dependency\s+\{\s*"\[\s*\$([A-Za-z][A-Za-z0-9_]*)\s+'
+        r'getCurrentValue\s*\]"\s*(==|!=)\s*"([^"\\{}\[\]$;\r\n]*)"\s*\}\s*')
+    by_line = {}
+    for metadata in [*fields.values(), *tables.values(),
+                     *(column for table in tables.values() for column in table["columns"].values())]:
+        by_line.setdefault(metadata["line"], []).append(metadata)
+
+    def walk(source, first_line=1, inherited=(), depth=0):
+        if depth > MAX_NESTING_DEPTH:
+            return
+        for local_line, command in iter_commands(source):
+            match = declaration.fullmatch(command)
+            if not match:
+                continue
+            widget, name, body = match.groups()
+            line = first_line + local_line - 1
+            conditions = list(inherited)
+            for _, option in iter_commands(body):
+                if re.match(r'-dependency(?:\s|$)', option):
+                    parsed = expression.fullmatch(option)
+                    conditions.append(dict(field=parsed[1], operator=parsed[2], value=parsed[3])
+                                      if parsed else None)
+            for metadata in by_line.get(line, ()):
+                if metadata["name"] == name and conditions:
+                    metadata["active_when"] = conditions
+            if widget in containers:
+                origin = line + command[:match.start(3)].count("\n")
+                walk(body, origin, conditions, depth + 1)
+
+    walk(text)
+
+
 def iter_commands(text, issues=None):
     """Separate literal Tcl command text without evaluation or substitutions.
 
@@ -764,6 +807,7 @@ def parse_guido_form(text: str, expected_form_id: Optional[str] = None) -> Dict[
     form_tip = form_options["-tip"][0] if "-tip" in form_options and form_options["-tip"] else None
     form_help_id = _parse_literal(form_options["-help_id"][0]) if "-help_id" in form_options and form_options["-help_id"] else None
 
+    _attach_dependencies(text, fields, tables)
     complete = (len(unsupported) == 0 and bool(form_id))
 
     return {

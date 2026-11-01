@@ -196,8 +196,31 @@ def render_body(known_forms, forms=None, parameters=None, parameter_specs=None, 
         if not isinstance(values, dict) or len(values) > 100:
             raise ValueError("Provide at most100 literal fields per native form")
         if automatic:
+            def active(key, trail=()):
+                if key in trail:
+                    return None
+                definition = definitions.get(key)
+                metadata = definition.get("metadata", {}) if isinstance(definition, dict) else {}
+                conditions = metadata.get("active_when", [])
+                states = []
+                for condition in conditions:
+                    if not isinstance(condition, dict):
+                        return None
+                    controller = condition["field"]
+                    declared = definitions.get(controller)
+                    if (controller not in values or not isinstance(declared, dict)
+                            or declared.get("kind") != "scalar"
+                            or active(controller, (*trail, key)) is not True):
+                        return None
+                    current = validate_declared_scalar(values[controller], declared["metadata"])
+                    equal = current == condition["value"]
+                    states.append(equal if condition["operator"] == "==" else not equal)
+                return all(states)
+
             required = set()
             for key, definition in definitions.items():
+                if active(key) is False:
+                    continue
                 if (_FILE_FIELD.search(key.rsplit(".", 1)[-1]) or isinstance(definition, dict)
                         and definition.get("metadata", {}).get("kind") == "file"):
                     required.add(key.split(".", 1)[0])

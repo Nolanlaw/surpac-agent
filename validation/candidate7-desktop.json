@@ -1,0 +1,80 @@
+{
+  "schema": "surpac-model-native-evidence/v1",
+  "build": "0.5.0-candidate.7",
+  "host": "DSH original desktop chat",
+  "tool_count": 110,
+  "task": "Self-consult official help; native PIT WALL PUSHBACK2m; save and native reopen",
+  "session_id": "sp-719fc5149db107116882ce49",
+  "private_record_turn": 14,
+  "native_save_state": "SUCCEEDED",
+  "native_reopen_verified": true,
+  "independent_file_check": {
+    "state": "VERIFIED_MODEL_NATIVE_PUSHBACK_SAVE_REOPEN",
+    "points": 20,
+    "segments": 4,
+    "requested_offset_m": 2,
+    "all_D1_D100_preserved": true,
+    "source_sha256": "b33be1d237f430db4c227a0ec1d8cfe27d29e0cecfe928b611cf7b56d70dc2a3",
+    "native_output_sha256": "4e28dea1b487e0d94e22c93b7c13690a35f0ad97fe19aa88e332ad900df0cad8",
+    "saved_sha256": "28afb1dfbdb22ea70cd6522d3d95f349613da3dee2244c8d74c435e53ed4eb95",
+    "exact_persisted_coordinates": true,
+    "checks": [
+      {
+        "string_id": 1,
+        "points": 5,
+        "closed": true,
+        "outward_shift_m": [
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      {
+        "string_id": 2,
+        "points": 5,
+        "closed": true,
+        "outward_shift_m": [
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      {
+        "string_id": 3,
+        "points": 5,
+        "closed": true,
+        "outward_shift_m": [
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      {
+        "string_id": 4,
+        "points": 5,
+        "closed": true,
+        "outward_shift_m": [
+          2,
+          2,
+          2,
+          2
+        ]
+      }
+    ]
+  },
+  "generic_native_function": true,
+  "prewritten_task_macro": false,
+  "physical_input_sent": false,
+  "foreground_forced": false,
+  "normal_close_requested": true,
+  "lease_state": "ENDED",
+  "native_windows_after_end": [],
+  "original_preserved": true,
+  "notes": [
+    "An early stale session read and staging conflict were reconciled through normal lease end before continuation.",
+    "Boundary is synthetic computational support, not a geological constraint."
+  ]
+}

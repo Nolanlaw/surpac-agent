@@ -274,7 +274,11 @@ def build_drawing_rows(
             raise ValueError("Drawing point indices must be contiguous and numbered from zero")
         counts[group] = item["point_index"] + 1
         previous = group
-    return result
+    # Native String collections enumerate strings by numeric ID, even when a
+    # new ASCII input interleaves point and polyline definitions. Canonicalise
+    # only newly generated drawings before writing; vertex/segment order and
+    # verification of user-provided original STR files remain strict.
+    return sorted(result, key=lambda row: (row['string_id'], row['segment_index'], row['point_index']))
 
 
 def verify_geometry(expected: list[dict], actual: list[dict], tolerance: float = 0.001) -> dict:

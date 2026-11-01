@@ -132,6 +132,28 @@ def _point_matches_descriptions(
     return True
 
 
+def _segment_xy_winding(points, closed):
+    """Algebraic XY orientation of the complete segment, viewed from +Z.
+
+    Subtract a local origin before summation to avoid cancellation at large
+    mine-grid coordinates. This does not validate polygon simplicity or geology.
+    """
+    if not closed:
+        return {"xy_winding": "OPEN", "signed_xy_area": None}
+    origin = points[0]
+    try:
+        area = .5 * math.fsum(
+            (a["x"] - origin["x"]) * (b["y"] - origin["y"])
+            - (b["x"] - origin["x"]) * (a["y"] - origin["y"])
+            for a, b in zip(points, points[1:]))
+    except (OverflowError, ValueError):
+        area = float("nan")
+    if not math.isfinite(area):
+        return {"xy_winding": "UNRESOLVED_NUMERIC_RANGE", "signed_xy_area": None}
+    return {"xy_winding": "COUNTERCLOCKWISE" if area > 0 else "CLOCKWISE" if area < 0 else "DEGENERATE",
+            "signed_xy_area": area}
+
+
 def query_session_geometry(params, sessions):
     """Shared source-bound query after host schema validation; no MCP imports."""
     state = sessions.get(params["session_id"]).object_state(params["layer"])
@@ -153,7 +175,8 @@ def query_session_geometry(params, sessions):
         geometry_predicates={"bbox": "point containment; segment/string AABB overlap",
             "near": "3D distance to a point or the polyline, without joining separate segments",
             "descriptions": "exact literals; segment/string requires a matching vertex",
-            "closed": "exactly coincident first/last XYZ; not polygon or topology validation"},
+             "closed": "exactly coincident first/last XYZ; not polygon or topology validation",
+             "xy_winding": "complete segment XY projection viewed from positive Z; algebraic area in project units squared, not polygon validity"},
         native_gui_selection_changed=False)
 
 
@@ -456,6 +479,8 @@ def query_geometry(
                 "segment_index": s_idx,
                 "point_count": len(pts),
                 "closed": is_closed,
+                **_segment_xy_winding(pts, is_closed),
+                "xy_projection_horizontal": seg_min[2] == seg_max[2],
                 "endpoints": {
                     "start": [p0["x"], p0["y"], p0["z"]],
                     "end": [p_end["x"], p_end["y"], p_end["z"]],

@@ -1,13 +1,13 @@
 {
   "version": "0.5.0",
-  "distribution": "0.5.0-candidate.6",
+  "distribution": "0.5.0-candidate.7",
   "scope": "Windows x64; Surpac2020; engineering product",
   "current": {
-    "build": "0.5.0-candidate.6",
-    "state": "NATIVE_WORKFLOWS_STANDALONE_INSTALL_AND_MODEL_COMPOSITION_VERIFIED",
+    "build": "0.5.0-candidate.7",
+    "state": "NATIVE_WORKFLOWS_INSTALL_MODEL_AND_DSH_VERIFIED_CODEX_RECONNECT_PENDING",
     "tools": 110,
     "tests": {
-      "scientific": 612,
+      "scientific": 709,
       "tcl": 78,
       "failures": 0,
       "errors": 0,
@@ -15,15 +15,15 @@
       "release_delta_rechecked": true
     },
     "public_workflows": {
-      "ACCEPTED_COMPARABLE": 38,
-      "EXTERNAL_DATA_OR_SYSTEM": 7
+      "ACCEPTED_COMPARABLE": 45,
+      "scope": "Surpac-side comparable artifacts; external dependencies explicit per row"
     },
     "catalog": {
       "commands": 1449,
       "installed_form_resources": 463,
       "execution_claim": false
     },
-    "native_workflows": "docs/NATIVE_WORKFLOWS.md; validation/public-workflows.json; validation/candidate5-native.json; validation/candidate6-native.json",
+    "native_workflows": "docs/NATIVE_WORKFLOWS.md; validation/public-workflows.json; validation/candidate7-native.json; validation/candidate7-model.json; validation/candidate7-desktop.json",
     "dynamic_shells": {
       "state": "VERIFIED_NATIVE_DTM_STR_REOPEN",
       "valid_samples": 3103,
@@ -78,27 +78,47 @@
       "state": "HEALTHY",
       "private_runtime": true,
       "developer_runtime_required": false,
-      "shapely": "2.1.2",
-      "geos": "3.13.1",
-      "initial_acceptance_files": 6724
+      "owned_files_after_update": 6763,
+      "protected_files_unchanged": 10,
+      "post_model_integrity": "VERIFIED_6763_OF6763"
     },
     "fresh_model_composition": {
-      "state": "VERIFIED_GEMINI_THROUGH_INSTALLED_PUBLIC_MCP",
-      "case": "Fresh PNEZD column mapping, explicit 2D adjustment, native code grouping, save/reopen and normal window close",
-      "points": 4,
-      "code_groups": 3,
-      "source_Z_and_missing_code_preserved": true,
-      "max_STR_error_m": 0.0003890685484293499,
-      "STR_tolerance_m": 0.001,
-      "native_save_reopen": true,
+      "state": "VERIFIED_GEMINI_GENERIC_SCL_NATIVE_FUNCTION_SAVE_REOPEN",
+      "case": "Derive computational envelope, construct30generic SCL steps, native5m pit-wall pushback, original and saved/reopened20point comparison",
+      "points": 20,
+      "contours": 4,
+      "max_coordinate_roundtrip_error": 0,
+      "source_and_D1_D100_preserved": true,
       "prewritten_task_macro": false,
       "implementation_writes": false,
       "host_input": false,
-      "normal_owned_window_exit": true
+      "lease_ended": true,
+      "owned_process_ended": true,
+      "model_close_button_used": false,
+      "evidence": "validation/candidate7-model.json"
     },
     "original_desktop_chats": {
-      "Codex": "Measured candidate.4 /102 in this chat; candidate.6 source stdio connection /110 verified separately. Installation does not reload an active chat.",
-      "DSH": "candidate.3 accepted; current loaded build must be measured separately"
+      "Codex": {
+        "state": "RECONNECT_PENDING",
+        "last_measured_build": "0.5.0-candidate.6",
+        "last_measured_tools": 110,
+        "current_connection": "Transport closed after exact idle MCP process refresh; no host reload API exposed",
+        "accepted_prior_task": "candidate.3 generic SCL edit, save and native reopen"
+      },
+      "DSH": {
+        "state": "VERIFIED",
+        "build": "0.5.0-candidate.7",
+        "tools": 110,
+        "task": "Official help, native2m pushback, save and native reopen",
+        "points": 20,
+        "contours": 4,
+        "all_D1_D100_preserved": true,
+        "source_preserved": true,
+        "coordinate_roundtrip_error": 0,
+        "host_input": false,
+        "normal_owned_window_exit": true,
+        "evidence": "validation/candidate7-desktop.json"
+      }
     },
     "protected_native_configuration": {
       "files": 145,
@@ -106,10 +126,10 @@
     },
     "host_physical_input": false,
     "global_configuration_changed": false,
-    "owned_native_windows": "NORMAL_EXIT_AND_LEASE_END_VERIFIED",
+    "owned_native_windows": "All owned native task processes ended; Main task windows normal-closed, model task process ended after Worker lifecycle",
     "known_subgaps": [
-      "Unreliable native2020 angular network convergence on the tested observations; explicit independent route available",
-      "External systems/data and professional classification prerequisites in seven workflow rows",
+      "Native2020 angular adjustment and flat end-area edge cases retain explicit independently verified alternatives",
+      "External fleet/ERP/Itasca/Whittle execution and professional signoff need their own systems and real project inputs",
       "Human operator comparison and another machine field installation deferred by user"
     ]
   },
@@ -429,6 +449,117 @@
       "owned_native_windows": "NORMAL_EXIT_AND_LEASE_END_VERIFIED",
       "known_subgaps": [
         "Dynamic Shells parameter XML save",
+        "Unreliable native2020 angular network convergence on the tested observations; explicit independent route available",
+        "External systems/data and professional classification prerequisites in seven workflow rows",
+        "Human operator comparison and another machine field installation deferred by user"
+      ]
+    },
+    "candidate6": {
+      "build": "0.5.0-candidate.6",
+      "state": "NATIVE_WORKFLOWS_STANDALONE_INSTALL_AND_MODEL_COMPOSITION_VERIFIED",
+      "tools": 110,
+      "tests": {
+        "scientific": 612,
+        "tcl": 78,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "release_delta_rechecked": true
+      },
+      "public_workflows": {
+        "ACCEPTED_COMPARABLE": 38,
+        "EXTERNAL_DATA_OR_SYSTEM": 7
+      },
+      "catalog": {
+        "commands": 1449,
+        "installed_form_resources": 463,
+        "execution_claim": false
+      },
+      "native_workflows": "docs/NATIVE_WORKFLOWS.md; validation/public-workflows.json; validation/candidate5-native.json; validation/candidate6-native.json",
+      "dynamic_shells": {
+        "state": "VERIFIED_NATIVE_DTM_STR_REOPEN",
+        "valid_samples": 3103,
+        "triangles": 32072,
+        "boundary_edges": 694,
+        "nonmanifold_edges": 0,
+        "closed": false,
+        "XYZ_error": 0,
+        "assay_unit": "UNKNOWN",
+        "parameter_xml_save": "VERIFIED_NATIVE_SAVE_FRESH_PROCESS_LOAD_AND_BYTE_IDENTICAL_RESAVE",
+        "parameter_xml_evidence": "validation/candidate6-native.json"
+      },
+      "native_logs": {
+        "state": "VERIFIED_FRESH_PROCESS_LPF_REPLOT",
+        "W2D_byte_identical": true,
+        "columns": [
+          "Depth",
+          "Rock code",
+          "Gold unit unknown"
+        ]
+      },
+      "native_multiview": {
+        "state": "VERIFIED_DWF_CLOSE_REOPEN",
+        "PNG_byte_identical": true,
+        "pixels": [
+          1600,
+          1132
+        ],
+        "coordinate_units": "Metric as declared by the installed vendor tutorial, not site CRS evidence"
+      },
+      "surface_envelopes": {
+        "state": "VERIFIED_LOWER_AND_UPPER_NATIVE_DTM",
+        "coverage": "intersection",
+        "method": "piecewise planar Shapely/GEOS followed by native OBJ_TO_DTM and full mesh comparison",
+        "raw_native_Lower_failure_preserved": true
+      },
+      "survey": {
+        "state": "VERIFIED_NATIVE_IMPORT_DATABASE_UPDATE_CLOSE_REOPEN",
+        "method": "Explicit optional GNU Gama2.31 SVD, followed by native Surpac operations",
+        "stations": 4,
+        "code_groups": 2,
+        "native_database_XYZ_error_m": 0,
+        "STR_error_m": 0.0003890685493388446,
+        "STR_tolerance_m": 0.001,
+        "weights": "SYNTHETIC_EXPLICIT",
+        "variance_factor_test_passed": false,
+        "native_solver_convergence_failure_preserved": true,
+        "z_adjusted": false,
+        "missing_fields_preserved": true
+      },
+      "standalone_install": {
+        "state": "HEALTHY",
+        "private_runtime": true,
+        "developer_runtime_required": false,
+        "shapely": "2.1.2",
+        "geos": "3.13.1",
+        "initial_acceptance_files": 6724
+      },
+      "fresh_model_composition": {
+        "state": "VERIFIED_GEMINI_THROUGH_INSTALLED_PUBLIC_MCP",
+        "case": "Fresh PNEZD column mapping, explicit 2D adjustment, native code grouping, save/reopen and normal window close",
+        "points": 4,
+        "code_groups": 3,
+        "source_Z_and_missing_code_preserved": true,
+        "max_STR_error_m": 0.0003890685484293499,
+        "STR_tolerance_m": 0.001,
+        "native_save_reopen": true,
+        "prewritten_task_macro": false,
+        "implementation_writes": false,
+        "host_input": false,
+        "normal_owned_window_exit": true
+      },
+      "original_desktop_chats": {
+        "Codex": "Measured candidate.4 /102 in this chat; candidate.6 source stdio connection /110 verified separately. Installation does not reload an active chat.",
+        "DSH": "candidate.3 accepted; current loaded build must be measured separately"
+      },
+      "protected_native_configuration": {
+        "files": 145,
+        "unchanged": 145
+      },
+      "host_physical_input": false,
+      "global_configuration_changed": false,
+      "owned_native_windows": "NORMAL_EXIT_AND_LEASE_END_VERIFIED",
+      "known_subgaps": [
         "Unreliable native2020 angular network convergence on the tested observations; explicit independent route available",
         "External systems/data and professional classification prerequisites in seven workflow rows",
         "Human operator comparison and another machine field installation deferred by user"

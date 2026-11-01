@@ -284,6 +284,31 @@ class JavaControlService(GuiService):
                     java_accessibility_enabled=bool(launch.get("java_accessibility_enabled")), source_preserved=preserved,
                     execution_performed=False, next_action="Observe/begin this same semantic session; end its lease before native object readback. Do not open another copy for this run ID")
 
+    def _find_reconciliation_hint(self, session_id: str | None, command_id: str | None, run_id: str | None) -> str | None:
+        if not isinstance(session_id, str) or not session_id:
+            return None
+        if any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in session_id):
+            return None
+        candidates = []
+        for cand in (command_id, run_id):
+            if isinstance(cand, str) and cand and all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in cand):
+                if cand not in candidates:
+                    candidates.append(cand)
+        for cand in candidates:
+            edit_path = self.root / "runs/surpac-session" / session_id / cand / "command.json"
+            try:
+                if edit_path.is_file() and edit_path.resolve().is_relative_to(self.root):
+                    return "surpac_get_command"
+            except (OSError, ValueError):
+                pass
+            func_path = self.root / "runs/java-controls" / session_id / "functions" / cand / "command.json"
+            try:
+                if func_path.is_file() and func_path.resolve().is_relative_to(self.root):
+                    return "surpac_function_get"
+            except (OSError, ValueError):
+                pass
+        return None
+
     def _recover_ended_lease(self):
         """Release only a matching owned semantic lease whose process ended."""
         path = self.root / "runs/.native.lock"
@@ -291,20 +316,50 @@ class JavaControlService(GuiService):
             return None
         if not path.resolve().is_relative_to(self.root) or path.stat().st_size > 16384:
             raise ValueError("Native coordination state is redirected or unexpectedly large")
-        owner = json.loads(path.read_text(encoding="utf8"))
+        try:
+            owner = json.loads(path.read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            return dict(state="NATIVE_LEASE_HELD", execution_performed=False,
+                        next_action="Native coordination state cannot be parsed; preserve and reconcile its existing owner before another operation. Never edit coordination files or start another copy to bypass its lease.")
+        if not isinstance(owner, dict):
+            return dict(state="NATIVE_LEASE_HELD", execution_performed=False,
+                        next_action="Native coordination state is not an owner mapping; preserve and reconcile it before another operation. Never edit coordination files or start another copy to bypass its lease.")
+
+        from .native_lock import _reclaim_exited_read
+        if _reclaim_exited_read(self.root, path, owner):
+            return None
+
+        rid = owner.get("run_id")
         sid = owner.get("session_id")
-        blocked = dict(state="NATIVE_LEASE_HELD", session_id=sid, run_id=owner.get("run_id"),
-                       execution_performed=False,
-                       next_action="Reconcile this existing native run/session using its advertised tools. For a live semantic session observe idle and controls_end. Never edit coordination files or start another copy to bypass its lease.")
-        if not sid:
+        cid = owner.get("command_id")
+
+        blocked = dict(state="NATIVE_LEASE_HELD", session_id=sid, run_id=rid,
+                       execution_performed=False, owner=owner)
+        if cid is not None:
+            blocked["command_id"] = cid
+
+        if not (isinstance(rid, str) and rid.startswith("gui-")):
+            hint = self._find_reconciliation_hint(sid, cid, rid)
+            if hint == "surpac_get_command":
+                blocked["reconciliation_hint"] = "surpac_get_command"
+                blocked["next_action"] = "Reconcile this existing command receipt with surpac_get_command. Never edit coordination files or start another copy to bypass its lease."
+            elif hint == "surpac_function_get":
+                blocked["reconciliation_hint"] = "surpac_function_get"
+                blocked["next_action"] = "Reconcile this native function with surpac_function_get. Never edit coordination files or start another copy to bypass its lease."
+            else:
+                blocked["next_action"] = "Reconcile this existing native run/session using its advertised tools. Never edit coordination files or start another copy to bypass its lease."
             return blocked
-        lease_path = self._directory(sid) / "lease.json"
+
+        blocked["next_action"] = "Reconcile this existing native run/session using its advertised tools. For a live semantic session observe idle and controls_end. Never edit coordination files or start another copy to bypass its lease."
+        if not sid or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in sid):
+            return blocked
+        lease_path = self.root / "runs/java-controls" / sid / "lease.json"
         if not lease_path.is_file():
             return blocked
-        lease = self._lease(sid)  # Checks the exact shared owner run_id/token.
-        if lease.get("session_id") != sid:
-            raise ValueError("Native coordination session identity changed")
         try:
+            lease = self._lease(sid)  # Checks the exact shared owner run_id/token.
+            if lease.get("session_id") != sid:
+                raise ValueError("Native coordination session identity changed")
             self.end(sid)
         except ValueError as exc:
             return dict(blocked, reason=str(exc))
