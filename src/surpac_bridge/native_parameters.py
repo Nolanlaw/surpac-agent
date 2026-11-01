@@ -122,6 +122,42 @@ def render_body(known_forms, forms=None, parameters=None, parameter_specs=None, 
             except ValueError as error:
                 raise ValueError("Invalid field " + name + ": " + str(error)) from error
             return name + '=\"' + rendered + '\"'
+        if isinstance(definition, dict) and "record_fields" in definition:
+            if not isinstance(value, dict) or set(value) != {"records"}:
+                raise ValueError("A documented nested record group needs exactly records")
+            records = value["records"]
+            if not isinstance(records, list) or len(records) > 10000:
+                raise ValueError("A native record group accepts at most10000 rows")
+            declared, rendered = definition["record_fields"], []
+            file_fields = {key for key in declared if _FILE_FIELD.search(key)}
+            if mode == "apply" and file_fields and not records:
+                raise ValueError("Supply explicit file-location records before automatic apply")
+            for row in records:
+                if not isinstance(row, dict) or len(row) > 100 or set(row) - declared.keys():
+                    raise ValueError("Nested record fields must match the pinned official definition")
+                if mode == "apply" and file_fields - row.keys():
+                    raise ValueError("Supply explicit file-location fields in every automatic record")
+                cells += len(row)
+                if cells > 100000:
+                    raise ValueError("Split native table/record input above100000 cells")
+                values = (['_action="' + ("apply" if mode == "apply" else "display") + '"']
+                          if definition.get("record_action") is True else [])
+                for key, item in sorted(row.items()):
+                    if not _KEY.fullmatch(key):
+                        raise ValueError("Reserved or invalid nested record field")
+                    if item is None:
+                        if mode == "apply" and key in file_fields:
+                            raise ValueError("Automatic record file-location fields cannot be null")
+                        if declared[key] != "nullable_scalar":
+                            raise ValueError("Null was not declared for this nested record field")
+                        values.append(key + "=null")
+                    else:
+                        metadata = definition.get("record_definitions", {}).get(key)
+                        rendered_value = (validate_declared_scalar(item, metadata)
+                                          if metadata is not None else literal_scalar(item))
+                        values.append(key + '=\"' + rendered_value + '\"')
+                rendered.append("{" + " ".join(values) + "}")
+            return name + "={" + " ".join(rendered) + "}"
         if isinstance(definition, dict) and "columns" in definition:
             if not isinstance(value, dict) or set(value) != {"columns", "rows"}:
                 raise ValueError("A documented table needs exactly columns and rows")
@@ -141,8 +177,16 @@ def render_body(known_forms, forms=None, parameters=None, parameter_specs=None, 
                 if cells > 100000:
                     raise ValueError("Split native table input above100000 cells into separate tasks")
                 column_defs = definition.get("column_definitions", {})
-                rendered.append("{" + " ".join('"' + validate_declared_scalar(item, column_defs.get(column, {})) + '"'
-                                                for column, item in zip(columns, row)) + "}")
+                values = []
+                for column, item in zip(columns, row):
+                    column_def = column_defs.get(column, {})
+                    if item is None:
+                        if column not in definition.get("nullable_columns", []) and column_def.get("null") is not True:
+                            raise ValueError("Null was not declared for this native table column: " + column)
+                        values.append("null")
+                    else:
+                        values.append('"' + validate_declared_scalar(item, column_def) + '"')
+                rendered.append("{" + " ".join(values) + "}")
             return name + "=table {" + " ".join(columns) + "} {" + " ".join(rendered) + "}"
         if definition != "scalar":
             raise ValueError("Parameter is not declared by this function's installed metadata/help")

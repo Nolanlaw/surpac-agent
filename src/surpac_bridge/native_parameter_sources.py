@@ -36,8 +36,128 @@ def _group(text, start):
 
 def _merge(target, key, value):
     if key in target and target[key] != value:
+        old = target[key]
+        if (isinstance(old, dict) and isinstance(value, dict)
+                and set(old) <= {"columns", "nullable_columns"}
+                and set(value) <= {"columns", "nullable_columns"}
+                and old.get("columns") == value.get("columns") and "columns" in old):
+            nullable = set(old.get("nullable_columns", [])) | set(value.get("nullable_columns", []))
+            target[key] = dict(columns=old["columns"], nullable_columns=sorted(nullable))
+            return
         raise ValueError("Ambiguous parameter definitions in this help document: " + key)
     target[key] = value
+
+
+def _literal_table(text, start, depth=0):
+    """Parse source data only; nested tables are for root form-table schemas."""
+    if depth > 1:
+        raise ValueError("Official form tables exceed the supported two table levels")
+    match = re.match(r"table\s*\{", text[start:])
+    if not match:
+        raise ValueError("Expected a literal table declaration")
+    columns, after = _group(text, start + match.end() - 1)
+    columns = columns.split()
+    if (not columns or len(columns) > 64 or len(set(columns)) != len(columns)
+            or any(not _IDENTIFIER.fullmatch(name) for name in columns)):
+        raise ValueError("Official table example needs unique literal column names")
+    while after < len(text) and text[after].isspace():
+        after += 1
+    body, end = _group(text, after)
+    position, rows, cells = 0, [], 0
+    while position < len(body):
+        while position < len(body) and body[position].isspace():
+            position += 1
+        if position == len(body):
+            break
+        row_text, position = _group(body, position)
+        offset, row = 0, []
+        while offset < len(row_text):
+            while offset < len(row_text) and row_text[offset].isspace():
+                offset += 1
+            if offset == len(row_text):
+                break
+            if re.match(r"table\s*\{", row_text[offset:]):
+                value, offset = _literal_table(row_text, offset, depth + 1)
+            else:
+                token = re.match(r'"[^"\\\r\n\[\]${};]*"|[A-Za-z0-9_.+-]+(?=\s|$)', row_text[offset:])
+                if not token:
+                    raise ValueError("Official form-table cells must be literal scalars, null or a literal table")
+                raw = token[0]
+                value = None if raw == "null" else raw.strip('"')
+                offset += token.end()
+            row.append(value)
+        if len(row) != len(columns):
+            raise ValueError("Official form-table row does not match its column count")
+        rows.append(row)
+        cells += len(row)
+        if len(rows) > 10000 or cells > 100000:
+            raise ValueError("Official form-table example exceeds its row/cell budget")
+    return dict(columns=columns, rows=rows), end
+
+
+def _table_spec(table):
+    if any(isinstance(value, dict) for row in table["rows"] for value in row):
+        raise ValueError("Only root form tables can contain a nested data table")
+    result = dict(columns=table["columns"])
+    nullable = sorted({name for row in table["rows"]
+                       for name, value in zip(table["columns"], row) if value is None})
+    if nullable:
+        result["nullable_columns"] = nullable
+    return result
+
+
+def _record_fields(aggregate):
+    """Read literal anonymous row maps, not nested Tcl programs or callbacks."""
+    position, fields, count, managed_action = 0, {}, 0, False
+    while position < len(aggregate):
+        while position < len(aggregate) and aggregate[position].isspace():
+            position += 1
+        if position == len(aggregate):
+            break
+        row, position = _group(aggregate, position)
+        count += 1
+        if count > 10000:
+            raise ValueError("Official nested record example exceeds10000 rows")
+        offset, seen = 0, set()
+        while offset < len(row):
+            while offset < len(row) and row[offset].isspace():
+                offset += 1
+            if offset == len(row):
+                break
+            assignment = _ASSIGNMENT.match(row, offset)
+            if assignment and assignment[1] == "_action":
+                policy = re.match(r'(?:"(?:display|apply|cancel|Default)?"|(?:display|apply|cancel|Default)\b)(?=\s|$)',
+                                  row[assignment.end():])
+                if not policy or "_action" in seen:
+                    raise ValueError("Unsupported or duplicate native record action policy")
+                seen.add("_action")
+                offset = assignment.end() + policy.end()
+                managed_action = True
+                continue
+            if not assignment or not _IDENTIFIER.fullmatch(assignment[1]):
+                raise ValueError("Official nested records must contain only literal field assignments")
+            key, offset = assignment[1], assignment.end()
+            if key in seen:
+                raise ValueError("Duplicate field in official nested record: " + key)
+            seen.add(key)
+            scalar = re.match(r'"[^"\\\r\n\[\]${};]*"|[A-Za-z0-9_.+-]+(?=\s|$)', row[offset:])
+            if not scalar:
+                raise ValueError("Official nested record values must be literal scalars or null")
+            token = scalar[0]
+            offset += scalar.end()
+            nullable = token == "null"
+            previous = fields.get(key)
+            fields[key] = "nullable_scalar" if nullable or previous == "nullable_scalar" else "scalar"
+            if len(fields) > 100:
+                raise ValueError("Official nested records exceed100 fields")
+    if not count or not fields:
+        if managed_action:
+            raise ValueError("A native record action alone does not declare data fields")
+        return None
+    result = dict(record_fields=fields)
+    if managed_action:
+        result["record_action"] = True
+    return result
 
 
 def _definitions(body, specs, form=None):
@@ -61,7 +181,23 @@ def _definitions(body, specs, form=None):
                 after += 1
             _, index = _group(body, after)
             if not key.startswith("_"):
-                _merge(target, key, {"columns": columns})
+                root_form = form is None and re.fullmatch(r"frm[A-Za-z0-9_]+", key)
+                try:
+                    parsed, _ = _literal_table(body, start)
+                except ValueError:
+                    if root_form:
+                        raise
+                    # Existing literal column metadata remains useful when a
+                    # tutorial computes its row values. It grants no nulls or
+                    # recursive input values and never evaluates those values.
+                    parsed = None
+                if root_form:
+                    fields = specs["forms"].setdefault(key, {})
+                    for row in parsed["rows"]:
+                        for column, value in zip(columns, row):
+                            _merge(fields, column, _table_spec(value) if isinstance(value, dict) else "scalar")
+                else:
+                    _merge(target, key, _table_spec(parsed) if parsed is not None else {"columns": columns})
         elif start < len(body) and body[start] == "{":
             aggregate, index = _group(body, start)
             # Installed road tutorials use frmhorizontal_road_table and
@@ -84,6 +220,10 @@ def _definitions(body, specs, form=None):
                         continue
                     fields, position = _group(aggregate, position)
                     _definitions(fields, specs, key)
+            elif form is not None and aggregate.lstrip().startswith("{") and not key.startswith("_"):
+                records = _record_fields(aggregate)
+                if records is not None:
+                    _merge(target, key, records)
         else:
             # Skip a scalar value as a word; its actual value is not trusted or used.
             if start < len(body) and body[start] == '"':
@@ -177,9 +317,23 @@ def documented_command_names(text):
     parser.close()
     lines = parser.lines
     chooser = re.compile(r'(?i)^(?:In\s+the\s+)?Function\s+Chooser\s*,?\s*(?:type|enter)\s+(.+?)\s*,?\s+and\s+press\s+(?:ENTER|RETURN)\b')
+    chooser_list = re.compile(
+        r'(?i)^(?:In\s+the\s+)?Function\s+Chooser\s*,?\s*(?:type|enter)\s+'
+        r'one\s+of\s+the\s+following\s+function\s+names\s*,?\s+and\s+press\s+'
+        r'(?:ENTER|RETURN)\s*\.?$')
     found = []
     for index, line in enumerate(lines):
         line = line.strip()
+        # Some vendor pages explicitly introduce several commands sharing one
+        # form. Only consume the immediately following uppercase-name block;
+        # prose ends it, so later examples and legacy lists cannot leak in.
+        if chooser_list.fullmatch(line):
+            for offset, item in enumerate(lines[index + 1:], index + 2):
+                name = item.strip()
+                if not re.fullmatch(r'[A-Z0-9][A-Z0-9 _/().-]{0,119}', name):
+                    break
+                found.append(dict(function_name=name,
+                                  evidence_kind='FUNCTION_CHOOSER_LIST', line=offset))
         match = re.fullmatch(r'(?i:Function\s+Name)\s*:\s*(.*)', line)
         if match:
             candidate = match[1].strip() or next((item.strip() for item in lines[index+1:] if item.strip()), '')

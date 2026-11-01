@@ -55,7 +55,7 @@ class WireCheckboxTests(unittest.TestCase):
 
 class FunctionTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(dir=ROOT / ".tmp_test")
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.cwd = self.root / "runs/copy"
@@ -105,10 +105,10 @@ class FunctionTests(unittest.TestCase):
     def open(self, command="form-one", **kwargs):
         return self.service.open("sp-owner", command, "CREATE DTM", self.sha, **kwargs)
 
-    def complete(self, command="form-one", code=0, result="0"):
+    def complete(self, command="form-one", code=0, result="0", function_name="CREATE DTM"):
         path = self.root / "runs/java-controls/sp-owner/functions" / command
         (path / "native-result.json").write_text(json.dumps(dict(session_id="sp-owner", command_id=command,
-            function_name="CREATE DTM", catalog_sha256=self.sha, catch_code=code, result_utf8_hex=result.encode().hex())), encoding="utf8")
+            function_name=function_name, catalog_sha256=self.sha, catch_code=code, result_utf8_hex=result.encode().hex())), encoding="utf8")
 
     def parameter_source(self):
         help_root = self.root / "official-help"
@@ -120,6 +120,17 @@ class FunctionTests(unittest.TestCase):
         library.build_index()
         self.service.help_library = library
         return {"document_id": "function.htm", "source_sha256": hashlib.sha256(page.read_bytes()).hexdigest()}
+
+    def _enable_database_catalogue(self):
+        db_metadata = METADATA + '''"_FUNCTION.DHL DATABASE DEFINITION._FORM.frm10010.0._FIELD.dbname" LAST_VALUE
+"_FUNCTION.DHL DATABASE DEFINITION._FORM.frm10020.0._FIELD.dbtyp" LAST_VALUE
+"_FUNCTION.DHL DATABASE DEFINITION._FORM.frm10020.0._FIELD.xyzcal" LAST_VALUE
+"_FUNCTION.DHL DATABASE DEFINITION._FORM.frm10020.0._FIELD.dsn" LAST_VALUE
+"_FUNCTION.DHL DATABASE DEFINITION._FORM.frm10021.0._FIELD.scroll_1.0.table_name" LAST_VALUE
+"_FUNCTION.GEOLOGY DATABASE DISCONNECT._FORM.frm99999.0._FIELD.dummy" LAST_VALUE
+'''
+        self.catalogue.write_text(db_metadata, encoding="utf8")
+        self.sha = hashlib.sha256(self.catalogue.read_bytes()).hexdigest()
 
     def test_common_graphics_resolves_under_lease_and_submits_finite_native_group(self):
         def reader(sid, layer, path, identity):
@@ -576,7 +587,10 @@ GuidoButton blocked {
             with patch("native_functions_mcp.NativeFunctionService", return_value=self.service):
                 register(server, self.root, self.controls)
             tools = {t.name: t for t in await server.list_tools()}
-            self.assertEqual(len(tools), 5)
+            self.assertEqual(len(tools), 7)
+            self.assertTrue(tools['surpac_app_catalog'].annotations.readOnlyHint)
+            self.assertFalse(tools['surpac_app_call'].annotations.readOnlyHint)
+            self.assertFalse(tools['surpac_app_call'].inputSchema['$defs']['AppCallInput']['additionalProperties'])
             self.assertFalse(tools["surpac_function_open"].annotations.readOnlyHint)
             schema = tools["surpac_function_open"].inputSchema
             self.assertIn("catalog_sha256", json.dumps(schema))
@@ -623,6 +637,266 @@ GuidoButton blocked {
                 self.assertEqual(opened.call_count, 1)
         asyncio.run(run())
 
+    def test_dhl_database_definition_creates_fresh_local_database(self):
+        self._enable_database_catalogue()
+        from surpac_bridge.native_workspace import verify_database_context
+        record = self.service.open(
+            "sp-owner", "create-db", "DHL DATABASE DEFINITION", self.sha,
+            forms={"frm10010": {"dbname": "new_geology"}, "frm10020": {"dbtyp": "access", "xyzcal": "CALCULATED"}}
+        )
+        self.assertEqual(record["state"], "SUBMITTED")
+        self.assertIn("database_creation", record)
+        self.assertEqual(record["database_creation"]["stem"], "new_geology")
+        self.assertEqual(record["database_creation"]["dbtyp"], "access")
+
+        # Write synthetic created artifacts
+        (self.cwd / "new_geology.ddb").write_text('DATABASE "new_geology"\n  TYPE "access"\n  TABLE collar\n    FIELD hole_id\n      TYPE character( 12)\n', encoding="utf8")
+        (self.cwd / "new_geology.accdb").write_bytes(b"fresh Access db binary")
+
+        self.complete("create-db", code=0, result="0", function_name="DHL DATABASE DEFINITION")
+        result = self.service.get("sp-owner", "create-db")
+        self.assertEqual(result["state"], "RETURNED_OK")
+        self.assertTrue(result.get("database_registered"))
+        self.assertTrue(result.get("created_database_verified"))
+
+        # Verify manifest registration allows verify_database_context
+        context = verify_database_context(self.root, "sp-owner", self.cwd)
+        self.assertEqual(len(context), 1)
+        self.assertEqual(Path(context[0]["ddb"]).name, "new_geology.ddb")
+        self.assertEqual(Path(context[0]["database_path"]).name, "new_geology.accdb")
+
+        # Subsequent database command succeeds because database context is now registered
+        subsequent = self.service.open(
+            "sp-owner", "disconnect-db", "GEOLOGY DATABASE DISCONNECT", self.sha,
+            forms={"frm99999": {"dummy": "val"}}
+        )
+        self.assertEqual(subsequent["state"], "SUBMITTED")
+        self.assertIsNotNone(subsequent.get("copied_database_context"))
+        self.release.set()
+
+    def test_ring_database_uses_the_same_fresh_local_connection_contract(self):
+        self._enable_database_catalogue()
+        raw = self.catalogue.read_text(encoding='utf8')
+        ring = '\n'.join(line.replace('DHL DATABASE DEFINITION', 'RING DATABASE DEFINITION')
+                         for line in raw.splitlines() if 'DHL DATABASE DEFINITION' in line)
+        self.catalogue.write_text(raw + '\n' + ring, encoding='utf8')
+        self.sha = hashlib.sha256(self.catalogue.read_bytes()).hexdigest()
+        record = self.service.open('sp-owner', 'new-ring', 'RING DATABASE DEFINITION', self.sha,
+            forms={'frm10010': {'dbname': 'ring_owned'},
+                   'frm10020': {'dbtyp': 'access', 'xyzcal': 'CALCULATED'}})
+        self.assertEqual(record['database_creation'], {'stem': 'ring_owned', 'dbtyp': 'access'})
+        (self.cwd / 'ring_owned.ddb').write_text('DATABASE "ring_owned"\n  TYPE "access"\n', encoding='utf8')
+        (self.cwd / 'ring_owned.accdb').write_bytes(b'synthetic unit fixture')
+        self.complete('new-ring', function_name='RING DATABASE DEFINITION')
+        result = self.service.get('sp-owner', 'new-ring')
+        self.assertTrue(result['database_registered'])
+        self.assertTrue(result['created_database_verified'])
+
+    def test_survey_creation_uses_its_native_connection_form_and_sdb_artifact(self):
+        from surpac_bridge.native_workspace import verify_database_context
+        self.catalogue.write_text(METADATA + '\n'.join([
+            '\n"_FUNCTION.SURVEY DATABASE DEFINITION._FORM.frm10010.0._FIELD.dbname" LAST_VALUE',
+            '"_FUNCTION.SURVEY DATABASE DEFINITION._FORM.frm10110.0._FIELD.dbtyp" LAST_VALUE',
+            '"_FUNCTION.SURVEY DATABASE DEFINITION._FORM.frm10110.0._FIELD.odbc_str" LAST_VALUE',
+        ]), encoding='utf8')
+        self.sha = hashlib.sha256(self.catalogue.read_bytes()).hexdigest()
+        record = self.service.open('sp-owner', 'new-survey', 'SURVEY DATABASE DEFINITION', self.sha,
+            forms={'frm10010': {'dbname': 'survey_owned.sdb'},
+                   'frm10110': {'dbtyp': 'access', 'odbc_str': ''}})
+        self.assertEqual(record['database_creation'],
+            {'stem': 'survey_owned', 'dbtyp': 'access', 'definition_suffix': '.sdb'})
+        (self.cwd / 'survey_owned.sdb').write_text('DATABASE "survey_owned"\n  TYPE "access"\n', encoding='utf8')
+        (self.cwd / 'survey_owned.accdb').write_bytes(b'synthetic unit fixture')
+        self.complete('new-survey', function_name='SURVEY DATABASE DEFINITION')
+        result = self.service.get('sp-owner', 'new-survey')
+        self.assertTrue(result['created_database_verified'])
+        self.assertEqual(Path(verify_database_context(self.root, 'sp-owner', self.cwd)[0]['ddb']).suffix, '.sdb')
+        with self.assertRaisesRegex(ValueError, 'already exists'):
+            self.service.open('sp-owner', 'overwrite-survey', 'SURVEY DATABASE DEFINITION', self.sha,
+                forms={'frm10010': {'dbname': 'survey_owned'},
+                       'frm10110': {'dbtyp': 'access', 'odbc_str': ''}})
+        with self.assertRaisesRegex(ValueError, 'empty ODBC'):
+            self.service.open('sp-owner', 'remote-survey', 'SURVEY DATABASE DEFINITION', self.sha,
+                forms={'frm10010': {'dbname': 'other_survey'},
+                       'frm10110': {'dbtyp': 'access', 'odbc_str': 'dsn=external'}})
+
+    def test_ring_project_ssi_exception_never_allows_application_defaults(self):
+        from surpac_bridge.native_functions import blocked_function
+        self.catalogue.write_text(METADATA + '\n"_FUNCTION.SAVE RING DEFAULTS._FORM.frm70004.0._FIELD.rings_file" LAST_VALUE\n', encoding='utf8')
+        self.sha = hashlib.sha256(self.catalogue.read_bytes()).hexdigest()
+        for name in ('defaults.ssi', 'userdefaults.ssi', '../outside.ssi', 'ring.txt'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.service.open('sp-owner', 'bad-ring-project', 'SAVE RING DEFAULTS', self.sha,
+                    forms={'frm70004': {'rings_file': name}}, mode='apply')
+        with self.assertRaises(ValueError):
+            self.service.open('sp-owner', 'missing-ring-project', 'SAVE RING DEFAULTS', self.sha)
+        result = self.service.open('sp-owner', 'owned-ring-project', 'SAVE RING DEFAULTS', self.sha,
+            forms={'frm70004': {'rings_file': 'owned_ring.ssi'}}, mode='apply')
+        self.assertEqual(result['state'], 'SUBMITTED')
+        for name in ('SAVE DEFAULTS', 'SAVE RING DEFAULTS EXTRA', 'SYSTEM'):
+            self.assertTrue(blocked_function(name))
+        self.assertFalse(blocked_function('SAVE RING DEFAULTS'))
+
+    def test_ring_name_form_uses_the_existing_versioned_database_contract(self):
+        self._enable_database_catalogue()
+        self.catalogue.write_text(self.catalogue.read_text(encoding='utf8') +
+            '\n"_FUNCTION.RING DATABASE DEFINITION._FORM.frm10020.0._FIELD.dbtyp" APPLICATION\n' +
+            '"_FUNCTION.RING DATABASE DEFINITION._FORM.frm10020.0._FIELD.xyzcal" APPLICATION\n', encoding='utf8')
+        catalog = self.service.catalog('RING DATABASE DEFINITION', limit=1)
+        self.assertEqual(catalog['matches'][0]['forms']['frm10010'], ['dbname'])
+        self.assertIn('versioned_shared_form_contract', [s['kind'] for s in catalog['catalog_sources']])
+        result = self.service.open('sp-owner', 'ring-common-name', 'RING DATABASE DEFINITION',
+            catalog['catalog_sha256'], forms={'frm10010': {'dbname': 'new_ring'},
+                'frm10020': {'dbtyp': 'access', 'xyzcal': 'CALCULATED'}})
+        self.assertEqual(result['state'], 'SUBMITTED')
+
+    def test_scl_database_open_binds_the_registered_file_and_loads_its_guard_citation(self):
+        from surpac_bridge.native_workspace import verify_and_register_created_database
+        (self.cwd / 'guarded.ddb').write_text('DATABASE "guarded"\n  TYPE "access"\n', encoding='utf8')
+        (self.cwd / 'guarded.accdb').write_bytes(b'synthetic unit fixture')
+        verify_and_register_created_database(self.root, 'sp-owner', self.cwd, 'guarded', 'access')
+        installation = self.root / 'installation'
+        help_root = installation / 'share/refman/english'
+        scl_dir = help_root / 'Content/Surpac/scl'
+        scl_dir.mkdir(parents=True)
+        open_page = scl_dir / 'opendatabase.htm'
+        open_page.write_text('<html><title>Open</title><p>SclOpenDatabase</p></html>', encoding='utf8')
+        (scl_dir / 'databases.htm').write_text('<html><title>Databases</title><pre>'
+            'sclDatabases SclCountItems\nsclDatabases SclGetItem DatabaseHandle 0\n'
+            '$DatabaseHandle SclGetId</pre></html>', encoding='utf8')
+        HelpLibrary(self.root, help_root, version='Surpac 2020').build_index()
+        source = dict(document_id='Content/Surpac/scl/opendatabase.htm',
+                      source_sha256=hashlib.sha256(open_page.read_bytes()).hexdigest())
+        self.service.help_library = None
+        with patch('surpac_bridge.native_functions.surpac_executable',
+                   return_value=installation / 'x64/bin/surpac2.exe'), patch(
+                   'surpac_bridge.native_parameter_sources.surpac_executable',
+                   return_value=installation / 'x64/bin/surpac2.exe'):
+            result = self.service.scl_call('sp-owner', 'guarded-open',
+                [dict(id='open', command='SclOpenDatabase', args=[{'out':'db'}, 'guarded.ddb'])], [source])
+            self.assertEqual(result['database_open_guards'][0]['expected_database_id'], 'guarded')
+            self.assertEqual(result['database_guard_evidence']['document_id'], 'Content/Surpac/scl/databases.htm')
+            with self.assertRaisesRegex(ValueError, 'exactly a staged or verified-created'):
+                self.service.scl_call('sp-owner', 'unregistered-open',
+                    [dict(id='open', command='SclOpenDatabase', args=[{'out':'db'}, 'other.ddb'])], [source])
+
+    def test_dhl_database_definition_rejects_preexisting_target_files(self):
+        self._enable_database_catalogue()
+        (self.cwd / "preexist.ddb").write_text("existing", encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            self.service.open(
+                "sp-owner", "create-exist", "DHL DATABASE DEFINITION", self.sha,
+                forms={"frm10010": {"dbname": "preexist"}, "frm10020": {"dbtyp": "access", "xyzcal": "CALCULATED"}}
+            )
+
+    def test_dhl_database_definition_rejects_out_of_cwd_or_traversal_targets(self):
+        self._enable_database_catalogue()
+        for bad_dbname in ("../escape", "sub/folder", "C:/outside", "bad:name", "CON", "name."):
+            with self.subTest(bad_dbname=bad_dbname), self.assertRaises(ValueError):
+                self.service.open(
+                    "sp-owner", "create-bad", "DHL DATABASE DEFINITION", self.sha,
+                    forms={"frm10010": {"dbname": bad_dbname}, "frm10020": {"dbtyp": "access", "xyzcal": "CALCULATED"}}
+                )
+
+    def test_dhl_database_definition_rejects_remote_dsn_or_odbc_or_invalid_driver_or_type(self):
+        self._enable_database_catalogue()
+        with self.assertRaisesRegex(ValueError, "Only 'access' and 'access2000'"):
+            self.service.open(
+                "sp-owner", "create-odbc", "DHL DATABASE DEFINITION", self.sha,
+                forms={"frm10010": {"dbname": "remotedb"}, "frm10020": {"dbtyp": "odbc", "xyzcal": "CALCULATED"}}
+            )
+        with self.assertRaisesRegex(ValueError, "Remote DSN/ODBC or custom driver parameter"):
+            self.service.open(
+                "sp-owner", "create-dsn", "DHL DATABASE DEFINITION", self.sha,
+                forms={"frm10010": {"dbname": "dsndb"}, "frm10020": {"dbtyp": "access", "xyzcal": "CALCULATED", "dsn": "company_dsn"}}
+            )
+        with self.assertRaisesRegex(ValueError, "xyzcal='CALCULATED'"):
+            self.service.open(
+                "sp-owner", "create-stored", "DHL DATABASE DEFINITION", self.sha,
+                forms={"frm10010": {"dbname": "storeddb"}, "frm10020": {"dbtyp": "access", "xyzcal": "STORED"}}
+            )
+
+    def test_dhl_database_definition_absent_or_failed_native_artifact_sets_error(self):
+        self._enable_database_catalogue()
+        self.service.open(
+            "sp-owner", "create-ghost", "DHL DATABASE DEFINITION", self.sha,
+            forms={"frm10010": {"dbname": "ghostdb"}, "frm10020": {"dbtyp": "access", "xyzcal": "CALCULATED"}}
+        )
+        # Do not create files on disk
+        self.complete("create-ghost", code=0, result="0", function_name="DHL DATABASE DEFINITION")
+        result = self.service.get("sp-owner", "create-ghost")
+        self.assertEqual(result["state"], "RETURNED_ERROR_OR_CANCELLED")
+        self.assertFalse(result.get("created_database_verified"))
+        self.assertIn("verification failed", result.get("error", ""))
+        again = self.service.get("sp-owner", "create-ghost")
+        self.assertEqual(again["state"], "RETURNED_ERROR_OR_CANCELLED")
+        self.assertFalse(again.get("created_database_verified"))
+        self.release.set()
+
+    def test_fresh_database_does_not_allow_a_second_connection_form(self):
+        self._enable_database_catalogue()
+        good = {"dbtyp": "access", "xyzcal": "CALCULATED"}
+        with self.assertRaisesRegex(ValueError, "one.*form|single.*form"):
+            self.service.open("sp-owner", "repeat-connection", "DHL DATABASE DEFINITION", self.sha,
+                forms={"frm10010": {"dbname": "newdb"},
+                       "frm10020": [good, {"dbtyp": "odbc", "xyzcal": "CALCULATED"}]})
+        self.assertEqual(self.calls, [])
+
+    def test_dhl_database_definition_repeated_get_is_idempotent(self):
+        self._enable_database_catalogue()
+        self.service.open(
+            "sp-owner", "create-idemp", "DHL DATABASE DEFINITION", self.sha,
+            forms={"frm10010": {"dbname": "idempdb"}, "frm10020": {"dbtyp": "access2000", "xyzcal": "CALCULATED"}}
+        )
+        (self.cwd / "idempdb.ddb").write_text('DATABASE "idempdb"\n  TYPE "access2000"\n  TABLE collar\n    FIELD hole_id\n      TYPE character( 12)\n', encoding="utf8")
+        (self.cwd / "idempdb.mdb").write_bytes(b"idemp mdb binary")
+
+        self.complete("create-idemp", code=0, result="0", function_name="DHL DATABASE DEFINITION")
+        r1 = self.service.get("sp-owner", "create-idemp")
+        r2 = self.service.get("sp-owner", "create-idemp")
+        self.assertEqual(r1["state"], "RETURNED_OK")
+        self.assertEqual(r2["state"], "RETURNED_OK")
+        self.assertEqual(r1["database_registered"], True)
+        self.assertEqual(r2["database_registered"], True)
+        manifest_path = self.root / "runs/native-workspace/sp-owner/inputs.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf8"))
+        entries = [e for e in manifest["database_copies"] if Path(e["ddb"]).stem == "idempdb"]
+        self.assertEqual(len(entries), 1)
+        self.release.set()
+
+    def test_opening_existing_database_and_other_db_functions_preserve_copied_context_check(self):
+        self._enable_database_catalogue()
+        # Opening existing DB without frm10020 requires prior copied context
+        with self.assertRaisesRegex(ValueError, "First stage a copied local DDB/database pair"):
+            self.service.open(
+                "sp-owner", "open-existing", "DHL DATABASE DEFINITION", self.sha,
+                forms={"frm10010": {"dbname": "existing_db"}}
+            )
+        # Other DB function requires prior copied context
+        with self.assertRaisesRegex(ValueError, "First stage a copied local DDB/database pair"):
+            self.service.open(
+                "sp-owner", "disconnect", "GEOLOGY DATABASE DISCONNECT", self.sha,
+                forms={"frm99999": {"dummy": "val"}}
+            )
+
+    def test_dhl_database_definition_native_failure_sets_error_and_does_not_register(self):
+        self._enable_database_catalogue()
+        self.service.open(
+            "sp-owner", "create-fail", "DHL DATABASE DEFINITION", self.sha,
+            forms={"frm10010": {"dbname": "faildb"}, "frm10020": {"dbtyp": "access", "xyzcal": "CALCULATED"}}
+        )
+        self.complete("create-fail", code=1, result="native syntax error", function_name="DHL DATABASE DEFINITION")
+        result = self.service.get("sp-owner", "create-fail")
+        self.assertEqual(result["state"], "RETURNED_ERROR_OR_CANCELLED")
+        self.assertFalse(result.get("database_registered"))
+        self.assertFalse(result.get("created_database_verified"))
+        manifest_path = self.root / "runs/native-workspace/sp-owner/inputs.json"
+        if manifest_path.exists():
+            manifest = json.loads(manifest_path.read_text(encoding="utf8"))
+            entries = [e for e in manifest.get("database_copies", []) if Path(e["ddb"]).stem == "faildb"]
+            self.assertEqual(len(entries), 0)
+        self.release.set()
+ 
 
 if __name__ == "__main__":
     unittest.main()

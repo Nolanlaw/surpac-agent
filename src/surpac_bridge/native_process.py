@@ -60,12 +60,42 @@ def launch_surpac(arguments, *, root, cwd, stdout, stderr, env=None):
         raise OSError('Native Surpac execution requires Windows')
     if Path(arguments[0]).name.lower() != 'surpac2.exe':
         raise ValueError('This launcher is only for the configured Surpac executable')
+    # MCP stdio hosts intentionally inherit a small environment. WPF's NET4
+    # font subsystem still requires windir, which that subset may omit.
+    # Query the OS, and repair only this child block; never change os.environ
+    # or user/machine settings and never assume Windows lives on C:.
+    env = windows_child_environment(env, windows_directory())
     if (Path(root) / 'execution.local.json').is_file():
         from .execution_environment import require_isolated_gui
         require_isolated_gui(Path(root))
         return subprocess.Popen(arguments, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                 stdout=stdout, stderr=stderr, shell=False)
     return _private_desktop_process(arguments, cwd=cwd, stdout=stdout, stderr=stderr, env=env)
+
+
+def windows_directory():
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.GetWindowsDirectoryW.argtypes = [w.LPWSTR, w.UINT]
+    kernel.GetWindowsDirectoryW.restype = w.UINT
+    size = 32768
+    buffer = ctypes.create_unicode_buffer(size)
+    count = kernel.GetWindowsDirectoryW(buffer, size)
+    if not count or count >= size:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return buffer.value
+
+
+def windows_child_environment(env, directory):
+    """Return a fresh case-insensitive Windows child block with OS font paths."""
+    from pathlib import PureWindowsPath
+    path = PureWindowsPath(directory)
+    if not path.is_absolute() or '\0' in directory or not path.drive:
+        raise ValueError('The OS must supply an absolute Windows directory')
+    original = os.environ if env is None else env
+    result = {key: value for key, value in original.items()
+              if key.casefold() not in {'windir', 'systemroot'}}
+    result.update(windir=str(path), SystemRoot=str(path))
+    return result
 
 
 def _private_desktop_process(arguments, *, cwd, stdout, stderr, env):

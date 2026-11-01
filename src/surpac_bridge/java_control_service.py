@@ -189,6 +189,9 @@ class JavaControlService(GuiService):
                 arguments = dict(window_id=observation["window_id"],
                                  expected_layout_digest=observation["raw"]["layout_digest"],
                                  target={k: target[k] for k in ("path", "name", "role")})
+                for key in ('runtime_id', 'module_start_time'):
+                    if key in target:
+                        arguments['target'][key] = target[key]
                 if operation == "set_text":
                     arguments["text"] = text
                 elif operation == "select":

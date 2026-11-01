@@ -2,9 +2,9 @@
 
 把 Surpac 2020 接入支持本地 MCP 的 Agent。在聊天里描述工作目标，Agent 可以查本机手册、操作 Surpac 工作副本，并交付原生文件和检查结果。
 
-[下载安装包](https://github.com/Nolanlaw/surpac-agent/releases) · [使用指南](USER_GUIDE.md) · [通用原生操作](docs/NATIVE_OPERATIONS.md) · [English](README.en.md)
+[安装与接入](USER_GUIDE.md) · [使用指南](USER_GUIDE.md) · [通用原生操作](docs/NATIVE_OPERATIONS.md) · [English](README.en.md)
 
-当前源码候选为 0.5.0-candidate.4。除了通用 SCL、三维点选/拖动和建模估值，还验证了道路、块模型运算、炮孔网、多边形布尔和完整 CAD 往返。具体调用做法见[原生工作流程](docs/NATIVE_WORKFLOWS.md)。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
+当前源码候选为 0.5.0-candidate.5。除了通用 SCL、三维点选/拖动和建模估值，已打通现代原生应用、WPF 模块、动态网格、钻环、钻孔柱状图、多视图出图、精确曲面包络与测量成果。具体调用做法见[原生工作流程](docs/NATIVE_WORKFLOWS.md)。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
 
 ## 能做什么
 
@@ -16,15 +16,16 @@
 - 将工作副本中的真实统计窗口、曲线和表单图像返回给 Agent，按原文件指纹读取中文原生报告。
 - 按官方 SCL 手册临时组合对象调用，读写点、线、三角网和数据库；原生坐标表可直接驱动点选、拖动及窗口框选。
 - 在支持的输入和解释条件下，生成或更新矿体与块模型，进行估值、分组验证和版本比较。
-- 从已核验模型生成原生剖面、可编辑 STR、DWF、PNG 和来源明细。
+- 从已核验模型生成原生剖面、钻孔柱状图、带平面条带的图纸、可编辑 STR、DWF、PNG 和来源明细。
+- 操作真实 Dynamic Shells/WPF 控件，保存动态网格；用经核验的计算路线生成上下包络和分层测量成果。
 
 常规原生接口和语义表单操作不占用主机鼠标。确实需要物理点击或拖拽的操作，可以配置独立 Windows 环境。
 
 ## 安装
 
-需要 Windows x64、已安装且能够运行所需功能的 **GEOVIA Surpac 2020**，以及支持本地 stdio MCP 的 Agent。candidate.3 已在 Codex、DSH 原桌面聊天中完成实际操作；candidate.4 已从独立安装目录完成完整 CAD 往返、通用 SCL 分组、属性恢复和原生保存重开，结果经独立读回。验收使用合成输入，版本和具体范围见[验证记录](docs/VALIDATION.md)。
+需要 Windows x64、已安装且能够运行所需功能的 **GEOVIA Surpac 2020**，以及支持本地 stdio MCP 的 Agent。candidate.3 已在 Codex、DSH 原桌面聊天中完成实际操作，candidate.4 完成独立安装后的完整 CAD 往返；这些验收继续保留。candidate.5 的安装、模型自主任务与当前聊天加载状态分别记录，结果以实际回执为准。验收使用合成输入，版本和具体范围见[验证记录](docs/VALIDATION.md)。
 
-1. 从 [Releases](https://github.com/Nolanlaw/surpac-agent/releases) 下载所选版本的 Windows x64 安装包并完整解压。候选版与已发布版分别列出；以所选版本的验收记录为准。
+1. 取得随所选版本交付的 Windows x64 安装 ZIP，并完整解压。GitHub 源码与完整运行包分别交付；仓库网页的 Code ZIP 不含 Python 运行时。安装包和源码状态见验证记录。
 2. 在解压目录打开 PowerShell，使用一个**尚不存在的安装目录**，并把 Surpac 路径替换成你电脑上的 `surpac2.exe`：
 
    ```powershell
@@ -32,7 +33,7 @@
    ```
 
 3. 安装目录会生成 `codex.config.toml`、`dsh.cordis.patch.yml` 和 `mcp.json`。将相应条目合并到你使用的客户端配置中，保留已有服务；具体步骤见 [使用指南](USER_GUIDE.md)。
-4. 让客户端加载新连接，在聊天中说：“检查 Surpac 插件版本和执行路线。” 0.5.0 候选后端应返回 **0.5.0**、构建标识 `0.5.0-candidate.4` 和 **102 项工具**。已打开的聊天可能仍连接旧进程，以实际返回为准。
+4. 让客户端加载新连接，在聊天中说：“检查 Surpac 插件版本和执行路线。” 0.5.0 候选后端应返回 **0.5.0**、构建标识 `0.5.0-candidate.5` 和 **110 项工具**。已打开的聊天可能仍连接旧进程，以实际返回为准。
 
 安装包自带独立 Python，不包含 Surpac 软件、授权或矿区原始数据。
 

@@ -17,7 +17,11 @@ DATA_SUFFIXES = {
     ".las", ".laz", ".asc", ".xyz", ".xyzrgb",
     ".mdl", ".con", ".dsc", ".mdb", ".accdb", ".ddb", ".not", ".evg", ".vgm", ".sdm", ".bls",
     ".dspc", ".cgrpc", ".dat", ".mtl", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp",
+    ".ssi",  # Selected ring/project data; staging does not apply application settings.
+    ".sdb", ".sna",  # Survey connection definitions and saved network observations.
+    ".swa", ".lpf", ".dwf",  # Native workspace, saved log format and plotted work copies.
 }
+DATABASE_DEFINITION_SUFFIXES = {".ddb", ".sdb"}
 
 
 def data_name(value):
@@ -160,7 +164,7 @@ def copy_inputs(root, manager, cwd, command_id, files, *, ddb_encoding=None,
                 raise ValueError("Keep the native DTM filename; renaming copied bytes can break its internal STR reference")
             if Path(name).with_suffix(".str").as_posix().casefold() not in by_name:
                 raise ValueError("A native DTM requires its explicitly selected same-named STR companion")
-    ddbs = [item for item in selected if Path(item[1]).suffix.lower() == ".ddb"]
+    ddbs = [item for item in selected if Path(item[1]).suffix.lower() in DATABASE_DEFINITION_SUFFIXES]
     companions = {}
     for source, name, sha in ddbs:
         _, kind, _, _ = local_ddb(source.read_bytes(), ddb_encoding)
@@ -186,7 +190,7 @@ def copy_inputs(root, manager, cwd, command_id, files, *, ddb_encoding=None,
             target.parent.mkdir(parents=True, exist_ok=True)
             if not target.parent.resolve().is_relative_to(destination.resolve()):
                 raise ValueError("Input directory is redirected outside its batch")
-            if target.suffix.lower() == ".ddb":
+            if target.suffix.lower() in DATABASE_DEFINITION_SUFFIXES:
                 data = relocate_ddb(source.read_bytes(), target.stem, target.parent, ddb_encoding)
                 with target.open("xb") as stream:
                     stream.write(data)
@@ -203,12 +207,12 @@ def copy_inputs(root, manager, cwd, command_id, files, *, ddb_encoding=None,
                 with source.open("rb") as src, target.open("xb") as dst:
                     shutil.copyfileobj(src, dst)
             actual_sha = fingerprint(target)
-            if fingerprint(source) != original_sha or (target.suffix.lower() != ".ddb" and name not in unit_updates and actual_sha != original_sha):
+            if fingerprint(source) != original_sha or (target.suffix.lower() not in DATABASE_DEFINITION_SUFFIXES and name not in unit_updates and actual_sha != original_sha):
                 raise ValueError("Source changed while copying; preserve partial outputs and reconcile")
             copied.append(dict(source=str(source), source_sha256=original_sha,
                 artifact=target.relative_to(root).as_posix(), native_path=target.as_posix(),
                 sha256=actual_sha, size_bytes=target.stat().st_size,
-                copied_schema_relocated=target.suffix.lower() == ".ddb"))
+                copied_schema_relocated=target.suffix.lower() in DATABASE_DEFINITION_SUFFIXES))
             if name in unit_updates:
                 copied[-1]["dxf_unit_declaration"] = unit_updates[name][1]
         manifest_path = _manifest(root, manager.session_id)
@@ -244,11 +248,13 @@ def verify_database_context(root, session_id, cwd):
         ddb = Path(item["ddb"]).resolve(strict=True)
         database = Path(item.get("database_path") or item["mdb"]).resolve(strict=True)
         if (not ddb.is_relative_to(cwd) or not database.is_relative_to(cwd) or ddb.parent != database.parent
-                or ddb.suffix.lower() != ".ddb" or database.suffix.lower() not in {".mdb", ".accdb"}
+                or ddb.suffix.lower() not in DATABASE_DEFINITION_SUFFIXES or database.suffix.lower() not in {".mdb", ".accdb"}
                 or ddb.stem.casefold() != database.stem.casefold()):
             raise ValueError("Copied database paths escaped the owned work-copy directory")
         _, kind, name, directories = local_ddb(ddb.read_bytes(), item["encoding"])
-        if (len(directories) != 1 or Path(directories[0]).resolve() != ddb.parent
+        has_dir = len(directories) == 1 and Path(directories[0]).resolve() == ddb.parent
+        no_dir = len(directories) == 0 and item.get("created") is True and ddb.parent == cwd
+        if ((not has_dir and not no_dir)
                 or name.casefold() != ddb.stem.casefold()
                 or (kind == "access2000" and database.suffix.lower() != ".mdb")
                 or (item.get("database_type") and item["database_type"] != kind)):
@@ -256,7 +262,100 @@ def verify_database_context(root, session_id, cwd):
         entry = dict(ddb=str(ddb), database_path=str(database), database_type=kind)
         if database.suffix.lower() == ".mdb":
             entry["mdb"] = str(database)
+        if item.get("created"):
+            entry["created"] = True
         found.append(entry)
     if not found:
         raise ValueError("No copied local database context exists in this session")
     return found
+
+
+def verify_and_register_created_database(root, session_id, cwd, stem, expected_dbtyp, encoding=None, *, definition_suffix=".ddb"):
+    """Verify a freshly created local Access database and register it in the session manifest."""
+    root, cwd = Path(root).resolve(), Path(cwd).resolve()
+    if definition_suffix not in DATABASE_DEFINITION_SUFFIXES:
+        raise ValueError("Only native DDB and SDB connection definitions are supported")
+    ddb_path = cwd / f"{stem}{definition_suffix}"
+    if not ddb_path.is_file():
+        raise ValueError(f"Created database definition '{stem}{definition_suffix}' is absent or not a regular file")
+    if ddb_path.is_symlink() or (hasattr(ddb_path, "is_junction") and ddb_path.is_junction()):
+        raise ValueError("Created DDB file cannot be a symlink or junction")
+    if not ddb_path.resolve().is_relative_to(cwd):
+        raise ValueError("Created DDB path escaped working directory")
+
+    mdb_path = cwd / f"{stem}.mdb"
+    accdb_path = cwd / f"{stem}.accdb"
+    if mdb_path.exists() and accdb_path.exists():
+        raise ValueError("Ambiguous database output: both .mdb and .accdb exist")
+    if not mdb_path.is_file() and not accdb_path.is_file():
+        raise ValueError(f"Created companion database output ({stem}.accdb or {stem}.mdb) is absent or not a regular file")
+
+    companion = accdb_path if accdb_path.is_file() else mdb_path
+    if companion.is_symlink() or (hasattr(companion, "is_junction") and companion.is_junction()):
+        raise ValueError("Created companion database cannot be a symlink or junction")
+    if not companion.resolve().is_relative_to(cwd):
+        raise ValueError("Created companion database escaped working directory")
+
+    raw = ddb_path.read_bytes()
+    detected_encoding = None
+    parsed = None
+    last_err = None
+    encodings = [encoding] if encoding else ["utf-8", "gb18030"]
+    for enc in encodings:
+        try:
+            parsed = local_ddb(raw, enc)
+            detected_encoding = enc
+            break
+        except (UnicodeDecodeError, ValueError) as err:
+            last_err = err
+            continue
+
+    if parsed is None:
+        if last_err:
+            raise last_err
+        raise ValueError("Failed to parse created DDB as a local Access database")
+
+    _, kind, name, directories = parsed
+    if name.casefold() != stem.casefold():
+        raise ValueError(f"Created DDB database name '{name}' does not match target stem '{stem}'")
+
+    if directories:
+        if len(directories) > 1 or Path(directories[0]).resolve() != cwd:
+            raise ValueError("Created DDB directory header points outside working directory")
+
+    if expected_dbtyp:
+        norm_expected = expected_dbtyp.lower()
+        if norm_expected == "access2000":
+            if kind != "access2000":
+                raise ValueError(f"Created database type '{kind}' does not match expected '{expected_dbtyp}'")
+            if companion.suffix.lower() != ".mdb":
+                raise ValueError("access2000 requires .mdb companion database")
+        elif norm_expected == "access":
+            if kind != "access":
+                raise ValueError(f"Created database type '{kind}' does not match expected '{expected_dbtyp}'")
+        else:
+            raise ValueError(f"Unsupported expected database type: {expected_dbtyp}")
+
+    manifest_path = _manifest(root, session_id)
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    if not manifest_path.parent.resolve().is_relative_to(root):
+        raise ValueError("Native workspace manifest is redirected outside the project")
+
+    prior = json.loads(manifest_path.read_text(encoding="utf8")) if manifest_path.exists() else dict(database_copies=[], batches=[])
+    for item in prior.get("database_copies", []):
+        if Path(item["ddb"]).resolve() == ddb_path.resolve():
+            return item
+
+    entry = dict(
+        ddb=str(ddb_path.resolve()),
+        database_path=str(companion.resolve()),
+        database_type=kind,
+        encoding=detected_encoding,
+        created=True,
+    )
+    if companion.suffix.lower() == ".mdb":
+        entry["mdb"] = entry["database_path"]
+
+    prior.setdefault("database_copies", []).append(entry)
+    write_json(manifest_path, prior)
+    return entry

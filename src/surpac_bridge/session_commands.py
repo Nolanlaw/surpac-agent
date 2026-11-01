@@ -1060,6 +1060,11 @@ def dispatcher_invoker(client, project: Path):
                 raise ValueError("Invalid dispatcher argument key")
             lines.append("set ::sc_arg(" + key + ") {" + str(value).encode("utf-8").hex() + "}")
         lines.append("source " + literal(dispatch.as_posix()))
+        # Geometry is already written atomically as UTF-8 in the owned receipt.
+        # Returning it a second time over RCTL exceeds that diagnostic channel's
+        # bound for ordinary meshes and may truncate CP936 text. Keep the same
+        # native execution and receipt; return only a fixed acknowledgement.
+        lines.append("set ::sc_dispatch_ack {SURPAC_RECEIPT_WRITTEN}")
         response = client.request("\n".join(lines))
         if not receipt.is_file():
             raise RuntimeError("Native dispatcher returned no receipt; reconcile the command. " + str(response)[-1600:])

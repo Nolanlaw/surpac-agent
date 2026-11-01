@@ -1,0 +1,82 @@
+{
+  "state": "VERIFIED",
+  "build": "0.5.0-candidate.5",
+  "installation": "Fresh private-runtime installation",
+  "executor": "Gemini 3.8 Flash High selected and composed public MCP tools; Main independently checked final native bytes",
+  "session_id": "sp-67eeb8d734b0dc7a54aae838",
+  "points": 4,
+  "native_groups": 3,
+  "source_mapping": {
+    "x": "Easting",
+    "y": "Northing",
+    "z": "Elevation"
+  },
+  "points_persisted": {
+    "P1": {
+      "x": 5000,
+      "y": 8000,
+      "z": 120.5,
+      "code": "CONTROL"
+    },
+    "P2": {
+      "x": 5100,
+      "y": 8000,
+      "z": 121.5,
+      "code": "CONTROL"
+    },
+    "P3": {
+      "x": 5100,
+      "y": 8099.998,
+      "z": 122.5,
+      "code": "SURF"
+    },
+    "P4": {
+      "x": 5000,
+      "y": 8099.997,
+      "z": 123.5,
+      "code": ""
+    }
+  },
+  "saved_native_files": [
+    {
+      "path": "runs/surpac-session/sp-67eeb8d734b0dc7a54aae838/cmd-save-grp1/sc_s_a657cb3767c9-native.str",
+      "sha256": "7e125ca0b1e62ef25d52a04263db1ce566a3611c18bd08628c111d4673186d12",
+      "points": [
+        "P1",
+        "P2"
+      ]
+    },
+    {
+      "path": "runs/surpac-session/sp-67eeb8d734b0dc7a54aae838/cmd-save-grp2/sc_s_ad805f5125fe-native.str",
+      "sha256": "1391585abf485055c8e90fab041b6a913c0ffd1e9bc618c3fbaf9d6151364a9d",
+      "points": [
+        "P3"
+      ]
+    },
+    {
+      "path": "runs/surpac-session/sp-67eeb8d734b0dc7a54aae838/cmd-save-grp3/sc_s_734403191377-native.str",
+      "sha256": "5973d184c5fae2e4134035ae3c967f1804ce5f0c496c098e5f6bd831553dad2c",
+      "points": [
+        "P4"
+      ]
+    }
+  ],
+  "max_STR_roundtrip_error_m": 0.0003890685484293499,
+  "STR_tolerance_m": 0.001,
+  "exact_STR_roundtrip": false,
+  "missing_code_preserved": true,
+  "source_Z_preserved": true,
+  "original_input_hashes_unchanged": {
+    "PNEZD.csv": "f676b0aa6286f18102a101cabfa2a0c433a57f8e1f7d9d9c2c9ee90acc91412b",
+    "observations.json": "4f36eb155c247bfcad69228218d0f6bf2042600d1fb8929a21343a8f94baaf0d"
+  },
+  "seed_hash_unchanged": "1e5d08cfe927dc014b10f0be9e3acfc7be0d9f5d67622afb2ce341a5a052ba59",
+  "native_save_reopen": true,
+  "method": "Optional separately acquired GNU Gama 2.31 SVD followed by native import, layer grouping, save and reopen",
+  "variance_factor_test_passed": false,
+  "synthetic": true,
+  "normal_window_close_and_lease_end": true,
+  "host_physical_input": false,
+  "implementation_writes": false,
+  "scope_note": "The agent also used read-only file tools for persisted-byte checks; it created no custom macro, script or implementation change."
+}

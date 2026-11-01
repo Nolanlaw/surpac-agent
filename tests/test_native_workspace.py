@@ -8,7 +8,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from surpac_bridge.native_workspace import copy_inputs, fingerprint, relocate_ddb, verify_database_context
+from surpac_bridge.native_workspace import (
+    copy_inputs, fingerprint, relocate_ddb, verify_database_context,
+    verify_and_register_created_database
+)
 from surpac_bridge.native_parameters import render_body
 
 
@@ -95,6 +98,15 @@ class NativeWorkspaceTests(unittest.TestCase):
         result = copy_inputs(self.root, self.manager, self.cwd, "copy1", files, ddb_encoding="gb18030")
         copy = Path(result["database_copies"][0]["ddb"])
         copy.write_bytes(self.schema.encode("gb18030"))
+        with self.assertRaises(ValueError):
+            verify_database_context(self.root, self.manager.session_id, self.cwd)
+
+    def test_copied_connection_cannot_drop_its_explicit_directory(self):
+        result = copy_inputs(self.root, self.manager, self.cwd, "copied-dir", self.sources(), ddb_encoding="gb18030")
+        ddb = Path(result["database_copies"][0]["ddb"])
+        text = ddb.read_bytes().decode("gb18030")
+        ddb.write_bytes("\r\n".join(line for line in text.splitlines()
+                        if 'DB_SPECIFIC "directory=' not in line).encode("gb18030"))
         with self.assertRaises(ValueError):
             verify_database_context(self.root, self.manager.session_id, self.cwd)
 
@@ -243,6 +255,121 @@ class NativeWorkspaceTests(unittest.TestCase):
             with self.subTest(altered=altered), self.assertRaises(ValueError):
                 verify_database_context(self.root, self.manager.session_id, self.cwd)
         ddb.write_text(original, encoding='utf8')
+
+    def test_verify_and_register_created_database_registers_fresh_access_pair(self):
+        ddb = self.cwd / "fresh.ddb"
+        accdb = self.cwd / "fresh.accdb"
+        ddb.write_text('DATABASE "fresh"\n  TYPE "access"\n  TABLE collar\n    FIELD hole_id\n      TYPE character( 12)\n', encoding="utf8")
+        accdb.write_bytes(b"fresh Access binary content")
+        entry = verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "fresh", "access")
+        self.assertEqual(entry["ddb"], str(ddb.resolve()))
+        self.assertEqual(entry["database_path"], str(accdb.resolve()))
+        self.assertEqual(entry["database_type"], "access")
+        self.assertTrue(entry.get("created"))
+        context = verify_database_context(self.root, self.manager.session_id, self.cwd)
+        self.assertEqual(len(context), 1)
+        self.assertEqual(context[0]["ddb"], str(ddb.resolve()))
+        self.assertEqual(context[0]["database_path"], str(accdb.resolve()))
+        self.assertTrue(context[0].get("created"))
+
+    def test_verify_and_register_created_database_access2000_mdb(self):
+        ddb = self.cwd / "course.ddb"
+        mdb = self.cwd / "course.mdb"
+        ddb.write_text('DATABASE "course"\n  TYPE "access2000"\n  TABLE collar\n    FIELD hole_id\n      TYPE character( 12)\n', encoding="gb18030")
+        mdb.write_bytes(b"course mdb binary content")
+        entry = verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "course", "access2000")
+        self.assertEqual(entry["database_type"], "access2000")
+        self.assertEqual(entry["mdb"], str(mdb.resolve()))
+        context = verify_database_context(self.root, self.manager.session_id, self.cwd)
+        self.assertEqual(context[-1]["database_path"], str(mdb.resolve()))
+
+    def test_survey_definition_copies_relocates_and_revalidates_like_geology(self):
+        original = self.root / 'surface.sdb'
+        original.write_text('DATABASE "surface"\n  TYPE "access"\n'
+            '  DB_SPECIFIC "directory=E:/original"\n  TABLE survey_stations\n'
+            '    FIELD station_id\n      TYPE character(12)\n', encoding='utf8')
+        database = original.with_suffix('.accdb')
+        database.write_bytes(b'synthetic Access bytes; native outcome tested separately')
+        files = [dict(source=str(p), source_sha256=fingerprint(p), name='survey/copied'+p.suffix)
+                 for p in (original, database)]
+        with self.assertRaises(ValueError):
+            copy_inputs(self.root, self.manager, self.cwd, 'survey-unpaired', files[:1], ddb_encoding='utf-8')
+        result = copy_inputs(self.root, self.manager, self.cwd, 'survey-pair', files, ddb_encoding='utf-8')
+        definition = Path(result['database_copies'][0]['ddb'])
+        self.assertEqual(definition.suffix, '.sdb')
+        self.assertIn('DATABASE "copied"', definition.read_text(encoding='utf8'))
+        self.assertEqual(verify_database_context(self.root, self.manager.session_id, self.cwd)[0]['ddb'], str(definition))
+        self.assertTrue(all(fingerprint(Path(p['source'])) == p['source_sha256'] for p in files))
+        definition.write_text(definition.read_text(encoding='utf8').replace('directory='+definition.parent.as_posix(),
+            'directory=E:/original'), encoding='utf8')
+        with self.assertRaises(ValueError):
+            verify_database_context(self.root, self.manager.session_id, self.cwd)
+
+    def test_fresh_survey_registration_uses_exact_sdb_not_ddb(self):
+        definition = self.cwd / 'survey.sdb'
+        definition.write_text('DATABASE "survey"\n  TYPE "access"\n  TABLE survey_stations\n', encoding='utf8')
+        definition.with_suffix('.accdb').write_bytes(b'synthetic fixture')
+        entry = verify_and_register_created_database(self.root, self.manager.session_id, self.cwd,
+            'survey', 'access', definition_suffix='.sdb')
+        self.assertEqual(entry['ddb'], str(definition.resolve()))
+        self.assertEqual(verify_database_context(self.root, self.manager.session_id, self.cwd)[0]['ddb'], str(definition.resolve()))
+        with self.assertRaises(ValueError):
+            verify_and_register_created_database(self.root, self.manager.session_id, self.cwd,
+                'survey', 'access', definition_suffix='.txt')
+
+    def test_verify_and_register_created_database_rejects_absent_or_ambiguous_or_corrupt_files(self):
+        with self.assertRaisesRegex(ValueError, "absent or not a regular file"):
+            verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "ghost", "access")
+
+        # Ambiguous output: both .mdb and .accdb present
+        ddb = self.cwd / "ambig.ddb"
+        mdb = self.cwd / "ambig.mdb"
+        accdb = self.cwd / "ambig.accdb"
+        ddb.write_text('DATABASE "ambig"\n  TYPE "access"\n  TABLE collar\n    FIELD hole_id\n      TYPE character( 12)\n', encoding="utf8")
+        mdb.write_bytes(b"mdb")
+        accdb.write_bytes(b"accdb")
+        with self.assertRaisesRegex(ValueError, "Ambiguous database output"):
+            verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "ambig", "access")
+        mdb.unlink()
+        accdb.unlink()
+        ddb.unlink()
+
+        # Corrupt DDB
+        corrupt_ddb = self.cwd / "bad.ddb"
+        corrupt_accdb = self.cwd / "bad.accdb"
+        corrupt_ddb.write_bytes(b"not a valid DDB schema")
+        corrupt_accdb.write_bytes(b"accdb")
+        with self.assertRaisesRegex(ValueError, "local Access"):
+            verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "bad", "access")
+
+        # DDB name mismatch
+        mismatch_ddb = self.cwd / "mismatch.ddb"
+        mismatch_accdb = self.cwd / "mismatch.accdb"
+        mismatch_ddb.write_text('DATABASE "different"\n  TYPE "access"\n  TABLE collar\n    FIELD hole_id\n      TYPE character( 12)\n', encoding="utf8")
+        mismatch_accdb.write_bytes(b"accdb")
+        with self.assertRaisesRegex(ValueError, "does not match target stem"):
+            verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "mismatch", "access")
+
+        # External directory in DDB
+        escape_ddb = self.cwd / "escape.ddb"
+        escape_accdb = self.cwd / "escape.accdb"
+        escape_ddb.write_text('DATABASE "escape"\n  TYPE "access"\n  DB_SPECIFIC "directory=C:/outside"\n  TABLE collar\n    FIELD hole_id\n      TYPE character( 12)\n', encoding="utf8")
+        escape_accdb.write_bytes(b"accdb")
+        with self.assertRaisesRegex(ValueError, "outside working directory"):
+            verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "escape", "access")
+
+    def test_verify_and_register_created_database_is_idempotent(self):
+        ddb = self.cwd / "idemp.ddb"
+        accdb = self.cwd / "idemp.accdb"
+        ddb.write_text('DATABASE "idemp"\n  TYPE "access"\n  TABLE collar\n    FIELD hole_id\n      TYPE character( 12)\n', encoding="utf8")
+        accdb.write_bytes(b"idemp")
+        entry1 = verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "idemp", "access")
+        entry2 = verify_and_register_created_database(self.root, self.manager.session_id, self.cwd, "idemp", "access")
+        self.assertEqual(entry1, entry2)
+        manifest_path = self.root / "runs/native-workspace" / self.manager.session_id / "inputs.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf8"))
+        idemp_entries = [e for e in manifest["database_copies"] if Path(e["ddb"]).stem == "idemp"]
+        self.assertEqual(len(idemp_entries), 1)
 
 
 if __name__ == "__main__":

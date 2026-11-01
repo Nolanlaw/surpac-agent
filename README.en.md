@@ -2,9 +2,9 @@
 
 Connect GEOVIA Surpac 2020 to a local MCP-capable agent. Describe the task in chat; the agent can consult the installed manual, operate a working copy, and return native files with checks.
 
-[Download](https://github.com/Nolanlaw/surpac-agent/releases) · [Chinese guide](USER_GUIDE.md) · [Native protocol](docs/NATIVE_OPERATIONS.md) · [中文](README.md)
+[Installation](USER_GUIDE.md) · [Chinese guide](USER_GUIDE.md) · [Native protocol](docs/NATIVE_OPERATIONS.md) · [中文](README.md)
 
-The current source candidate is 0.5.0-candidate.4: documented SCL API composition, native coordinate picks/drags, copied local databases, rotated and block-varying anisotropy, nested-spherical estimation, roads and CAD roundtrips. See [validation](docs/VALIDATION.md) for actual execution and delivery status.
+The current source candidate is 0.5.0-candidate.5: documented SCL API composition, native coordinate picks/drags, copied local databases, rotated and block-varying anisotropy, nested-spherical estimation, roads and CAD roundtrips. See [validation](docs/VALIDATION.md) for actual execution and delivery status.
 
 ## Features
 
@@ -13,19 +13,21 @@ The current source candidate is 0.5.0-candidate.4: documented SCL API compositio
 - Read and edit strings and points, then save and reopen the actual native file.
 - Discover installed help, native commands, parameters, and interactive forms for agent-composed tasks.
 - Compose new documented SCL object calls without a prewritten task macro; drive native point/triangle selection and dragging with coordinate tables.
+- Invoke source-declared modern native applications, inspect and act on owned WPF module controls, and submit literal legacy record rows.
+- Generate native drillhole logs and section/plan-strip plots; import checked surface envelopes and independently adjusted survey points.
 - Build or update supported deposit models, compare estimates, and produce native sections and provenance tables.
 
 Routine native and semantic-form operations do not use the host mouse. A separate Windows environment is optional for operations requiring physical GUI input.
 
 ## Install
 
-You need Windows x64, a working Surpac 2020 installation with the relevant modules, and a local stdio MCP client. Download and extract the selected Windows x64 version from [Releases](https://github.com/Nolanlaw/surpac-agent/releases). From the extracted folder, choose a new target directory and replace the example Surpac path:
+You need Windows x64, a working Surpac 2020 installation with the relevant modules, and a local stdio MCP client. Obtain and extract the complete Windows x64 installation ZIP delivered with the selected version. The GitHub source ZIP does not include Python; source and runtime bundle publication are recorded separately in the validation notes. From the extracted folder, choose a new target directory and replace the example Surpac path:
 
 ```powershell
 .\Install.ps1 --target 'D:\SurpacAgent' --surpac-executable 'D:\Surpac\x64\bin\surpac2.exe'
 ```
 
-The target contains generated configuration snippets for Codex, DSH, and other MCP clients. Merge the relevant entry while preserving other services. The 0.5.0 candidate reports **0.5.0**, build `0.5.0-candidate.4`, and **102 tools**. Check the actual chat response after loading the connection. The bundle includes private Python, not Surpac, its licence, or mine datasets.
+The target contains generated configuration snippets for Codex, DSH, and other MCP clients. Merge the relevant entry while preserving other services. The 0.5.0 candidate reports **0.5.0**, build `0.5.0-candidate.5`, and **110 tools**. Check the actual chat response after loading the connection. The bundle includes private Python, not Surpac, its licence, or mine datasets.
 
 Try asking: “Open this string file as a new working copy, produce a three-decimal summary, save it, and verify the saved file by reopening it.”
 

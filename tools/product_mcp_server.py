@@ -23,6 +23,8 @@ from surpac_bridge.execution_environment import require_isolated_gui
 
 INSTRUCTIONS="""Use these tools from the user's existing chat. No Companion panel is required.
 For unfamiliar work compose installed help, literal native forms/tables, generic SCL and observed semantic controls. Read docs/NATIVE_WORKFLOWS.md for tested road, block, polygon and CAD workflows; no per-task recorded macro is required. The runtime registry is discovery metadata, not a list of completed jobs. A normalized control value returns VALUE_REVIEW_REQUIRED: compare requested/actual values before Apply.
+Modern script-backed menus use surpac_app_catalog/app_call with their installed source SHA and scalar/vector parameters. Read field input formats; saved file units can differ. WPF vendor modules use surpac_module_observe/act/capture on the verified owned private desktop. Legacy named record rows and repeated forms are data, not scripts. Keep vendor workspaces and their explicitly selected relative data dependencies together in the owned copy.
+For intersecting terrain surfaces use the prepare/stage/native-import/verify surface-envelope tools. For a separately computed 2D survey adjustment use surpac_prepare_survey_adjustment with the optional pinned GNU Gama executable, explicit units, fixed stations and total uncertainty evidence; read docs/SURVEY_ADJUSTMENT.md. Never invent weights or describe that external calculation as Surpac's native solver. Native import/save/reopen remains required.
 CAD exports may contain incorrect default INSUNITS despite correct XYZ. Inspect surpac_get_artifact_info; establish actual coordinate units from source evidence. surpac_session_stage_inputs can declare dxf_coordinate_unit plus dxf_unit_evidence in a NEW copied ASCII DXF2000+ header without scaling XYZ or changing the raw export. Reimport and verify geometry. CAD can renumber strings and lose descriptions: reconcile IDs using actual CAD layer labels, then preview operation=restore_descriptions from a fresh same-session source ObjectRef. It requires exact ordered IDs/point counts and XYZ within0.001 project units, copies only D1-D100 and retains target XYZ. Never use nearest-neighbour guessing. Apply/save/reopen and independently compare all original attributes. End-area section STR uses X=world easting, Y=world elevation, Z=section chainage; it is not a world-XYZ surface. Inspect endpoint areas: the native flat closed-boundary test undercounted volume. Unknown density leaves tonnes/metal null even when a raw native report substitutes SG=1 or zero.
 First inspect capabilities relevant to the request. Stage explicitly selected external input files with surpac_stage_inputs; preserve originals. Use returned project-relative paths, inspect CSV/XLSX fields, unit/dip/north conventions and source evidence. Never infer missing density, QAQC, lab IDs, survey, geology or assay units. Unknown means unknown.
 For an external DTM with its same-named STR, use surpac_stage_mesh_pair to copy both together while preserving their filenames. For an existing project artifact, use surpac_get_artifact_info to obtain its SHA256 and paired STR fingerprint without a shell. Neither step by itself proves native geometry validity.
@@ -217,6 +219,10 @@ async def capabilities() -> dict:
             physical_units_and_axis_directions='Require the actual task source; not implied by numeric values or STR column order'),
         supported=['object_bound_view_vertex_addressing','constrained_view_point_and_segment_edits','native_3d_viewport_inline_png','snapshot_bound_native_mesh_ray_queries','orthographic_snapshot_pixel_mesh_candidates','project_artifact_fingerprints','paired_dtm_str_input_copy','source_hash_bound_image_artifact_readback','installed_official_help_retrieval','java_semantic_window_controls','observed_combo_list_and_popup_selection','source_bound_native_form_discovery_and_interactive_open','source_bound_native_parameter_tables','ordered_repeated_native_forms','explicit_native_parameter_apply','installed_english_and_chinese_command_registry_discovery','native_geometry_query_by_identity_proximity_bounds_and_description','native_view_presets_and_explicit_camera_frame','input_copy_csv_xlsx_str_stl','drillhole_qc_normalization','native_session_and_interpretation','native_point_polyline_drawing','segment_translation_rotation_reversal','vertex_insertion_removal','typed_finite_composition','closed_single_body_or_contact_hypothesis','native_database_desurvey_solids_block_model','idw','spherical_ordinary_kriging','axis_aligned_anisotropy','grouped_fixed_parameter_validation','sample_cap_sensitivity','new_holes_and_explicit_reassay_profile_version','source_bound_version_comparison_and_exact_cell_deltas','source_bound_native_section_and_dwf','native_xy_terrain_dtm_breaklines_and_contours','source_bound_cutoff_block_reports','explicit_per_cell_density_engineering_reports'],
         expert_native_protocol=dict(scl_tool='surpac_scl_call',prewritten_task_macro_required=False,aliases_scope='ONE_PROGRAM',
+            modern_application_tools=['surpac_app_catalog','surpac_app_call'],
+            vendor_module_tools=['surpac_module_observe','surpac_module_act','surpac_module_capture'],
+            literal_legacy_record_rows=True,
+            optional_survey_calculation='surpac_prepare_survey_adjustment; separate GNU Gama2.31 executable and explicit total uncertainties required',
             text_artifact_tool='surpac_read_text_artifact',text_encodings=['utf-8-sig','utf-8','gb18030','utf-16'],
             window_pixels_tool='surpac_controls_capture',window_pixels_source='PrintWindow on an owned non-input desktop',
             graphical_tables=['select_point','digitise_point','world_drag','window_drag','select_triangle'],
@@ -287,10 +293,16 @@ from native_functions_mcp import register as register_native_functions
 native_functions_service=register_native_functions(mcp,ROOT,java_controls_service)
 from native_dialog_mcp import register as register_native_dialogs
 native_dialog_service=register_native_dialogs(mcp,ROOT)
+from module_uia_mcp import register as register_module_uia
+module_uia_service=register_module_uia(mcp,ROOT)
 from geometry_query_mcp import register as register_geometry_query
 register_geometry_query(mcp,session_service)
 from mesh_query_mcp import register as register_mesh_query
 register_mesh_query(mcp,ROOT,session_service)
+from surface_envelope_mcp import register as register_surface_envelope
+register_surface_envelope(mcp,ROOT,session_service)
+from survey_adjustment_mcp import register as register_survey_adjustment
+register_survey_adjustment(mcp,ROOT,session_service)
 from native_capture_mcp import register as register_native_capture
 register_native_capture(mcp,ROOT,session_service)
 from gui_mcp_tools import register as register_gui

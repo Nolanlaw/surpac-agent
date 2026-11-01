@@ -530,8 +530,8 @@ def doctor(root: str | Path, json_output: bool = False) -> dict:
             report["interpreter"]["imports"] = "FAIL"
             report["interpreter"]["stderr"] = "runtime/python.exe is not a valid Windows executable binary"
         else:
-            # Test imports: mcp, numpy, scipy, openpyxl
-            code = "import mcp, numpy, scipy, openpyxl; print('IMPORTS_OK')"
+            # Exercise the private numerical payload, including the GEOS wheel.
+            code = "import mcp, numpy, scipy, openpyxl, pykrige, shapely; from shapely import geos_version_string; print('IMPORTS_OK')"
             try:
                 proc = subprocess.run(
                     [str(py_exe), "-X", "utf8", "-B", "-c", code],

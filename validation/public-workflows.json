@@ -1,21 +1,21 @@
 {
   "schema": "surpac-public-workflows/v1",
-  "build": "0.5.0-candidate.4",
+  "owner": "Main",
   "input_task_count": 71,
   "workflows": 45,
   "counts": {
-    "ROUTE_READY": 9,
-    "ACCEPTED_COMPARABLE": 28,
-    "RUNTIME_FAILURE": 1,
+    "ACCEPTED_COMPARABLE": 38,
     "EXTERNAL_DATA_OR_SYSTEM": 7
   },
-  "catalog_functions": 1449,
-  "form_declarations": 462,
+  "current_catalog_sha256": "8c275b81d8706bf07c5ba9bbe41d14855939f1fb9eeb78dc731ac6b0f6a0e58f",
+  "current_catalog_functions": 1449,
+  "scope": "Public task inventory deduplicated against installed Surpac2020; each row states its remaining concrete output",
+  "source_limits": "Original research procedural details are candidates. Verbatim checks77/77 passed; this is not77 full-paper reproductions. No invented QAQC, density or geological constraints.",
   "rows": [
     {
       "id": "W01",
       "workflow": "地质数据库建库、字段映射、生产孔导入",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_geo_01_db_schema_setup",
         "task_geo_02_db_import_linking",
@@ -50,8 +50,21 @@
           ]
         }
       ],
-      "verification_records": [],
-      "next_concrete_outcome": "已核验本地课程 DDB/MDB 连接与导入；补做全新空库、可选区间表和字段映射的原生建库回读。"
+      "native_command_candidates": [
+        "CREATE DATABASE",
+        "DATABASE SUMMARY",
+        "DHL DATABASE DEFINITION",
+        "LOAD DRILL HOLES TO DATABASE"
+      ],
+      "candidate_count": 4,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "newdb-independent-verification.json",
+        "c5-source-mcp-r4/create-geoopt-records-get.json",
+        "geoopt-independent-raw.json"
+      ],
+      "next_concrete_outcome": "原生创建真实DDB/ACCDB、real品位和character岩性字段；模型组合96条受控SCL调用写入2孔/12行，原生关闭重开查询和独立只读ACE逐值一致，测斜计算坐标误差<1e-6米。批量CSV的嵌套格式向导仍有待扩展，不把逐行能力当大数据性能结论。"
     },
     {
       "id": "W02",
@@ -71,7 +84,21 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "AUDIT DATABASE",
+        "ERASE ALL VALIDATION LINES",
+        "NEIGHBOURS AND VALIDATE OBJECT",
+        "NEIGHBOURS AND VALIDATE TRISOLATION",
+        "STATION ERRORS VALIDATE",
+        "VALIDATE AS DTM",
+        "VALIDATE OBJECT NEIGHBOURS",
+        "VALIDATE TRISOLATION NEIGHBOURS",
+        "VARIOGRAM VALIDATION"
+      ],
+      "candidate_count": 9,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../intake-mcp-acceptance-01/acceptance.json"
       ],
       "next_concrete_outcome": "继续复用已验收的 intake；真实矿区缺失 QAQC 记录必须保留缺项。"
@@ -95,7 +122,24 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "DRILL HOLE INTERSECT DTM",
+        "DRILL HOLE INTERSECT OBJECT",
+        "DRILL HOLE INTERVAL GRADE",
+        "DRILL HOLE LAYER",
+        "DRILL HOLE LAYOUT",
+        "DRILL HOLE LISTING",
+        "DRILL HOLE LOG",
+        "DRILL HOLE SEGMENT GRADE",
+        "DRILL HOLE STRING GRADE",
+        "DRILL HOLE TEXT SIZE",
+        "DRILL HOLES",
+        "REFRESH DRILLHOLES"
+      ],
+      "candidate_count": 12,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../chat-native-update-01/independent_verification.json"
       ],
       "next_concrete_outcome": "已验收单位、测斜约定和原生孔迹；新矿区仍需明确其坐标与测斜约定。"
@@ -128,7 +172,24 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BM DEFINE SECTIONS",
+        "BM EXTRACT SECTIONS",
+        "CL SECTION DTM",
+        "ERASE SELF INTERSECTIONS",
+        "EXTRACT SECTION FENCE DIAGRAM",
+        "EXTRACT SECTIONS FOR CALC",
+        "EXTRACT SECTIONS FOR PLOT",
+        "GRAPHICS CL SECTION DTM",
+        "GRAPHICS EXTRACT SECTIONS FOR PLOT",
+        "GRAPHICS SECTION DTM",
+        "LAST SECTION",
+        "LOAD NEXT SECTION"
+      ],
+      "candidate_count": 28,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../section-reopen-02/str-acceptance.json"
       ],
       "next_concrete_outcome": "复用原生剖面与无鼠标点选/拖拽；批量任意斜剖面单列为扩展验收。"
@@ -136,7 +197,7 @@
     {
       "id": "W05",
       "workflow": "多视口、钻孔柱状图与工程图纸",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_geo_06_autoplot_multi_viewport",
         "task_mine_21_autoplot_sections_batch_plotting",
@@ -168,8 +229,25 @@
           ]
         }
       ],
-      "verification_records": [],
-      "next_concrete_outcome": "已有真实单剖面 DWF；补做多视口版式、任意输入模板和钻孔柱状图，核对 Z、图例、比例与单位。"
+      "native_command_candidates": [
+        "AUTOPLOT",
+        "DB DRILLHOLE LOG",
+        "EXTRACT SECTIONS FOR PLOT",
+        "PLOT INSERT TABLE",
+        "PLOT NEW DRAW AREA",
+        "PLOT SAVE BORDERS",
+        "PLOT SAVE DRAW AREAS",
+        "PLOT SAVE GRIDS",
+        "PLOT SAVE TITLES"
+      ],
+      "candidate_count": 9,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "drillhole-log-native-independent-verification.json",
+        "multiview-native-independent-verification.json"
+      ],
+      "next_concrete_outcome": "原生钻孔柱状图 LPF保存、独立进程读入重画的W2D逐字节一致；剖面加平面条带原生DWF关闭重开，导出的PNG逐字节一致。坐标采用官方演示明确指定的Metric，品位单位UNKNOWN，不代填现场数据。"
     },
     {
       "id": "W06",
@@ -191,7 +269,18 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "COMPOSITE BY ELEVATION",
+        "COMPOSITE BY GEOLOGY",
+        "COMPOSITE BY GRADE",
+        "COMPOSITE DOWNHOLE",
+        "COMPOSITE FROM END OF HOLE",
+        "COMPOSITE MULTIPLE ELEMENTS"
+      ],
+      "candidate_count": 6,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../chat-native-update-01/composite_conservation.json"
       ],
       "next_concrete_outcome": "复用按域组合及边界检查；不同 native composite 菜单保留独立参数检验。"
@@ -215,7 +304,24 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "AUTOPLOT",
+        "BM COLUMN TOPS",
+        "BM IK PROBABILITY",
+        "CUTTING PLANE",
+        "CUTTING PLANE REMOVE",
+        "DELETE CUTTING PLANES",
+        "DTM CUT AND FILL VOLUMES",
+        "EDIT STOPES",
+        "EVALUATE STOPE POLYGON",
+        "EXECUTE OS COMMAND",
+        "EXIT STOPE",
+        "INIT STOPE"
+      ],
+      "candidate_count": 27,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../grade-audit-01/independent_verification.json"
       ],
       "next_concrete_outcome": "已做高值与截顶敏感性；缺密度时只给品位和体积，不推算真实金属量。"
@@ -240,7 +346,14 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "VARIOGRAM CALCULATION",
+        "VG VARIOGRAM MAP"
+      ],
+      "candidate_count": 2,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../expert-operator-20261030-01/c3-native-roundtrip-independent.json"
       ],
       "next_concrete_outcome": "120 个合成样点、924 对及 EVG 保存已验收；参数选择仍以训练集内验证为准。"
@@ -248,7 +361,7 @@
     {
       "id": "W09",
       "workflow": "理论变异函数与拟合",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_geo_10_variogram_modeling"
       ],
@@ -264,8 +377,24 @@
           ]
         }
       ],
-      "verification_records": [],
-      "next_concrete_outcome": "已验收原生嵌套球状模型输入、保存与召回；自动拟合及其他模型族需与独立数值结果比较。"
+      "native_command_candidates": [
+        "FIT VARIOGRAM",
+        "RECALL VARIOGRAM",
+        "SAVE VARIOGRAM",
+        "VARIOGRAM MODELLING"
+      ],
+      "candidate_count": 4,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "variogram-independent-verification.json",
+        "c4-expansion-mcp/v2-save-spherical-get.json",
+        "c4-expansion-mcp/v2-reopen-vgm-get.json",
+        "c4-expansion-mcp/v2-save-exponential-fit-get.json",
+        "c4-expansion-mcp/v2-save-gaussian-fit-get.json",
+        "c4-expansion-mcp/v2-save-hole-fit-get.json"
+      ],
+      "next_concrete_outcome": "400 synthetic points: exact native sample variance/pairs, 12 semivariances within printed rounding; spherical auto-fit objective 7.3613 vs constant291.4916; all4 native model types saved and reopened byte-identical. Geological adequacy needs real domain data."
     },
     {
       "id": "W10",
@@ -285,7 +414,24 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "EXTRUDE AND TRIANGULATE SEGMENT",
+        "EXTRUDE AND TRIANGULATE STRING",
+        "EXTRUDE AND TRIANGULATE STRING RANGE",
+        "GRID TRIANGULATION",
+        "OBJECT CLOSE OPEN SIDES",
+        "TOOL TRIANGULATE SHAPE",
+        "TRIANGULATE AUTOMATIC",
+        "TRIANGULATE CENTRE LINE AND PROFILE",
+        "TRIANGULATE CONTROL STRINGS",
+        "TRIANGULATE INSIDE SEGMENT",
+        "TRIANGULATE MANUAL",
+        "TRIANGULATE MANY SEGMENTS"
+      ],
+      "candidate_count": 17,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "drive-independent-verification.json",
         "../expert-operator-20261030-01/model050-independent-verification.json"
       ],
@@ -294,7 +440,7 @@
     {
       "id": "W11",
       "workflow": "断层曲面、错断和实体分割",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_geo_13_fault_structural_partitioning",
         "task_comm_16_thick_orebody_3d_wireframing"
@@ -317,13 +463,32 @@
           ]
         }
       ],
-      "verification_records": [],
-      "next_concrete_outcome": "补做明确位移的合成断层面切割，读回每个分块体积、边界及总量守恒。"
+      "native_command_candidates": [
+        "APPLY FAULT",
+        "APPLY VERT FAULT",
+        "BLAST MODIFY DEFAULTS",
+        "CREATE FAULT FROM POINTS",
+        "CREATE FAULT FROM TRACE",
+        "FAULT MULTIPLE SURFACES",
+        "GRID LAYER DEFAULTS",
+        "SAVE GRID DEFAULTS",
+        "SAVE RING DEFAULTS",
+        "SPLIT STRING FILE"
+      ],
+      "candidate_count": 10,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "fault-independent-verification.json",
+        "c5-source-mcp/move-fault-above-get.json",
+        "c5-source-mcp/inspect-shifted-fault.json"
+      ],
+      "next_concrete_outcome": "合成断层平面切分闭合体为500+500立方米；上盘以原生图层数学平移Z+2米，实际保存重开，三角拓扑/体积保持、坐标误差小于1e-14米；不补造真实断层产状或位移证据。"
     },
     {
       "id": "W12",
       "workflow": "隐式建模与动态网格",
-      "status": "RUNTIME_FAILURE",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_geo_14_implicit_dynamic_mesh"
       ],
@@ -338,10 +503,18 @@
           ]
         }
       ],
-      "verification_records": [
-        "dynamic-shells-runtime-failure.json"
+      "native_command_candidates": [
+        "DYNAMIC SHELLS"
       ],
-      "next_concrete_outcome": "真实连接副本数据库后启动 Dynamic Shells，厂商 ServiceController 报 WPF 类型初始化错误；已能读出并关闭其标准模态，但该模块求解尚未成功。SDM 是数据模型成果，不是此模块参数 XML。"
+      "candidate_count": 1,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "dynamic-shells-native-independent-verification.json",
+        "dynamic-font-root-cause.json",
+        "c5-source-mcp-r10/dynamic-native-reopen-mesh-441.json"
+      ],
+      "next_concrete_outcome": "已通过：真实 Dynamic Shells 估计、修改等值面至1、返回16592点/32072三角形、保存DTM/STR并原生重开，独立XYZ差0，原件未改、无主机输入。开放边界694条；不作为封闭矿体体积。剩余子项：File后台菜单的参数XML保存需专门适配，未冒充已保存。"
     },
     {
       "id": "W13",
@@ -374,7 +547,23 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BM ADD ATTRIBUTE",
+        "BM FILL ASSIGN VALUE",
+        "BM FILL IK",
+        "BM FILL INVERSE DISTANCE",
+        "BM FILL NEAR NEIGHBOUR",
+        "BM FILL OK",
+        "BM FILL SK",
+        "BM GRAPHICS CONSTRAIN ADD",
+        "BM GRAPHICS CONSTRAIN CLEAR",
+        "BM GRAPHICS CONSTRAIN EDIT",
+        "BM GRAPHICS CONSTRAIN REMOVE"
+      ],
+      "candidate_count": 11,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "subblock-independent-verification.json",
         "nested-constraints-independent-verification.json"
       ],
@@ -406,7 +595,20 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BEARING AND DISTANCE",
+        "BEARING AND DISTANCE SEQUENCER",
+        "BM FILL INVERSE DISTANCE",
+        "BM IK BLOCK ESTIMATE",
+        "GENERATING DISTANCE STADIA SURVEY",
+        "GRID INVERSE DISTANCE",
+        "SS GENERATING DISTANCE STADIA SURVEY",
+        "STATS INVERSE CDF"
+      ],
+      "candidate_count": 8,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../methods-qv2-01/independent_verification.json"
       ],
       "next_concrete_outcome": "原生估值和独立结果已验收；新矿区继续分域、按孔/空间分组比较。"
@@ -431,7 +633,17 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BM IK BLOCK ESTIMATE",
+        "DIRECT KRIGING",
+        "GRID KRIGING",
+        "POLYGON KRIGING",
+        "VG KRIGING WEIGHTS"
+      ],
+      "candidate_count": 5,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../expert-operator-20261030-01/model050-independent-verification.json"
       ],
       "next_concrete_outcome": "64 块、嵌套球状及固定三角旋转已核验；其他协方差族按具体样本接入同一比较流程。"
@@ -439,7 +651,7 @@
     {
       "id": "W16",
       "workflow": "局部变化的动态各向异性",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_geo_19_dynamic_anisotropy_estimation"
       ],
@@ -452,8 +664,18 @@
           ]
         }
       ],
-      "verification_records": [],
-      "next_concrete_outcome": "固定旋转已通过；另做逐位置方位变化的弯曲矿体，核对局部角度属性和估值。"
+      "native_command_candidates": [
+        "BM IK BLOCK ESTIMATE",
+        "DYNAMIC GRID ON",
+        "DYNAMIC SHELLS"
+      ],
+      "candidate_count": 3,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "dynamic-anisotropy-independent-verification.json"
+      ],
+      "next_concrete_outcome": "64块逐位置方位11.25/33.75/56.25/78.75度，62组合样8孔原生OK；独立品位和方差误差均小于1e-6，保存重开一致。"
     },
     {
       "id": "W17",
@@ -474,7 +696,13 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BM SWATH"
+      ],
+      "candidate_count": 1,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "model-reports-independent-verification.json"
       ],
       "next_concrete_outcome": "X/Y/Z 原生 swath 与64块、62组合样的独立分箱核对；真实项目继续按域和支持尺度解释趋势。"
@@ -496,7 +724,13 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "VARIOGRAM VALIDATION"
+      ],
+      "candidate_count": 1,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../grouped-validation-01/independent_verification.json"
       ],
       "next_concrete_outcome": "复用分组验证；禁止将同孔随机点切分当独立预测能力。"
@@ -518,7 +752,24 @@
           ]
         }
       ],
-      "verification_records": [],
+      "native_command_candidates": [
+        "BM ADD ATTRIBUTE",
+        "BM BLOCK MATHS",
+        "BM CLEAR ATTRIBUTES",
+        "BM DELETE ATTRIBUTE",
+        "BM DELETE ATTRIBUTES",
+        "BM EDIT ATTRIBUTE",
+        "BM EDIT ATTRIBUTES",
+        "BM EDIT CONSTRAINT",
+        "BM GRAPHICS ATTRIBUTE COLOUR",
+        "BM GRAPHICS ATTRIBUTE UNCOLOUR",
+        "BM MAKE CONSTRAINT",
+        "BM SAVE GRAPHICAL CONSTRAINTS"
+      ],
+      "candidate_count": 13,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [],
       "next_concrete_outcome": "软件可写分类属性；分类依据、QAQC 和专业签署由实际项目证据提供，不能从格式合规生成结论。"
     },
     {
@@ -541,7 +792,14 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BM GRADE TON",
+        "BM STRING REPORT"
+      ],
+      "candidate_count": 2,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "model-reports-independent-verification.json"
       ],
       "next_concrete_outcome": "原生边界品位表与逐块体积汇总一致；无真实密度，原报告中的 SG=1/零吨位占位值不能用作真实吨位，交付吨位及金属量为空。"
@@ -574,7 +832,24 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BM ADD ATTRIBUTE",
+        "BM ASSIGN FROM STRING",
+        "BM BASIC STATISTICS",
+        "BM BLOCK MATHS",
+        "BM BLOCK REPORT",
+        "BM CLEAR ATTRIBUTES",
+        "BM COLUMN TOPS",
+        "BM DEFINE SECTIONS",
+        "BM DELETE ATTRIBUTE",
+        "BM DELETE ATTRIBUTES",
+        "BM DELETE MODEL",
+        "BM DILUTION"
+      ],
+      "candidate_count": 69,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../chat-native-update-01/independent_verification.json"
       ],
       "next_concrete_outcome": "新增孔/复测完整链已验收；地表采空扣除和局部全量对照另做专门案例。"
@@ -596,7 +871,11 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [],
+      "candidate_count": 0,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../expert-operator-20261030-01/codex-current-c3-independent.json",
         "../expert-operator-20261030-01/dsh-original-c3-independent.json"
       ],
@@ -638,7 +917,17 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "EXPAND SEGMENT BY BENCH HEIGHT",
+        "EXPAND SEGMENT BY BERM WIDTH",
+        "EXPAND STRING BY BENCH HEIGHT",
+        "EXPAND STRING BY BERM WIDTH",
+        "MULTI BENCH DESIGN"
+      ],
+      "candidate_count": 5,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "pit-independent-verification.json"
       ],
       "next_concrete_outcome": "两个 10m 台阶、45 度坡面和 3m 平盘已保存重开；地质分区坡角和最终地表相交另做对照。"
@@ -669,7 +958,15 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "DEFINE NEW RAMP",
+        "DESIGN STRING",
+        "EDIT RAMP DEFINITIONS"
+      ],
+      "candidate_count": 3,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "road-independent-verification.json"
       ],
       "next_concrete_outcome": "原生水平曲线、抛物线纵曲线、纵断面应用和道路轮廓共127点已保存重开；半径、里程、高程及左右5米宽度独立核验。设计标准仍由项目给出。"
@@ -700,7 +997,18 @@
           ]
         }
       ],
-      "verification_records": [],
+      "native_command_candidates": [
+        "BM IMPORT WHITTLE",
+        "BM OUTPUT WHITTLE",
+        "PIT WALL PUSHBACK",
+        "SURPAC TO WHITTLE FOUR-D",
+        "SURPAC TO WHITTLE THREE-D",
+        "WHITTLE TO SURPAC"
+      ],
+      "candidate_count": 6,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [],
       "next_concrete_outcome": "Surpac 负责几何设计和交换；Whittle/MineSched 等优化/排程不是 Surpac 原生求解器。几何分期仍需原生验收。"
     },
     {
@@ -729,7 +1037,19 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BLAST DATABASE DEFINITION",
+        "BLAST OPEN DATABASE",
+        "BLAST RECTANGLE",
+        "BLAST REPORT",
+        "BLAST SETOUT",
+        "BLAST SINGLE",
+        "BLAST SOLID"
+      ],
+      "candidate_count": 7,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "blast-independent-verification.json"
       ],
       "next_concrete_outcome": "合成3×4孔网、12孔24点，孔长10米及直径0.1米已核对；装药/起爆和真实炮孔数据库仍需项目资料及单独验收。"
@@ -762,7 +1082,15 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "STOPE PROFILE",
+        "STOPE PROFILE CALC",
+        "TRIANGULATE CENTRE LINE AND PROFILE"
+      ],
+      "candidate_count": 3,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "drive-independent-verification.json"
       ],
       "next_concrete_outcome": "20 个三角形、闭合体积 240m³、表面积 304m² 已核对；不把拉伸几何当采矿方法批准。"
@@ -784,13 +1112,30 @@
           ]
         }
       ],
-      "verification_records": [],
+      "native_command_candidates": [
+        "EDIT STOPES",
+        "EVALUATE STOPE POLYGON",
+        "EXIT STOPE",
+        "INIT STOPE",
+        "STOPE OBJECT CREATE",
+        "STOPE OPTIMIZER",
+        "STOPE OPTIMIZER MULTIPLE",
+        "STOPE PROFILE",
+        "STOPE PROFILE CALC",
+        "STOPE PROJECT EDIT",
+        "STOPE PROJECT SAVE",
+        "STOPE SHAPE OPTIMIZATION IN BULK"
+      ],
+      "candidate_count": 13,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [],
       "next_concrete_outcome": "单列 MSO/相关优化模块与输入要求，先实测当前模块可运行性，再对照给定经济参数。"
     },
     {
       "id": "W29",
       "workflow": "地下钻环与扇形孔",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_10_underground_ring_blast_design"
       ],
@@ -804,13 +1149,30 @@
           ]
         }
       ],
-      "verification_records": [],
-      "next_concrete_outcome": "补做合成环平面、孔向/孔长和输出表；保存与召回环数据库。"
+      "native_command_candidates": [
+        "RING DATABASE CONNECT",
+        "RING DATABASE DEFINITION",
+        "RING DATABASE DISCONNECT",
+        "RING DRILLING REPORT",
+        "RING PARAMETERS"
+      ],
+      "candidate_count": 5,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "ring-native-independent-verification.json",
+        "c5-source-mcp-r5/ringclean-created-final-get.json",
+        "c5-source-mcp-r4/ring-drill-get.json",
+        "c5-source-mcp-r4/ring-angle20-get.json",
+        "c5-source-mcp-r6/ring-clean-report-get.json",
+        "c5-source-mcp-r6/reopen-real-ring-string.json"
+      ],
+      "next_concrete_outcome": "原生建库、布孔/旋转、清洁关系库、召回、原生报告、SSI 与 STR 保存重开均已核验。设计未装药；真实爆破参数与密度未提供。"
     },
     {
       "id": "W30",
       "workflow": "测量点导入、分层和格式转换",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_11_survey_control_and_intake",
         "task_comm_03_total_station_import_layering",
@@ -842,8 +1204,31 @@
           ]
         }
       ],
-      "verification_records": [],
-      "next_concrete_outcome": "已有 XYZ 与 STR 复制；补做 PNEZD 明确映射、测点编码分层和闭合导线平差。"
+      "native_command_candidates": [
+        "ACQUIRE IMPORT DRILLHOLES",
+        "ACQUIRE IMPORT SAMPLES",
+        "BM IMPORT CENTROIDS",
+        "BM IMPORT CSV",
+        "BM IMPORT WHITTLE",
+        "CAD IMPORT",
+        "CHAIN AND OFFSET SURVEY",
+        "CHANNEL SURVEY OBSERVATIONS",
+        "CLEAR SURVEY DATABASE",
+        "CLOSE SURVEY DB",
+        "CLOUD IMPORT",
+        "COPY SURVEY DATABASE"
+      ],
+      "candidate_count": 51,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "survey-native-independent-verification.json",
+        "installed-c5-model-independent-verification.json"
+      ],
+      "next_concrete_outcome": "4个明确米制合成测站、两组编码分层、2D闭合网独立GNU Gama SVD计算；真实Surpac行更新后关闭/重开数据库，原生和独立Access读回一致，分层STR另存重开最大误差0.389mm。原生网络求解器在这组输入上收敛失败的报告保留，不改称通过；GNU是显式可选计算程序。 独立安装中Gemini已自行读取PNEZD列，按实际代码分三组，四点原生保存重开，并保留P4空代码和各自Z。",
+      "known_subgaps": [
+        "Native2020 network adjustment failed on selected angular observations; no executable patch applied. Independent computation route delivered."
+      ]
     },
     {
       "id": "W31",
@@ -871,7 +1256,14 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "CLOUD FILE MESH",
+        "CLOUD IMPORT"
+      ],
+      "candidate_count": 2,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "interop-independent-verification.json"
       ],
       "next_concrete_outcome": "真实 XYZ→原生 DTM 两三角形已核对；大型 LAS/LAZ 和缓存目录复制另列实现项。"
@@ -912,7 +1304,14 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "DTM CUT AND FILL VOLUMES",
+        "SPLIT VOLUMES INTO LAYERS"
+      ],
+      "candidate_count": 2,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "volume-independent-verification.json"
       ],
       "next_concrete_outcome": "200m³ 填挖方及边界 D1–D6 已保存重开；补做混合填/挖、多个边界和分高程结果。"
@@ -934,7 +1333,14 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "END AREA VOLUMES",
+        "END AREA VOLUMES CALC"
+      ],
+      "candidate_count": 2,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "endarea-independent-verification.json",
         "endarea-boundary-probe.json"
       ],
@@ -943,7 +1349,7 @@
     {
       "id": "W34",
       "workflow": "CMS 空腔和超欠挖",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_mine_15_cms_cavity_laser_solid_reconciliation"
       ],
@@ -958,8 +1364,30 @@
           ]
         }
       ],
-      "verification_records": [],
-      "next_concrete_outcome": "先做已知闭合空腔和设计体的差异；设备采集、扫描盲区和噪声过滤需真实来源。"
+      "native_command_candidates": [
+        "CLOUD 2D MESH",
+        "CLOUD 3D MESH",
+        "CLOUD CLEAN",
+        "CLOUD DEVIATION",
+        "CLOUD DISPLAY",
+        "CLOUD DISPLAY CLASSIFICATION",
+        "CLOUD EDIT",
+        "CLOUD FILE CLEAN",
+        "CLOUD FILE MESH",
+        "CLOUD FILES MERGE",
+        "CLOUD HIDE",
+        "CLOUD IMPORT"
+      ],
+      "candidate_count": 23,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "cavity-independent-verification.json",
+        "c4-expansion-mcp/cms-common-get.json",
+        "c4-expansion-mcp/cms-under-get.json",
+        "c4-expansion-mcp/cms-over-get.json"
+      ],
+      "next_concrete_outcome": "两闭合体原生验证、交/差集、保存重开及体积报告通过：设计1000，实际1000，交集648，超/欠各352立方米；独立三角积分和边拓扑一致。输入为明确合成空腔，扫描盲区/噪声/仪器校准需真实资料。"
     },
     {
       "id": "W35",
@@ -987,7 +1415,23 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BLAST CLIP TRUE BOUNDARY",
+        "CLIP BY BOX",
+        "CLIP BY PLANE",
+        "CLIP BY SEGMENT",
+        "CLIP BY TEMP SEGMENT",
+        "DTM CLIP",
+        "ECLIPSE HUSKY",
+        "GRAPHICALLY CLIP DTM",
+        "SEGMENT TRIM",
+        "TRISOLATION DTM/DTM CLIP",
+        "TRISOLATION FILE DTM/DTM CLIP"
+      ],
+      "candidate_count": 11,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "polygon-independent-verification.json"
       ],
       "next_concrete_outcome": "两10×10方形的相交/外切/并集面积50/50/150平方米，闭合与属性继承守恒，实际另存重开。"
@@ -1008,7 +1452,24 @@
           ]
         }
       ],
-      "verification_records": [],
+      "native_command_candidates": [
+        "BLAST HOLE MOVE",
+        "BLAST MOVE GROUP",
+        "BM GRAPHICS CONSTRAIN REMOVE",
+        "CREATE TRANSLATION TABLE",
+        "CUTTING PLANE REMOVE",
+        "LAYER MOVE ROTATE",
+        "MESH CONDITIONING REMOVE DUPLICATE VERTICES",
+        "MESH CONDITIONING REMOVE SMALL TRIANGLES",
+        "MOVE HOLE",
+        "MOVE HOLE BY PIVOT POSITION",
+        "MOVE MAST BY COORDS",
+        "MOVE MAST BY DIST"
+      ],
+      "candidate_count": 49,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [],
       "next_concrete_outcome": "几何平移已验收；BMM 测量与位移场是外部输入，不从无数据推导真实爆堆运动。"
     },
     {
@@ -1029,7 +1490,24 @@
           ]
         }
       ],
-      "verification_records": [],
+      "native_command_candidates": [
+        "DTM TO DXF",
+        "DXF TO OBS",
+        "DXF TO STR",
+        "EXPORT COMPOSER",
+        "EXPORT TO 3D PDF",
+        "EXPORT TO DATAMINE",
+        "EXPORT TO MOSS",
+        "EXPORT TO OBJ",
+        "EXPORT VRML",
+        "PF TO DXF",
+        "PLOT VIEWPORT TO DXF",
+        "STRING TO DXF"
+      ],
+      "candidate_count": 12,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [],
       "next_concrete_outcome": "交接文件需目标系统 schema 和往返读取；不能把文件导出称为 MineStar/ERP 已接入。"
     },
     {
@@ -1076,7 +1554,24 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "DELETE OBJECT INVALID TRIANGLES",
+        "DRAW OBJECT LINES",
+        "DRAW OBJECTS",
+        "DRILL HOLE INTERSECT OBJECT",
+        "DTM TO DXF",
+        "DXF TO OBS",
+        "DXF TO STR",
+        "ERASE OBJECTS",
+        "EXPORT TO OBJ",
+        "GRAPHICS DELETE OBJECT INVALID TRIANGLES",
+        "NEIGHBOURS AND VALIDATE OBJECT",
+        "OBJ IMPORT"
+      ],
+      "candidate_count": 39,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "interop-independent-verification.json",
         "cad-roundtrip-independent-verification.json",
         "cad-units-independent-verification.json"
@@ -1108,7 +1603,19 @@
           ]
         }
       ],
-      "verification_records": [],
+      "native_command_candidates": [
+        "EXPORT COMPOSER",
+        "EXPORT TO 3D PDF",
+        "EXPORT TO DATAMINE",
+        "EXPORT TO MOSS",
+        "EXPORT TO OBJ",
+        "EXPORT VRML",
+        "IMPORT FROM DATAMINE"
+      ],
+      "candidate_count": 7,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [],
       "next_concrete_outcome": "Surpac 仅负责几何/属性输出；FLAC3D 网格、材料、边界条件和求解是独立系统。"
     },
     {
@@ -1128,7 +1635,24 @@
           ]
         }
       ],
-      "verification_records": [],
+      "native_command_candidates": [
+        "ACQUIRE IMPORT DRILLHOLES",
+        "ACQUIRE IMPORT SAMPLES",
+        "BM GRAPHICS DRAW",
+        "BM IMPORT CENTROIDS",
+        "BM IMPORT CSV",
+        "BM IMPORT WHITTLE",
+        "CAD IMPORT",
+        "CLOUD IMPORT",
+        "DRAW 3D WORK AREA",
+        "DRAW ALL LAYERS",
+        "DRAW AXIS",
+        "DRAW BLOCKS"
+      ],
+      "candidate_count": 62,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [],
       "next_concrete_outcome": "测点空间叠加可走绘图接口；持续采集、阈值和报警投递需要外部数据及服务契约。"
     },
     {
@@ -1157,7 +1681,24 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "COMMON POINT CHECK",
+        "CREATE FAULT FROM POINTS",
+        "CREATE POINT",
+        "DELETE TO A POINT",
+        "DIGITISER DELETE LAST POINT",
+        "DIGITISER MIDPOINT",
+        "DIGITISER POINT",
+        "ENTER GRID POINTS",
+        "GRAPHICS POINT MATHS",
+        "GRAPHICS STRING MATHS",
+        "IDENTIFY POINT",
+        "IDENTIFY POINT SEQUENCER"
+      ],
+      "candidate_count": 34,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "gcp-independent-verification.json"
       ],
       "next_concrete_outcome": "原生STR MATHS对6个明确基准点生成有符号/绝对高程差及超差标记；3点超出0.2米，XYZ和其他D1–D100保留，实际保存重开。真值由项目提供。"
@@ -1179,7 +1720,20 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "CONTOUR ANNOTATE",
+        "CONTOUR EXTRACT",
+        "CONTOUR SMOOTH",
+        "CREATE DTM",
+        "CREATE GRID CONTOURS",
+        "EXTRACT CONTOUR",
+        "GRAPHICS CONTOUR EXTRACT",
+        "GRAPHICS CREATE DTM"
+      ],
+      "candidate_count": 8,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "../expert-operator-20261030-01/dtm050-independent-verification.json"
       ],
       "next_concrete_outcome": "原生地形/等高线已验收；toe/crest 识别另需测点编码规则。"
@@ -1187,7 +1741,7 @@
     {
       "id": "W43",
       "workflow": "多期最低开挖面",
-      "status": "ROUTE_READY",
+      "status": "ACCEPTED_COMPARABLE",
       "source_task_ids": [
         "task_comm_06_multiepoch_lowest_elev_dem"
       ],
@@ -1201,10 +1755,18 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "DTM MATHS"
+      ],
+      "candidate_count": 1,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
+        "c5-source-mcp-r4/verify-native-lower-envelope.json",
+        "c5-source-mcp-r4/verify-native-upper-envelope.json",
         "minimum-surface-probe.json"
       ],
-      "next_concrete_outcome": "两解析平面原生Lower返回0，但边界变为9.8×9.8米且高程偏差约0.02米，未通过；保留失败，需查清交线/边界处理或改用有明确分区的DTM Maths。"
+      "next_concrete_outcome": "原生上下曲面命令的边界收缩保留为失败证据；新的精确分片平面包络经OBJ TO DTM实际保存重开，上下两面各10三角形、面积100平方米，逐三角坐标与连接一致且误差0。相交足迹、单位与输出预算显式；不外推或补地质约束。"
     },
     {
       "id": "W44",
@@ -1223,7 +1785,14 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "CLASSIFY STRINGS",
+        "CLASSIFY STRINGS BY TEXT"
+      ],
+      "candidate_count": 2,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "boundary-independent-verification.json"
       ],
       "next_concrete_outcome": "SclInside 的内/外/边界 1/0/-1 已核对；仅内部点 D1 改写，其余描述至 D100 保留。"
@@ -1245,11 +1814,18 @@
           ]
         }
       ],
-      "verification_records": [
+      "native_command_candidates": [
+        "BM BLOCK MATHS"
+      ],
+      "candidate_count": 1,
+      "command_sources": "Hash-bound installed Surpac2020 catalog; not a per-command outcome claim",
+      "route": "surpac_function_catalog → installed help → literal form/table or semantic controls → native artifacts/readback",
+      "accepted_comparable_evidence": [
         "block-maths-independent-verification.json",
         "reblock-independent-verification.json"
       ],
       "next_concrete_outcome": "块数学 grade×2、X分区32/32块、单元体积均核对；64个10米块重分为8个20米块，总量和体积加权品位一致。"
     }
-  ]
+  ],
+  "updated_at": "2026-11-01T02:40:08.116Z"
 }

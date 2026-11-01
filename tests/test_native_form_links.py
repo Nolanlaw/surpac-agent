@@ -50,6 +50,32 @@ class FormHelpLinkTests(unittest.TestCase):
             (help_root/'Data/Alias.xml').write_text('<CatapultAliasFile><Map ResolvedId="12" Link="../../private.htm"/></CatapultAliasFile>')
             self.assertEqual(help_form_links(forms,help_root,{'BM SWATH':{}},lambda raw:raw.decode()),({},[]))
 
+    def test_explicit_chooser_command_list_binds_shared_form(self):
+        text = ('In the Function Chooser, type one of the following function names, and press ENTER.\n'
+                'STR MATHS\nGRAPHICS LAYER MATHS\nGRAPHICS PT MATHS\n'
+                'The GRAPHICS functions work on the active layer.\nUNRELATED COMMAND')
+        with tempfile.TemporaryDirectory() as temporary:
+            forms, help_root, page = self.fixture(temporary, text)
+            # The installed help uses separate HTML blocks for the chooser
+            # clause and its command list, rather than a single prose block.
+            page.write_text('<html>' + ''.join('<p>' + line + '</p>' for line in text.splitlines()) + '</html>')
+            functions = {name: {} for name in ('STR MATHS', 'GRAPHICS LAYER MATHS',
+                                              'GRAPHICS PT MATHS', 'UNRELATED COMMAND')}
+            links, proofs = help_form_links(forms, help_root, functions, lambda raw: raw.decode())
+            self.assertEqual(links, {'swath': ['GRAPHICS LAYER MATHS', 'GRAPHICS PT MATHS', 'STR MATHS']})
+            self.assertEqual([proof['line'] for proof in proofs], [2, 3, 4])
+            self.assertEqual({proof['evidence_kind'] for proof in proofs}, {'FUNCTION_CHOOSER_LIST'})
+
+    def test_unintroduced_or_negated_command_list_does_not_bind(self):
+        for text in ('STR MATHS\nGRAPHICS LAYER MATHS',
+                     'Do not use the Function Chooser, type one of the following function names, and press ENTER.\nSTR MATHS',
+                     'In the Function Chooser, type one of the following function names, and press ENTER.\n'
+                     'Do not run these names.\nSTR MATHS'):
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as temporary:
+                forms, help_root, page = self.fixture(temporary, text)
+                page.write_text('<html>' + ''.join('<p>' + line + '</p>' for line in text.splitlines()) + '</html>')
+                self.assertEqual(help_form_links(forms, help_root, {'STR MATHS': {}}, lambda raw: raw.decode()), ({}, []))
+
 
 if __name__=='__main__':
     unittest.main()

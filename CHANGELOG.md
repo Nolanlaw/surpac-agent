@@ -1,3 +1,15 @@
+## 0.5.0 candidate.5 — native applications and professional outputs
+
+- Discover source-declared modern application parameters and dispatch bounded scalar/vector data through the native SclFunction route.
+- Parse literal legacy record rows and reconcile source-pinned named rows with actual table columns.
+- Operate verified owned WPF modules with UI Automation; fix missing Windows directory variables only in child environments.
+- Verify Dynamic Shells estimation, native DTM/STR save and complete vertex readback; preserve open-mesh boundaries.
+- Generate and reopen native drillhole logs and section/plan-strip plots; keep DWF display in the owned process and restore its setting.
+- Prepare exact lower/upper surface envelopes with Shapely/GEOS, then import and verify native meshes.
+- Add optional GNU Gama2.31 survey calculation with explicit EN/Z units and uncertainty evidence; verify code-group native import, saved files and database row updates. Preserve native solver failures and real output rounding.
+- Complete native drillhole database creation, fault/cavity geometry and underground ring results.
+- Retain validated earlier desktop workflows and original files; no host physical input or global configuration changes.
+
 ## 0.5.0 candidate.4 — native workflow composition
 
 - 原生段选择增加明确的窗口坐标用法；真实菜单重编号、保存和重开核验通过。

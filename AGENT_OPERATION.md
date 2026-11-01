@@ -2,6 +2,8 @@
 
 入口始终是现有 Harness 聊天。模型根据目标和实际工具反馈组合步骤，不依赖为某个矿区预录的操作序列。
 
+Candidate.5 增加现代原生应用、WPF 模块、旧式记录表、精确曲面包络与显式独立测量计算。对应文档为 docs/NATIVE_WORKFLOWS.md、docs/SURVEY_ADJUSTMENT.md。处理测点 CSV 先读真实列名并记录 PNEZD→命名 XYZ 映射。不要把保存格式的角单位当输入单位，也不要代填测量权重。
+
 先使用宿主实际暴露的工具名称。若 Harness 采用延迟发现，先通过它的能力检索（如 DSH 的 `capability_search`）搜索 Surpac、加载返回的工具和模式，再实际调用 `surpac_get_capabilities`。`Object.keys(tools)` 只反映本轮已加载集合；猜测前缀调用失败不能证明 MCP 没接通。磁盘版本也不能代替当前聊天服务端的实际返回。检索确实失败时，报告该结果，不扫描无关进程或改全局配置。
 
 0.5.0 增加通用 SCL 对象调用、原生三维坐标点选/拖动、课程数据库副本接入、安装内教程检索，以及旋转各向异性和嵌套球状普通克里金。模型可以查手册后临时组合新调用，无需为每项任务预先注册宏。入口和实测语义见 [通用原生操作](docs/NATIVE_OPERATIONS.md)。坐标表、嵌套表、重复表单和显式 apply 继续使用既有 [参数契约](skills/surpac-workflow/references/native-parameters.md)。未知枚举不猜；文件位置须明确给出，数字化最终 XYZ 须读回检查。

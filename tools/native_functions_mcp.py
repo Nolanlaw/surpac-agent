@@ -17,10 +17,15 @@ class ParameterSource(BaseModel):
 class NativeTable(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     columns: list[str] = Field(min_length=1, max_length=64)
-    rows: list[list[str | int | float]] = Field(max_length=10000)
+    rows: list[list[str | int | float | None]] = Field(max_length=10000)
 
 
-NativeFields = dict[str, str | int | float | bool | NativeTable]
+class NativeRecords(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+    records: list[dict[str, str | int | float | None]] = Field(max_length=10000)
+
+
+NativeFields = dict[str, str | int | float | bool | NativeTable | NativeRecords]
 
 
 def public_record(value):
@@ -82,15 +87,41 @@ class WorkspaceInput(FunctionGetInput):
 
 class SclProgramInput(FunctionGetInput):
     program: list[dict[str, Any]] = Field(min_length=1, max_length=100,
-        description="Data-only ordered calls: {id,command,args} OR {id,receiver:{ref:alias}|native_class,method,args}. Args are scalars or {literal:scalar/list}, {out:new_alias}, {ref:alias}, {var:existing_alias}. Optional store_result:new_alias and expect:exact_scalar. Refs exist only within THIS program; resolve native objects afresh each call. expect mismatches stop later steps.")
+        description='Data-only ordered calls: {id,command,args} OR {id,receiver:{ref:alias},method,args} OR {id,receiver:"documented_class",method,args}. Example: {id:"count",receiver:"sclDatabases",method:"SclCountItems",args:[]}. Args are scalars or {literal:scalar/list}, {out:new_alias}, {ref:alias}, {var:existing_alias}. Optional store_result:new_alias and expect:exact_scalar. Refs exist only within THIS program; resolve native objects afresh each call. An expect failure can follow a successful mutation: reconcile actual state before continuing.')
     sources: list[ParameterSource] = Field(min_length=1, max_length=20,
         description="Installed Content/Surpac/scl/ help citations naming every command/method, read with the exact SHA256. These admit names, not invented argument signatures.")
     expected_targets: list[dict[str, str]] | None = Field(default=None, max_length=20,
         description="For existing String geometry, supply fresh {layer,digest} targets. Native snapshots are checked under the writer lease BEFORE any program API call.")
 
 
+class AppCatalogInput(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    query: str = Field(default='', max_length=120)
+    limit: int = Field(default=8, ge=1, le=20)
+
+
+class AppCallInput(FunctionGetInput):
+    model_config = ConfigDict(extra='forbid', strict=True, allow_inf_nan=False)
+    function_name: str = Field(min_length=1, max_length=120)
+    script: str = Field(min_length=1, max_length=512)
+    source_sha256: str = Field(pattern=r'^[0-9a-f]{64}$')
+    parameters: dict[str, str | int | float | bool | list[str | int | float | bool]]
+    database_definition: str | None = Field(default=None, max_length=1024,
+        description='Exact selected staged/created DDB or SDB path, required for database apps. Actual native connection identity is checked before invoking.')
+
+
 def register(mcp, root: Path, controls):
     service = NativeFunctionService(root, controls)
+
+    @mcp.tool(name='surpac_app_catalog', annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def app_catalog(params: AppCatalogInput) -> dict:
+        """Find modern native GuidoApp entry points and literal setParam fields in the installed vendor scripts. This covers menus whose modern script bypasses obsolete legacy forms, such as survey network adjustment. Returns exact script/SHA and scalar/indexed parameter names. No vendor script is executed. Read the official workflow and native angle conventions before invocation."""
+        return await asyncio.to_thread(service.app_catalog, **params.model_dump())
+
+    @mcp.tool(name='surpac_app_call', annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def app_call(params: AppCallInput) -> dict:
+        """Invoke a modern native application using a hash-pinned app_catalog declaration. Supply literal scalars; indexed fields accept lists expanded to name(0)..name(n-1). Read each field's native input format; do not infer it from a saved output format. Surpac2020 SURVEY NETWORK ADJUSTMENT accepts angles as ddd.mmss through this route, while its saved SNA stores radians. Select the actual staged database definition for database tasks. Reconcile function_get, observe/end controls, then independently verify native report/database outputs. No arbitrary Tcl, script sourcing, host input, remote connections or global configuration."""
+        return public_record(await asyncio.to_thread(service.app_call, **params.model_dump()))
 
     @mcp.tool(name="surpac_scl_call", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def scl_call(params: SclProgramInput) -> dict:

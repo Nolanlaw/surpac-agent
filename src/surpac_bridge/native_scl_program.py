@@ -52,6 +52,7 @@ def compile_program(program, sources, cwd, namespace):
         raise ValueError("A native SCL program has1..100 explicit calls")
     ids, called, binding_count, literal_bytes = set(), [], 0, 0
     known_aliases = set()
+    database_opens = []
 
     def name(token, scl=True):
         if (not isinstance(token, str) or not (SCL if scl else TOKEN).fullmatch(token)
@@ -117,6 +118,24 @@ def compile_program(program, sources, cwd, namespace):
         args = step.get("args", [])
         if not isinstance(args, list) or len(args) > 32:
             raise ValueError("Provide at most32 explicit native arguments per call")
+        database_open = None
+        if step.get("command") == "SclOpenDatabase":
+            if (len(args) not in (2, 3) or not isinstance(args[0], dict) or set(args[0]) != {"out"}):
+                raise ValueError("SclOpenDatabase requires a new output alias and an explicit local definition file")
+            filename = args[1]
+            if isinstance(filename, dict) and set(filename) == {"literal"}:
+                filename = filename["literal"]
+            if not isinstance(filename, str) or not filename or Path(filename).suffix.lower() not in {".ddb", ".sdb"}:
+                raise ValueError("SclOpenDatabase needs a literal local DDB/SDB filename")
+            if len(args) == 3 and (not isinstance(args[2], str) or args[2] not in {
+                    "GeologyDatabase", "SurveyDatabase", "SchedulingDatabase", "SurplanDatabase"}):
+                raise ValueError("Use a documented literal SCL database type")
+            target = (cwd / filename).resolve()
+            if not target.is_relative_to(cwd):
+                raise ValueError("Native database definitions must remain inside the owned work copy")
+            database_open = dict(step_id=step_id, database_definition=str(target),
+                expected_database_id=target.stem, requires_no_connected_database=True)
+            database_opens.append(database_open)
         setup, operands, outputs, new_aliases = [], [], [], set()
         if "command" in step:
             operands.append(tcl_literal(name(step["command"])))
@@ -191,7 +210,19 @@ def compile_program(program, sources, cwd, namespace):
             binding_count += 1
         if binding_count > 64:
             raise ValueError("Split native programs above64 output bindings")
+        if database_open:
+            # Native2020 can reuse an already connected database despite a
+            # different filename argument. Refuse before the open, then assert
+            # the returned object's actual identity before any later API call.
+            setup.append('if {[sclDatabases SclCountItems] != 0} {error {A database is already connected; inspect and close the owned connection before opening another database}}')
         invocation = ["set _cmd [list " + " ".join(operands) + "]", "set _invoked true", "set _native_value [{*}$_cmd]"]
+        if database_open:
+            variable = outputs[0][1]
+            invocation.extend([
+                'if {![info exists ' + variable + ']} {error {Opened database handle is absent}}',
+                'if {![regexp {^::[A-Za-z][A-Za-z0-9_]*(::[A-Za-z][A-Za-z0-9_]*)+[.][0-9]+$} [set ' + variable + ']]} {error {Opened database is not a native object handle}}',
+                'set _opened_database_id [[set ' + variable + '] SclGetId]',
+                'if {![string equal -nocase $_opened_database_id ' + tcl_literal(database_open['expected_database_id']) + ']} {error [list {Opened database identity differs from the selected work copy} $_opened_database_id]}'])
         if "expect" in step:
             expected = scalar(step["expect"])
             invocation.append("if {![string equal $_native_value " + expected + "]} {error [list {Native return differs from expected value} $_native_value]}")
@@ -215,4 +246,4 @@ def compile_program(program, sources, cwd, namespace):
     if len(script.encode("ascii")) > 2 * 1024**2:
         raise ValueError("Split compiled native API input above2MiB")
     return dict(script=script, namespace=namespace, called_names=list(dict.fromkeys(called)),
-                requires_database=any(DATABASE.search(token) for token in called))
+                requires_database=any(DATABASE.search(token) for token in called), database_open_guards=database_opens)

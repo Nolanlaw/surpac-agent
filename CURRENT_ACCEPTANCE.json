@@ -1,159 +1,117 @@
 {
   "version": "0.5.0",
-  "distribution": "0.5.0-candidate.4",
+  "distribution": "0.5.0-candidate.5",
   "scope": "Windows x64; Surpac2020; engineering product",
   "current": {
-    "build": "0.5.0-candidate.4",
-    "state": "NATIVE_WORKFLOWS_AND_STANDALONE_MCP_COMPOSITION_VERIFIED",
-    "tools": 102,
+    "build": "0.5.0-candidate.5",
+    "state": "NATIVE_WORKFLOWS_STANDALONE_INSTALL_AND_MODEL_COMPOSITION_VERIFIED",
+    "tools": 110,
     "tests": {
-      "scientific": 533,
-      "tcl": 50,
+      "scientific": 605,
+      "tcl": 78,
       "failures": 0,
       "errors": 0,
-      "skipped": 0
+      "skipped": 0,
+      "release_delta_rechecked": true
     },
     "public_workflows": {
-      "ROUTE_READY": 7,
-      "ACCEPTED_COMPARABLE": 29,
-      "RUNTIME_FAILURE": 2,
+      "ACCEPTED_COMPARABLE": 38,
       "EXTERNAL_DATA_OR_SYSTEM": 7
     },
     "catalog": {
       "commands": 1449,
-      "form_declarations": 462,
+      "installed_form_resources": 463,
       "execution_claim": false
     },
-    "native_workflows": "See docs/NATIVE_WORKFLOWS.md and validation/public-workflows.json",
-    "actual_win32_vendor_child": "VERIFIED_OBSERVE_AND_DISMISS_TWO_REAL_SERVICECONTROLLER_DIALOGS",
-    "cad_roundtrip": {
-      "points": 127,
-      "xyz_and_ordered_ids_exact": true,
-      "all_D1_D100_exact": true,
-      "source_bytes_preserved": true,
-      "raw_export_insunits": 1,
-      "declared_copy_insunits": 6,
-      "no_coordinate_scaling": true,
-      "source_unit": "metre",
-      "synthetic": true
+    "native_workflows": "docs/NATIVE_WORKFLOWS.md; validation/public-workflows.json; validation/candidate5-native.json",
+    "dynamic_shells": {
+      "state": "VERIFIED_NATIVE_DTM_STR_REOPEN",
+      "valid_samples": 3103,
+      "triangles": 32072,
+      "boundary_edges": 694,
+      "nonmanifold_edges": 0,
+      "closed": false,
+      "XYZ_error": 0,
+      "assay_unit": "UNKNOWN",
+      "parameter_xml_save": "NOT_VERIFIED"
     },
-    "end_area": {
-      "triangular_prism_m3": 100,
-      "flat_endpoint_case": "FAIL: expected200, native100; retained as explicit limitation",
-      "section_coordinates": "X=easting,Y=elevation,Z=chainage"
+    "native_logs": {
+      "state": "VERIFIED_FRESH_PROCESS_LPF_REPLOT",
+      "W2D_byte_identical": true,
+      "columns": [
+        "Depth",
+        "Rock code",
+        "Gold unit unknown"
+      ]
     },
-    "dynamic_shells": "RUNTIME_FAILURE_WPF_TYPE_INITIALIZER",
+    "native_multiview": {
+      "state": "VERIFIED_DWF_CLOSE_REOPEN",
+      "PNG_byte_identical": true,
+      "pixels": [
+        1600,
+        1132
+      ],
+      "coordinate_units": "Metric as declared by the installed vendor tutorial, not site CRS evidence"
+    },
+    "surface_envelopes": {
+      "state": "VERIFIED_LOWER_AND_UPPER_NATIVE_DTM",
+      "coverage": "intersection",
+      "method": "piecewise planar Shapely/GEOS followed by native OBJ_TO_DTM and full mesh comparison",
+      "raw_native_Lower_failure_preserved": true
+    },
+    "survey": {
+      "state": "VERIFIED_NATIVE_IMPORT_DATABASE_UPDATE_CLOSE_REOPEN",
+      "method": "Explicit optional GNU Gama2.31 SVD, followed by native Surpac operations",
+      "stations": 4,
+      "code_groups": 2,
+      "native_database_XYZ_error_m": 0,
+      "STR_error_m": 0.0003890685493388446,
+      "STR_tolerance_m": 0.001,
+      "weights": "SYNTHETIC_EXPLICIT",
+      "variance_factor_test_passed": false,
+      "native_solver_convergence_failure_preserved": true,
+      "z_adjusted": false,
+      "missing_fields_preserved": true
+    },
     "standalone_install": {
       "state": "HEALTHY",
       "private_runtime": true,
-      "developer_venv_required": false
+      "developer_runtime_required": false,
+      "shapely": "2.1.2",
+      "geos": "3.13.1",
+      "initial_acceptance_files": 6724
     },
     "fresh_model_composition": {
-      "state": "VERIFIED_MAIN_AGENT_THROUGH_INSTALLED_PUBLIC_MCP",
-      "case": "Six-point modern CAD export/import and exact identity/description recovery",
-      "native_scl_steps": 29,
-      "all_step_catch_codes_zero": true,
-      "saved_file_native_reopen": true,
-      "source_and_saved_xyz_ids_D1_D100_exact": true,
-      "raw_unit_code": 1,
-      "declared_unit_code": 6,
-      "source_sha256": "88d5f1490bb093b141bfe1633c8cf022f1bc0d5f50bb3ab093b06ffbf69c8668",
-      "final_sha256": "6505031b857fa7a0a48bf416044c06c7281d1553bed85f1539aeecac11a5331c",
+      "state": "VERIFIED_GEMINI_THROUGH_INSTALLED_PUBLIC_MCP",
+      "case": "Fresh PNEZD column mapping, explicit 2D adjustment, native code grouping, save/reopen and normal window close",
+      "points": 4,
+      "code_groups": 3,
+      "source_Z_and_missing_code_preserved": true,
+      "max_STR_error_m": 0.0003890685484293499,
+      "STR_tolerance_m": 0.001,
+      "native_save_reopen": true,
       "prewritten_task_macro": false,
-      "host_input": false
+      "implementation_writes": false,
+      "host_input": false,
+      "normal_owned_window_exit": true
     },
     "original_desktop_chats": {
-      "Codex": "candidate.3 accepted; candidate.4 not yet loaded",
-      "DSH": "candidate.3 accepted; candidate.4 not yet loaded"
-    },
-    "host_physical_input": false,
-    "global_configuration_changed": false,
-    "private_java_field_commit": "VERIFIED_NATIVE_LINKED_CHOICES_WITHOUT_HOST_FOCUS",
-    "canonical_help_lookup": "VERIFIED_EXACT_INSTALLED_LITERAL_EXAMPLES",
-    "model_first_attempt": {
-      "state": "CANCELLED_PROTOCOL_DEVIATION_AND_REPEATED_LOOKUPS",
-      "legacy_native_dxf_saved": true,
-      "vertices": 6,
-      "polylines": 2,
-      "complete_roundtrip_verified": false
-    },
-    "minimum_surface_probe": "FAIL: output bounds0.1..9.9 vs expected0..10; output area96.04 vs100",
-    "gemini_attempts": {
-      "first": "Legacy export completed; cancelled after repeated search/protocol deviation",
-      "second": "Modern native export and unit copy completed; cancelled after session-management scans",
-      "complete_workflow_claimed": false
+      "Codex": "Measured candidate.4 /102 in this chat; current candidate.5 installation does not reload an existing host connection",
+      "DSH": "candidate.3 accepted; current loaded build must be measured separately"
     },
     "protected_native_configuration": {
       "files": 145,
       "unchanged": 145
     },
+    "host_physical_input": false,
+    "global_configuration_changed": false,
     "owned_native_windows": "NORMAL_EXIT_AND_LEASE_END_VERIFIED",
-    "segment_menu_branch": {
-      "state": "VERIFIED",
-      "evidence": "window-segment-selection-independent.json",
-      "route": "Native SEGMENT RENUMBER with current normalised window and world coordinates",
-      "original_world_only_failure_preserved": true
-    },
-    "dynamic_anisotropy": {
-      "state": "VERIFIED",
-      "synthetic": true,
-      "samples": 62,
-      "holes": 8,
-      "blocks": 64,
-      "coordinate_contract": "LOCAL_METRE_XYZ_Z_UP",
-      "orientation": "Surpac ZXY LRL",
-      "major_axis": "Y",
-      "semi_ratio": 2,
-      "minor_ratio": 3,
-      "nugget": 0.1,
-      "partial_sill": 0.9,
-      "range_m": 80,
-      "discretisation": [
-        1,
-        1,
-        1
-      ],
-      "native_reopen_bytes_equal": true,
-      "local_bearings": [
-        11.25,
-        33.75,
-        56.25,
-        78.75
-      ],
-      "native_export_sha256": "1cd88c04c8bd3726c2c2696987e276276c3510f65f293e2a1cc3128249c71d3e",
-      "actual_model_sha256": "351e96de1fbcde4394c610c34dd657d79f8c10d5c4336e11bc1fdb55e87c0051",
-      "original_model_and_staged_model_preserved": true,
-      "physical_input": false,
-      "native_diagnostic_counts_verified": true,
-      "geological_orientation_is_synthetic": true,
-      "errors": {
-        "dynamic_grade": 5.475841866608988e-7,
-        "fixed_grade": 0.19982628573715044,
-        "dynamic_variance": 4.785058340672776e-7,
-        "fixed_variance": 0.07159623887695693
-      },
-      "validator_imports_product": false
-    },
-    "window_segment_selection": {
-      "state": "VERIFIED",
-      "function": "SEGMENT RENUMBER",
-      "synthetic": true,
-      "native_view": "orthographic plan",
-      "window_and_world_coordinates": true,
-      "changed_string_id": {
-        "from": 31,
-        "to": 41
-      },
-      "points": 6,
-      "xyz_order_D1_D100_exact": true,
-      "source_unchanged": true,
-      "native_save_reopen": true,
-      "saved_artifact": "runs/surpac-session/sp-b30eab8e2ccd5c37a12fc6be/c4b-renum-save/sc_s_164070fc4046-native.str",
-      "saved_sha256": "35487b769696d04f1b0961f54e34c6ff267dc362dcf70a2cf4d278c50cddfa11",
-      "interaction": "Native menu edited once, then awaited another selection; one private semantic cancel ended the loop",
-      "host_input": false,
-      "validator_imports_product": false
-    }
+    "known_subgaps": [
+      "Dynamic Shells parameter XML save",
+      "Unreliable native2020 angular network convergence on the tested observations; explicit independent route available",
+      "External systems/data and professional classification prerequisites in seven workflow rows",
+      "Human operator comparison and another machine field installation deferred by user"
+    ]
   },
   "accepted_baselines": {
     "original_desktop_candidate3": {
@@ -211,6 +169,159 @@
     "source_bound_measurement_report": {
       "DSH": "VERIFIED: original desktop session turn 9; create, original-input SHA verification and actual report file read; Main independent verification passed",
       "Codex": "PENDING_USER_DEFERRED_REOPEN"
+    },
+    "candidate4": {
+      "build": "0.5.0-candidate.4",
+      "state": "NATIVE_WORKFLOWS_AND_STANDALONE_MCP_COMPOSITION_VERIFIED",
+      "tools": 102,
+      "tests": {
+        "scientific": 533,
+        "tcl": 50,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "public_workflows": {
+        "ROUTE_READY": 7,
+        "ACCEPTED_COMPARABLE": 29,
+        "RUNTIME_FAILURE": 2,
+        "EXTERNAL_DATA_OR_SYSTEM": 7
+      },
+      "catalog": {
+        "commands": 1449,
+        "form_declarations": 462,
+        "execution_claim": false
+      },
+      "native_workflows": "See docs/NATIVE_WORKFLOWS.md and validation/public-workflows.json",
+      "actual_win32_vendor_child": "VERIFIED_OBSERVE_AND_DISMISS_TWO_REAL_SERVICECONTROLLER_DIALOGS",
+      "cad_roundtrip": {
+        "points": 127,
+        "xyz_and_ordered_ids_exact": true,
+        "all_D1_D100_exact": true,
+        "source_bytes_preserved": true,
+        "raw_export_insunits": 1,
+        "declared_copy_insunits": 6,
+        "no_coordinate_scaling": true,
+        "source_unit": "metre",
+        "synthetic": true
+      },
+      "end_area": {
+        "triangular_prism_m3": 100,
+        "flat_endpoint_case": "FAIL: expected200, native100; retained as explicit limitation",
+        "section_coordinates": "X=easting,Y=elevation,Z=chainage"
+      },
+      "dynamic_shells": "RUNTIME_FAILURE_WPF_TYPE_INITIALIZER",
+      "standalone_install": {
+        "state": "HEALTHY",
+        "private_runtime": true,
+        "developer_venv_required": false
+      },
+      "fresh_model_composition": {
+        "state": "VERIFIED_MAIN_AGENT_THROUGH_INSTALLED_PUBLIC_MCP",
+        "case": "Six-point modern CAD export/import and exact identity/description recovery",
+        "native_scl_steps": 29,
+        "all_step_catch_codes_zero": true,
+        "saved_file_native_reopen": true,
+        "source_and_saved_xyz_ids_D1_D100_exact": true,
+        "raw_unit_code": 1,
+        "declared_unit_code": 6,
+        "source_sha256": "88d5f1490bb093b141bfe1633c8cf022f1bc0d5f50bb3ab093b06ffbf69c8668",
+        "final_sha256": "6505031b857fa7a0a48bf416044c06c7281d1553bed85f1539aeecac11a5331c",
+        "prewritten_task_macro": false,
+        "host_input": false
+      },
+      "original_desktop_chats": {
+        "Codex": "candidate.3 accepted; candidate.4 not yet loaded",
+        "DSH": "candidate.3 accepted; candidate.4 not yet loaded"
+      },
+      "host_physical_input": false,
+      "global_configuration_changed": false,
+      "private_java_field_commit": "VERIFIED_NATIVE_LINKED_CHOICES_WITHOUT_HOST_FOCUS",
+      "canonical_help_lookup": "VERIFIED_EXACT_INSTALLED_LITERAL_EXAMPLES",
+      "model_first_attempt": {
+        "state": "CANCELLED_PROTOCOL_DEVIATION_AND_REPEATED_LOOKUPS",
+        "legacy_native_dxf_saved": true,
+        "vertices": 6,
+        "polylines": 2,
+        "complete_roundtrip_verified": false
+      },
+      "minimum_surface_probe": "FAIL: output bounds0.1..9.9 vs expected0..10; output area96.04 vs100",
+      "gemini_attempts": {
+        "first": "Legacy export completed; cancelled after repeated search/protocol deviation",
+        "second": "Modern native export and unit copy completed; cancelled after session-management scans",
+        "complete_workflow_claimed": false
+      },
+      "protected_native_configuration": {
+        "files": 145,
+        "unchanged": 145
+      },
+      "owned_native_windows": "NORMAL_EXIT_AND_LEASE_END_VERIFIED",
+      "segment_menu_branch": {
+        "state": "VERIFIED",
+        "evidence": "window-segment-selection-independent.json",
+        "route": "Native SEGMENT RENUMBER with current normalised window and world coordinates",
+        "original_world_only_failure_preserved": true
+      },
+      "dynamic_anisotropy": {
+        "state": "VERIFIED",
+        "synthetic": true,
+        "samples": 62,
+        "holes": 8,
+        "blocks": 64,
+        "coordinate_contract": "LOCAL_METRE_XYZ_Z_UP",
+        "orientation": "Surpac ZXY LRL",
+        "major_axis": "Y",
+        "semi_ratio": 2,
+        "minor_ratio": 3,
+        "nugget": 0.1,
+        "partial_sill": 0.9,
+        "range_m": 80,
+        "discretisation": [
+          1,
+          1,
+          1
+        ],
+        "native_reopen_bytes_equal": true,
+        "local_bearings": [
+          11.25,
+          33.75,
+          56.25,
+          78.75
+        ],
+        "native_export_sha256": "1cd88c04c8bd3726c2c2696987e276276c3510f65f293e2a1cc3128249c71d3e",
+        "actual_model_sha256": "351e96de1fbcde4394c610c34dd657d79f8c10d5c4336e11bc1fdb55e87c0051",
+        "original_model_and_staged_model_preserved": true,
+        "physical_input": false,
+        "native_diagnostic_counts_verified": true,
+        "geological_orientation_is_synthetic": true,
+        "errors": {
+          "dynamic_grade": 5.475841866608988e-7,
+          "fixed_grade": 0.19982628573715044,
+          "dynamic_variance": 4.785058340672776e-7,
+          "fixed_variance": 0.07159623887695693
+        },
+        "validator_imports_product": false
+      },
+      "window_segment_selection": {
+        "state": "VERIFIED",
+        "function": "SEGMENT RENUMBER",
+        "synthetic": true,
+        "native_view": "orthographic plan",
+        "window_and_world_coordinates": true,
+        "changed_string_id": {
+          "from": 31,
+          "to": 41
+        },
+        "points": 6,
+        "xyz_order_D1_D100_exact": true,
+        "source_unchanged": true,
+        "native_save_reopen": true,
+        "saved_artifact": "runs/surpac-session/sp-b30eab8e2ccd5c37a12fc6be/c4b-renum-save/sc_s_164070fc4046-native.str",
+        "saved_sha256": "35487b769696d04f1b0961f54e34c6ff267dc362dcf70a2cf4d278c50cddfa11",
+        "interaction": "Native menu edited once, then awaited another selection; one private semantic cancel ended the loop",
+        "host_input": false,
+        "validator_imports_product": false
+      }
     }
   },
   "human_trial": "USER_DEFERRED; engineering delivery authorized",

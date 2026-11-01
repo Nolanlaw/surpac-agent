@@ -142,6 +142,44 @@ proc SclFail {} {error {native failure; do not repeat}}
         self.assertEqual([step["id"] for step in result["steps"]], ["create", "identity"])
         self.assertEqual(tcl.eval("info exists ::observed"), "0")
 
+    def test_open_database_refuses_reused_connection_and_checks_returned_identity(self):
+        program = [dict(id='open', command='SclOpenDatabase', args=[{'out': 'db'}, 'selected.ddb']),
+                   dict(id='write', receiver={'ref': 'db'}, method='SclSetValue', args=['x', 1])]
+        for count, actual_name, expected_invoked in [(1, 'selected', False), (0, 'wrong_database', True)]:
+            with self.subTest(count=count, actual_name=actual_name):
+                tcl = self.interpreter()
+                tcl.eval('''namespace eval ::database {}
+proc sclDatabases {method args} {return $::database_count}
+proc SclOpenDatabase {output name} {set ::open_called 1; upvar #0 $output target; set target ::database::database.0; return 0}
+proc ::database::database.0 {method args} {
+ if {$method == "SclGetId"} {return $::actual_name}
+ set ::wrong_write 1; return 0
+}''')
+                tcl.setvar('database_count', count)
+                tcl.setvar('actual_name', actual_name)
+                compiled = self.compile(program)
+                self.assertEqual(compiled['database_open_guards'][0]['expected_database_id'], 'selected')
+                result = json.loads(tcl.eval(compiled['script']))
+                self.assertEqual(result['program_state'], 'API_ERROR')
+                self.assertEqual(len(result['steps']), 1)
+                self.assertEqual(result['steps'][0]['native_invoked'], expected_invoked)
+                self.assertEqual(tcl.eval('info exists ::wrong_write'), '0')
+
+    def test_open_matching_database_allows_following_calls(self):
+        tcl = self.interpreter()
+        tcl.eval('''namespace eval ::database {}
+proc sclDatabases {method args} {return 0}
+proc SclOpenDatabase {output name} {upvar #0 $output target; set target ::database::database.0; return 0}
+proc ::database::database.0 {method args} {
+ if {$method == "SclGetId"} {return SELECTED}
+ set ::right_write 1; return 0
+}''')
+        result = json.loads(tcl.eval(self.compile([
+            dict(id='open', command='SclOpenDatabase', args=[{'out':'db'}, 'selected.ddb']),
+            dict(id='write', receiver={'ref':'db'}, method='SclSetValue', args=['x', 1])])['script']))
+        self.assertEqual(result['program_state'], 'SUCCEEDED')
+        self.assertEqual(tcl.getvar('right_write'), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

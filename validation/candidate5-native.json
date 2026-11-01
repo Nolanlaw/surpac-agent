@@ -1,0 +1,102 @@
+{
+  "schema": "surpac-candidate5-evidence-summary/v1",
+  "synthetic_or_vendor_local_demonstrations_only": true,
+  "original_data_not_distributed": true,
+  "tests": {
+    "scientific": 605,
+    "tcl": 78,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "release_delta_rechecked": true
+  },
+  "coverage": {
+    "ACCEPTED_COMPARABLE": 38,
+    "EXTERNAL_DATA_OR_SYSTEM": 7
+  },
+  "protected_native_configuration": {
+    "files": 145,
+    "unchanged": 145
+  },
+  "completed": {
+    "new_database": {
+      "optional_tables": true,
+      "actual_native_and_Access_readback": true
+    },
+    "fault": {
+      "original_m3": 1000,
+      "split_m3": [
+        500,
+        500
+      ],
+      "chosen_displacement_m": 2
+    },
+    "cavity": {
+      "design_m3": 1000,
+      "actual_m3": 1000,
+      "common_m3": 648,
+      "overbreak_m3": 352,
+      "underbreak_m3": 352
+    },
+    "ring": {
+      "holes": 3,
+      "total_length_m": 71.952,
+      "SSI_STR_and_clean_database_reopened": true
+    },
+    "dynamic_shells": {
+      "state": "VERIFIED_NATIVE_DTM_STR_REOPEN",
+      "valid_samples": 3103,
+      "triangles": 32072,
+      "boundary_edges": 694,
+      "nonmanifold_edges": 0,
+      "closed": false,
+      "XYZ_error": 0,
+      "assay_unit": "UNKNOWN",
+      "parameter_xml_save": "NOT_VERIFIED"
+    },
+    "logs": {
+      "state": "VERIFIED_FRESH_PROCESS_LPF_REPLOT",
+      "W2D_byte_identical": true,
+      "columns": [
+        "Depth",
+        "Rock code",
+        "Gold unit unknown"
+      ]
+    },
+    "multiview": {
+      "state": "VERIFIED_DWF_CLOSE_REOPEN",
+      "PNG_byte_identical": true,
+      "pixels": [
+        1600,
+        1132
+      ],
+      "coordinate_units": "Metric as declared by the installed vendor tutorial, not site CRS evidence"
+    },
+    "surface_envelopes": {
+      "state": "VERIFIED_LOWER_AND_UPPER_NATIVE_DTM",
+      "coverage": "intersection",
+      "method": "piecewise planar Shapely/GEOS followed by native OBJ_TO_DTM and full mesh comparison",
+      "raw_native_Lower_failure_preserved": true
+    },
+    "survey": {
+      "state": "VERIFIED_NATIVE_IMPORT_DATABASE_UPDATE_CLOSE_REOPEN",
+      "method": "Explicit optional GNU Gama2.31 SVD, followed by native Surpac operations",
+      "stations": 4,
+      "code_groups": 2,
+      "native_database_XYZ_error_m": 0,
+      "STR_error_m": 0.0003890685493388446,
+      "STR_tolerance_m": 0.001,
+      "weights": "SYNTHETIC_EXPLICIT",
+      "variance_factor_test_passed": false,
+      "native_solver_convergence_failure_preserved": true,
+      "z_adjusted": false,
+      "missing_fields_preserved": true
+    }
+  },
+  "known_subgaps": [
+    "Dynamic Shells parameter XML save",
+    "Unreliable native2020 angular network convergence on the tested observations; explicit independent route available",
+    "External systems/data and professional classification prerequisites in seven workflow rows",
+    "Human operator comparison and another machine field installation deferred by user"
+  ]
+}

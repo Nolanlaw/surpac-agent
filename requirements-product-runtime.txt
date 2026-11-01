@@ -2,3 +2,4 @@
 -r requirements-companion.txt
 scipy==1.15.0
 PyKrige==1.7.3
+shapely==2.1.2
