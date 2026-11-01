@@ -8,6 +8,6 @@ The surface-envelope calculation uses Shapely 2.1.2 and GEOS. The installed whee
 
 The optional survey adapter invokes a separately obtained GNU Gama2.31 executable as an external process. GNU Gama is GPL software and is not redistributed in this repository or bundle. Its official download, exact validated executable digest and source link are documented in `docs/SURVEY_ADJUSTMENT.md`.
 
-The optional isolated-GUI provider in the installation bundle contains Microsoft winappCli v0.7.1 and its SkiaSharp and HarfBuzz native dependencies. Their source, hashes, and licence texts are retained under `tools/vendor/winapp/`. The source repository contains the notices and provenance, but not these executable binaries.
+The maintainer's offline bundle may include the optional isolated-GUI provider with Microsoft winappCli v0.7.1 and its SkiaSharp and HarfBuzz native dependencies. Their source, hashes, and licence texts are retained under `tools/vendor/winapp/`. The GitHub native-interface bundle omits those executables; native SCL, Java accessibility and WPF semantic controls do not require them. The source repository contains the notices and provenance, but not these executable binaries. The bundle manifest lists the files actually supplied.
 
 The example drillhole and geometry tables in `examples/` and `templates/` are synthetic or empty fixtures. They are not mine measurements.
