@@ -127,6 +127,31 @@ class NativeWorkspaceTests(unittest.TestCase):
             self.assertEqual(path.suffix, Path(item["source"]).suffix)
             self.assertEqual(fingerprint(Path(item["source"])), item["source_sha256"])
 
+    def test_saved_dynamic_parameters_preserve_utf16_bytes(self):
+        for index, (suffix, tag) in enumerate(((".dsmp", "RapidResourceModellingData"),
+                                              (".dsep", "EstimationParametersData"))):
+            raw = ('<?xml version="1.0" encoding="utf-16"?><' + tag +
+                   '><Name>金矿测试</Name></' + tag + '>').encode('utf-16')
+            source = self.root / ('parameters' + suffix)
+            source.write_bytes(raw)
+            result = copy_inputs(self.root, self.manager, self.cwd, 'xml'+str(index),
+                [dict(source=str(source), source_sha256=fingerprint(source), name=source.name)])
+            self.assertEqual(Path(result['files'][0]['native_path']).read_bytes(), raw)
+            self.assertEqual(fingerprint(source), result['files'][0]['sha256'])
+
+    def test_dynamic_parameters_reject_invalid_xml_before_any_copy(self):
+        cases = [b'<wrong/>', b'<RapidResourceModellingData>',
+            b'<!DOCTYPE RapidResourceModellingData [<!ENTITY x "expanded">]><RapidResourceModellingData>&x;</RapidResourceModellingData>',
+            ('<!DOCTYPE RapidResourceModellingData><RapidResourceModellingData/>').encode('utf-16'),
+            b'<RapidResourceModellingData>' + b' ' * (2*1024**2) + b'</RapidResourceModellingData>']
+        for index, raw in enumerate(cases):
+            source = self.root / 'invalid.dsmp'
+            source.write_bytes(raw)
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                copy_inputs(self.root, self.manager, self.cwd, 'invalid'+str(index),
+                    [dict(source=str(source), source_sha256=fingerprint(source), name=source.name)])
+            self.assertFalse((self.cwd / ('inputs-invalid'+str(index))).exists())
+
     def test_installed_cad_mesh_and_cloud_data_can_be_copied_byte_for_byte(self):
         originals = {
             "terrain.xyz": b"1000 2000 100\n1010 2000 101\n",

@@ -512,9 +512,11 @@
       "accepted_comparable_evidence": [
         "dynamic-shells-native-independent-verification.json",
         "dynamic-font-root-cause.json",
-        "c5-source-mcp-r10/dynamic-native-reopen-mesh-441.json"
+        "c5-source-mcp-r10/dynamic-native-reopen-mesh-441.json",
+        "dynamic-parameters-c6-independent.json",
+        "validation/candidate6-native.json"
       ],
-      "next_concrete_outcome": "已通过：真实 Dynamic Shells 估计、修改等值面至1、返回16592点/32072三角形、保存DTM/STR并原生重开，独立XYZ差0，原件未改、无主机输入。开放边界694条；不作为封闭矿体体积。剩余子项：File后台菜单的参数XML保存需专门适配，未冒充已保存。"
+      "next_concrete_outcome": "已通过：真实 Dynamic Shells 估计、修改等值面至1、返回16592点/32072三角形、保存DTM/STR并原生重开，独立XYZ差0，原件未改、无主机输入。开放边界694条；不作为封闭矿体体积。参数XML也已补齐：DSMP/DSEP由原生菜单保存，新进程加载、再次另存后逐字节一致；不占主机光标。"
     },
     {
       "id": "W13",
@@ -1827,5 +1829,5 @@
       "next_concrete_outcome": "块数学 grade×2、X分区32/32块、单元体积均核对；64个10米块重分为8个20米块，总量和体积加权品位一致。"
     }
   ],
-  "updated_at": "2026-11-01T02:40:08.116Z"
+  "updated_at": "2026-11-01T05:10:47.913Z"
 }

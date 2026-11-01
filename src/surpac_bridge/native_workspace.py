@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import xml.etree.ElementTree as ET
 
 from .gui_control import write_json
 
@@ -20,8 +21,32 @@ DATA_SUFFIXES = {
     ".ssi",  # Selected ring/project data; staging does not apply application settings.
     ".sdb", ".sna",  # Survey connection definitions and saved network observations.
     ".swa", ".lpf", ".dwf",  # Native workspace, saved log format and plotted work copies.
+    ".dsmp", ".dsep",  # Dynamic Shells model and estimation parameters.
 }
 DATABASE_DEFINITION_SUFFIXES = {".ddb", ".sdb"}
+PARAMETER_ROOTS = {".dsmp": "RapidResourceModellingData", ".dsep": "EstimationParametersData"}
+
+
+def validate_parameter_file(source):
+    """Admit the two native XML data formats; never evaluate external entities."""
+    limit = 2 * 1024**2
+    if source.stat().st_size > limit:
+        raise ValueError("Dynamic Shells parameter file exceeds 2 MiB")
+    with source.open('rb') as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("Dynamic Shells parameter file exceeds 2 MiB")
+    # Native saves UTF-16. Removing NULs also catches declarations in UTF-16/32
+    # before ElementTree can expand an entity; bytes are never rewritten.
+    declarations = raw.replace(b'\x00', b'').upper()
+    if b'<!DOCTYPE' in declarations or b'<!ENTITY' in declarations:
+        raise ValueError("DTD and ENTITY declarations are not parameter data")
+    try:
+        node = ET.fromstring(raw)
+    except (ET.ParseError, ValueError) as error:
+        raise ValueError("Malformed Dynamic Shells parameter XML") from error
+    if node.tag != PARAMETER_ROOTS[source.suffix.lower()]:
+        raise ValueError("Dynamic Shells parameter XML root does not match the file type")
 
 
 def data_name(value):
@@ -127,6 +152,8 @@ def copy_inputs(root, manager, cwd, command_id, files, *, ddb_encoding=None,
             raise ValueError("Copied data keeps its original file type; scripts/configuration cannot be renamed into inputs")
         if not re.fullmatch(r"[0-9a-f]{64}", item["source_sha256"]) or fingerprint(source) != item["source_sha256"]:
             raise ValueError("Selected source hash changed; inspect it before creating a new copy")
+        if source.suffix.lower() in PARAMETER_ROOTS:
+            validate_parameter_file(source)
         total += source.stat().st_size
         if total > 2 * 1024**3:
             raise ValueError("Selected inputs exceed 2 GiB; split by meaningful project units")

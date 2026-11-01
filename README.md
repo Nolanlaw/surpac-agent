@@ -2,9 +2,9 @@
 
 把 Surpac 2020 接入支持本地 MCP 的 Agent。在聊天里描述工作目标，Agent 可以查本机手册、操作 Surpac 工作副本，并交付原生文件和检查结果。
 
-[下载 Windows 安装包](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.5) · [安装与使用](USER_GUIDE.md) · [通用原生操作](docs/NATIVE_OPERATIONS.md) · [English](README.en.md)
+[下载 Windows 安装包](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.6) · [安装与使用](USER_GUIDE.md) · [通用原生操作](docs/NATIVE_OPERATIONS.md) · [English](README.en.md)
 
-当前源码候选为 0.5.0-candidate.5。除了通用 SCL、三维点选/拖动和建模估值，已打通现代原生应用、WPF 模块、动态网格、钻环、钻孔柱状图、多视图出图、精确曲面包络与测量成果。具体调用做法见[原生工作流程](docs/NATIVE_WORKFLOWS.md)。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
+当前源码候选为 0.5.0-candidate.6。除了通用 SCL、三维点选/拖动和建模估值，已打通现代原生应用、WPF 模块、动态网格、钻环、钻孔柱状图、多视图出图、精确曲面包络与测量成果。具体调用做法见[原生工作流程](docs/NATIVE_WORKFLOWS.md)。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
 
 ## 能做什么
 
@@ -25,7 +25,7 @@
 
 需要 Windows x64、已安装且能够运行所需功能的 **GEOVIA Surpac 2020**，以及支持本地 stdio MCP 的 Agent。candidate.3 已在 Codex、DSH 原桌面聊天中完成实际操作，candidate.4 完成独立安装后的完整 CAD 往返；这些验收继续保留。candidate.5 的安装、模型自主任务与当前聊天加载状态分别记录，结果以实际回执为准。验收使用合成输入，版本和具体范围见[验证记录](docs/VALIDATION.md)。
 
-1. 在 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.5) 下载 `SurpacAgent-0.5.0-candidate.5-native-Windows-x64.zip`，并完整解压。仓库网页的 Code ZIP 只有源码，不含 Python 运行时。私有仓库的下载需要具有仓库访问权的 GitHub 账户。
+1. 在 [Releases](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.6) 下载 `SurpacAgent-0.5.0-candidate.6-native-Windows-x64.zip`，并完整解压。仓库网页的 Code ZIP 只有源码，不含 Python 运行时。私有仓库的下载需要具有仓库访问权的 GitHub 账户。
 2. 在解压目录打开 PowerShell，使用一个**尚不存在的安装目录**，并把 Surpac 路径替换成你电脑上的 `surpac2.exe`：
 
    ```powershell
@@ -33,7 +33,7 @@
    ```
 
 3. 安装目录会生成 `codex.config.toml`、`dsh.cordis.patch.yml` 和 `mcp.json`。将相应条目合并到你使用的客户端配置中，保留已有服务；具体步骤见 [使用指南](USER_GUIDE.md)。
-4. 让客户端加载新连接，在聊天中说：“检查 Surpac 插件版本和执行路线。” 0.5.0 候选后端应返回 **0.5.0**、构建标识 `0.5.0-candidate.5` 和 **110 项工具**。已打开的聊天可能仍连接旧进程，以实际返回为准。
+4. 让客户端加载新连接，在聊天中说：“检查 Surpac 插件版本和执行路线。” 0.5.0 候选后端应返回 **0.5.0**、构建标识 `0.5.0-candidate.6` 和 **110 项工具**。已打开的聊天可能仍连接旧进程，以实际返回为准。
 
 安装包自带独立 Python，不包含 Surpac 软件、授权或矿区原始数据。
 

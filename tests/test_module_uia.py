@@ -42,6 +42,44 @@ class ModuleWindowTests(unittest.TestCase):
 
 
 class ModuleTransactions(unittest.TestCase):
+    def test_directed_actions_require_advertised_names_and_consume_observation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, sid = Path(tmp), 'module-directed'
+            work = root/'runs/work'
+            work.mkdir(parents=True)
+            binding = root/'runs/surpac-session'/sid
+            binding.mkdir(parents=True)
+            identity = dict(pid=10, start_time=100, executable='C:/Surpac/surpac2.exe')
+            (binding/'binding.json').write_text(json.dumps(dict(session_id=sid,cwd=str(work),identity=identity)))
+            (work/'owned_launch.json').write_text(json.dumps(dict(owned=True,pid=10,execution_desktop='SurpacNative_test')))
+            sent = []
+            def semantic(request):
+                if request['action'] == 'windows':
+                    return dict(windows=[dict(window_id=100, **{'class': 'HwndWrapper[vendor]'})])
+                if request['action'] == 'observe':
+                    return dict(window_id=100, layout_digest='b'*64, nodes=[
+                        dict(path=[1],name='Save',role='push button',action=True,
+                             action_names=['activate','respond'],runtime_id=[42,100,1],module_start_time='110')])
+                sent.append(request)
+                return dict(api_returned=True, delivery_only=True, physical_input_sent=False)
+            service = ModuleControlService(root, runner=semantic)
+            service.begin(sid)
+            with patch.object(java_controls, '_process_identity', return_value=(10,100,identity['executable'])):
+                for action in ('activate', 'respond'):
+                    obs = service.observe(sid, window_id=100)
+                    args = dict(session_id=sid,observation_id=obs['observation_id'],node_id=obs['nodes'][0]['node_id'],
+                                command_id=action,operation='invoke',action_name=action)
+                    result = service.act(**args)
+                    self.assertEqual(result['state'], 'SUCCEEDED')
+                    self.assertTrue(result['receipt']['delivery_only'])
+                    self.assertEqual(service.act(**args), result)
+                    with self.assertRaisesRegex(ValueError, 'consumed'):
+                        service.act(**dict(args, command_id=action+'-again'))
+                obs = service.observe(sid,window_id=100)
+                with self.assertRaisesRegex(ValueError, 'advertised'):
+                    service.act(sid,obs['observation_id'],obs['nodes'][0]['node_id'],'not-advertised','invoke',action_name='click')
+            self.assertEqual([r['action_name'] for r in sent], ['activate','respond'])
+
     def test_exact_identity_is_carried_and_unknown_action_is_never_repeated(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, sid = Path(tmp), 'module-test'

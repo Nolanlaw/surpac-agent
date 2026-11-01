@@ -23,6 +23,16 @@ internal static class ModuleUiaWorker {
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
     [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left,Top,Right,Bottom; }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+    [StructLayout(LayoutKind.Sequential)] struct Point { public int X,Y; }
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+    [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr hwnd, ref Point point);
+    [DllImport("user32.dll", SetLastError=true)] static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
+    [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr hwnd);
+    [DllImport("user32.dll", EntryPoint="GetWindowLongW")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder value, int count);
+    static AutomationElement ownedRoot;
+    static string rootNativeClass;
     static JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength=4*1024*1024, RecursionLimit=64 };
     static TreeWalker walker;
     static Dictionary<string,object> Map(params object[] values) {
@@ -40,11 +50,54 @@ internal static class ModuleUiaWorker {
     static bool Pattern(AutomationElement element, AutomationPattern pattern, out object value) {
         return element.TryGetCurrentPattern(pattern,out value);
     }
+    static bool LegacyBackstage(AutomationElement element) {
+        return rootNativeClass.StartsWith("HwndWrapper[")
+            && element.Current.ClassName=="RadTabItem"
+            && element.Current.Name.StartsWith("Telerik.Windows.Controls.RadRibbonBackstageItem");
+    }
+    static bool ResponseButton(AutomationElement element, out int id, out IntPtr child, out bool task) {
+        id=0;child=IntPtr.Zero;task=false;
+        if(rootNativeClass!="#32770")return false;
+        var value=element.Current;
+        string automationId=value.AutomationId;
+        var first=walker.GetFirstChild(ownedRoot);
+        if(value.ClassName=="CCPushButton" && first!=null && first.Current.ClassName=="TaskDialog"
+                && automationId.StartsWith("CommandButton_")
+                && Int32.TryParse(automationId.Substring(14),out id) && id>0) {
+            task=true;return true;
+        }
+        if(value.ClassName!="Button" || !Int32.TryParse(automationId,out id) || id<=0 || id>65535)return false;
+        child=new IntPtr(value.NativeWindowHandle);
+        var rootHwnd=new IntPtr(ownedRoot.Current.NativeWindowHandle);
+        if(child==IntPtr.Zero || !IsChild(rootHwnd,child) || GetDlgCtrlID(child)!=id)return false;
+        int type=GetWindowLong(child,-16)&0xf;
+        return type==0 || type==1; // BS_PUSHBUTTON or BS_DEFPUSHBUTTON only.
+    }
+    static void Post(IntPtr hwnd, uint message, long wParam, long lParam) {
+        if(!PostMessage(hwnd,message,new IntPtr(wParam),new IntPtr(lParam)))
+            throw new InvalidOperationException("Directed message queue failed; reconcile before any new action: "+Marshal.GetLastWin32Error());
+    }
+    static bool FileNameEdit(AutomationElement element) {
+        if(rootNativeClass!="#32770" || element.Current.ControlType!=ControlType.Edit)return false;
+        var parent=walker.GetParent(element);
+        for(int depth=0;parent!=null && depth<4;depth++,parent=walker.GetParent(parent)) {
+            if(parent.Current.AutomationId=="FileNameControlHost")return true;
+            if(element.Current.AutomationId=="1148" && parent.Current.AutomationId=="1148"
+                    && parent.Current.ClassName=="ComboBoxEx32")return true;
+            if(parent.GetRuntimeId().SequenceEqual(ownedRoot.GetRuntimeId()))break;
+        }
+        return false;
+    }
     static Dictionary<string,object> Node(AutomationElement element, int[] path) {
         var current=element.Current; object pattern;
         var actions=new List<string>();
         if(Pattern(element,InvokePattern.Pattern,out pattern) || Pattern(element,TogglePattern.Pattern,out pattern)
                 || Pattern(element,SelectionItemPattern.Pattern,out pattern))actions.Add("click");
+        int responseId;IntPtr responseChild;bool taskDialog;
+        if(ResponseButton(element,out responseId,out responseChild,out taskDialog)) {
+            actions.Remove("click");actions.Add("respond");
+        }
+        if(LegacyBackstage(element))actions.Add("activate");
         if(Pattern(element,ExpandCollapsePattern.Pattern,out pattern)) {
             actions.Add("expand");actions.Add("collapse");
         }
@@ -128,6 +181,11 @@ internal static class ModuleUiaWorker {
             }
         }
         var root=AutomationElement.FromHandle(hwnd);
+        ownedRoot=root;
+        var nativeClass=new StringBuilder(512);
+        if(GetClassName(hwnd,nativeClass,nativeClass.Capacity)==0)
+            throw new InvalidOperationException("Owned root class unavailable");
+        rootNativeClass=nativeClass.ToString();
         if(root.Current.ProcessId!=expectedPid)throw new InvalidOperationException("UIA root identity changed");
         if(operation=="observe") {
             var nodes=new List<Dictionary<string,object>>();
@@ -152,9 +210,15 @@ internal static class ModuleUiaWorker {
                 throw new InvalidOperationException("No editable ValuePattern");
             string text=Text(request["text"]);
             if(text.Length>1023 || text.IndexOf('\0')>=0)throw new InvalidOperationException("Text exceeds native limits");
+            string input=text;bool normalized=false;
+            if(FileNameEdit(element)) {
+                text=text.Replace('/','\\');normalized=text!=input;
+            }
             if(element.Current.IsKeyboardFocusable)element.SetFocus();
             ((ValuePattern)pattern).SetValue(text);after=((ValuePattern)pattern).Current.Value;
             return Map("api_returned",true,"before",before,"after",after,"requested_text",text,
+                "input_text",input,"applied_text",text,"input_readback_exact",after==input,
+                "normalization",normalized?"WINDOWS_COMMON_FILE_NAME_SEPARATORS":null,
                 "text_readback_exact",after==text,"private_component_focus_only",true);
         }
         if(operation=="close_window") {
@@ -163,8 +227,35 @@ internal static class ModuleUiaWorker {
             ((WindowPattern)pattern).Close();return Map("api_returned",true,"close_requested",true);
         }
         if(operation!="invoke")throw new InvalidOperationException("Unsupported semantic operation");
-        if(element.Current.IsKeyboardFocusable)element.SetFocus();
         string action=request.ContainsKey("action_name")?Text(request["action_name"]):"click";
+        if(action=="activate") {
+            if(!LegacyBackstage(element) || element.Current.IsOffscreen)
+                throw new InvalidOperationException("Activate requires a visible owned legacy backstage command");
+            var bounds=element.Current.BoundingRectangle;
+            double x=bounds.Left+bounds.Width/2, y=bounds.Top+bounds.Height/2;
+            if(bounds.Width<=0 || bounds.Height<=0 || Double.IsNaN(x) || Double.IsNaN(y)
+                    || Double.IsInfinity(x) || Double.IsInfinity(y) || x<Int32.MinValue || x>Int32.MaxValue
+                    || y<Int32.MinValue || y>Int32.MaxValue)
+                throw new InvalidOperationException("Current UIA bounds are unavailable");
+            var point=new Point{X=(int)Math.Round(x),Y=(int)Math.Round(y)};Rect client;
+            if(!ScreenToClient(hwnd,ref point) || !GetClientRect(hwnd,out client)
+                    || point.X<client.Left || point.X>=client.Right || point.Y<client.Top || point.Y>=client.Bottom
+                    || point.X<0 || point.Y<0 || point.X>32767 || point.Y>32767)
+                throw new InvalidOperationException("Observed command center is outside the owned client");
+            long location=(point.Y<<16)|point.X;
+            Post(hwnd,0x200,0,location);Post(hwnd,0x201,1,location);Post(hwnd,0x202,0,location);
+            return Map("api_returned",true,"action",action,"delivery_only",true,
+                "client_x",point.X,"client_y",point.Y,"physical_input_sent",false);
+        }
+        if(action=="respond") {
+            int id;IntPtr child;bool task;
+            if(!ResponseButton(element,out id,out child,out task))
+                throw new InvalidOperationException("Respond requires a current observed dialog push button");
+            Post(hwnd,task?0x466u:0x111u,id,task?0:child.ToInt64());
+            return Map("api_returned",true,"action",action,"delivery_only",true,
+                "button_id",id,"message",task?"TDM_CLICK_BUTTON":"WM_COMMAND","physical_input_sent",false);
+        }
+        if(element.Current.IsKeyboardFocusable)element.SetFocus();
         if(action=="expand" || action=="collapse") {
             if(!Pattern(element,ExpandCollapsePattern.Pattern,out pattern))throw new InvalidOperationException("No expand/collapse pattern");
             if(action=="expand")((ExpandCollapsePattern)pattern).Expand();else ((ExpandCollapsePattern)pattern).Collapse();

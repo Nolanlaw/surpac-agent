@@ -16,7 +16,7 @@ import time
 
 from .session import _process_identity
 
-SUPPORTED_ACTIONS = frozenset({"click", "togglePopup", "expand", "collapse", "increment", "decrement"})
+SUPPORTED_ACTIONS = frozenset({"click", "togglePopup", "expand", "collapse", "increment", "decrement", "activate", "respond"})
 
 
 class Info(C.Structure):

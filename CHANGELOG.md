@@ -1,3 +1,11 @@
+## 0.5.0 candidate.6 — native parameter files
+
+- Load and save Dynamic Shells DSMP/DSEP through observed native controls. Fresh-process resaves match both original files byte for byte.
+- Add directed activation for legacy Telerik backstage commands and observed responses for native file dialogs, without host input.
+- Preserve source filenames and literal text; normalize separators only inside identified Windows filename fields.
+- Validate the two parameter XML formats before staging; preserve exact UTF-16 bytes.
+- Pass 612 scientific/product tests and 78 Tcl tests, with no failures or skips.
+
 ## 0.5.0 candidate.5 — native applications and professional outputs
 
 - Discover source-declared modern application parameters and dispatch bounded scalar/vector data through the native SclFunction route.

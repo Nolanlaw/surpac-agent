@@ -40,7 +40,7 @@ class ActInput(SessionInput):
     command_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
     operation: Literal["invoke", "set_text", "select", "close_window", "cancel_interaction"]
     text: str | None = Field(default=None, max_length=1023)
-    action_name: Literal["click", "togglePopup", "expand", "collapse", "increment", "decrement"] | None = None
+    action_name: Literal["click", "togglePopup", "expand", "collapse", "increment", "decrement", "activate", "respond"] | None = None
     selection_index: int | None = Field(default=None, ge=0, lt=600)
     selection_label: str | None = Field(default=None, max_length=1024)
 

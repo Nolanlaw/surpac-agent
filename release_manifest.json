@@ -233,6 +233,7 @@
     "tools/verify_course_models.py",
     "validation/candidate5-model.json",
     "validation/candidate5-native.json",
+    "validation/candidate6-native.json",
     "validation/public-workflows.json"
   ]
 }
