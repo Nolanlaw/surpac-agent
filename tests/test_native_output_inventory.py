@@ -51,6 +51,21 @@ class NativeOutputInventoryTests(unittest.TestCase):
             changes = {Path(item["artifact"]).name: item["change"] for item in record["files_observed_since_open"]}
             self.assertEqual(changes, {"modified.evg": "modified", "removed.vendor_export": "removed", "created.vgm": "created"})
 
+    def test_fast_same_size_small_file_overwrites_within_coarse_mtime_tick_are_always_detected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cwd = root / "runs/copy"
+            cwd.mkdir(parents=True)
+            target = cwd / "same_size.evg"
+            service = NativeFunctionService(root, None)
+            for idx in range(50):
+                target.write_bytes(f"A{idx:04d}".encode("ascii"))
+                record = dict(owned_cwd=str(cwd), before_files=service._files(cwd))
+                target.write_bytes(f"B{idx:04d}".encode("ascii"))
+                service._capture_files(record)
+                changes = {Path(item["artifact"]).name: item["change"] for item in record["files_observed_since_open"]}
+                self.assertEqual(changes, {"same_size.evg": "modified"}, f"Missed same-tick overwrite at iter {idx}")
+
 
 if __name__ == "__main__":
     unittest.main()

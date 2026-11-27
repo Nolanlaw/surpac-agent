@@ -384,7 +384,7 @@ class NativeFunctionService:
         self.catalogue_path = Path(catalogue_path) if catalogue_path else surpac_executable(self.root).parents[2] / "share/etc/sysdefaults.ssi"
         self.client_factory = client_factory or (lambda identity: NativeSessionClient(identity, timeout=900))
         self._threads = {}
-        self._file_fingerprints = FileFingerprintCache()
+        self._file_fingerprints = FileFingerprintCache(min_cache_bytes=65_536)
         self.help_library = help_library
         self.graphics_reader = graphics_reader or self._read_graphics_object
 
