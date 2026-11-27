@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from contextlib import asynccontextmanager
+from functools import cache
 from ipaddress import ip_address
 import json
 from pathlib import Path
@@ -55,6 +56,13 @@ GUI_INPUT = {"surpac_ui_begin", "surpac_ui_observe", "surpac_ui_focus",
 HOST_EXCLUDED = GUI_INPUT | {"surpac_pick_object"}
 ISOLATED_NAMES = GUI_INPUT | GUI_CONTINUATIONS.keys()
 NATIVE_OPERATION_REGISTRY = build_registry(native.mcp._tool_manager)
+
+
+@cache
+def _native_registry(profile):
+    if profile in {"core", "full"}:
+        return NATIVE_OPERATION_REGISTRY
+    return build_registry(native.mcp._tool_manager, profile=profile)
 
 # Some harnesses repeat server instructions beside every tool. Keep the shared
 # preamble short; the complete workflow remains available once, on demand.
@@ -166,7 +174,8 @@ class AgentMCP(FastMCP):
         self.ledger = OperationLedger(self.root)
         self.twins = SessionTwinStore(self.root)
         self.ui = ui if ui is not None else UnifiedUIService(self.root, twin_store=self.twins)
-        registry = NATIVE_OPERATION_REGISTRY if catalog is native else build_registry(catalog.mcp._tool_manager)
+        registry = (_native_registry(self._profile) if catalog is native
+                    else build_registry(catalog.mcp._tool_manager, profile=self._profile))
         self._core = CoreTools(self, registry, phase2)
         self.phase2 = self._core.phase2
         self._isolated_enabled = self.profile == "isolated_gui" or (self.root / "executor.local.json").is_file()

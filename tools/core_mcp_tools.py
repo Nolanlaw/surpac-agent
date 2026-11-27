@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from isolated_mcp import result
 from phase2_mcp import Phase2Tools, RUN as MINING_RUN, phase2_operations, read_reply
+from phase3_mcp import PHASE3_ROUTE, phase3_operations, run_phase3
 from surpac_bridge import geo_icd
 from surpac_bridge.commit_boundary import COMMITTED, NOT_SUBMITTED, OUTCOME_UNKNOWN, QUARANTINED, VERIFIED_PARTIAL
 from surpac_bridge.diagnostics import EffectState, EnvelopeLevel, OperationRejected, make_diagnostic
@@ -198,7 +199,7 @@ def operation_schema(native_tool):
     return unwrapped, True
 
 
-def build_registry(manager):
+def build_registry(manager, *, profile="core"):
     operations = []
     for op_id, name, status_tool in OPERATION_ROUTES:
         native_tool = manager.get_tool(name)
@@ -212,7 +213,7 @@ def build_registry(manager):
         level = EnvelopeLevel.L2_COMPILED_IR if op_id == "native.scl@1" else EnvelopeLevel.L1_FULL_NATIVE
         operations.append(OperationSpec(op_id, op_id.split(".", 1)[0], native_tool.description, schema,
                                         effects, pitfalls, name, level, wrapped, status_tool))
-    return OperationRegistry([*operations, *phase2_operations()])
+    return OperationRegistry([*operations, *phase2_operations(), *phase3_operations(profile)])
 
 
 def stage_parameters(args, selector, required, optional=(), shared=()):
@@ -434,6 +435,13 @@ class CoreTools:
         if op_id == "deposit.qaqc@1":
             validate_qaqc(arguments)
         spec, params = self.registry.prepare(op_id, arguments)
+        if spec.tool_name == PHASE3_ROUTE:
+            if workspace_generation not in (None, 0):
+                raise OperationRejected("SURPAC_E412_WORKSPACE_GENERATION", "Offline calculations use generation zero.")
+            computed = await run_phase3(op_id, params, self.agent.root)
+            return dict(make_diagnostic("SURPAC_OK", "Completed offline calculation.", phase="completed",
+                                        envelope_level=spec.envelope_level, ok=True, effect_state=EffectState.COMMITTED,
+                                        active_protections=("validated_arguments", "no_native_dispatch")), result=computed)
         phase2 = self.phase2.handles(spec)
         warnings = ()
         if not phase2:

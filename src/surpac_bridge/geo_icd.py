@@ -102,7 +102,7 @@ class GeometryChecks(Contract):
 
 class AtomicUnit(Contract):
     unit_id: Identifier
-    kind: Literal["dtm_str_pair", "block_model_table", "drillhole_package", "dxf_with_crosswalk"]
+    kind: Literal["dtm_str_pair", "block_model_table", "drillhole_package", "dxf_with_crosswalk", "section_atlas"]
     files: list[Artifact] = Field(min_length=1)
     identity_crosswalk_ref: Nonempty | None
     geometry_checks: GeometryChecks
@@ -122,6 +122,12 @@ class AtomicUnit(Contract):
             not any(path.lower().endswith(".dxf") for path in paths) or self.identity_crosswalk_ref is None
         ):
             raise ValueError("A DXF unit requires its hashed identity crosswalk.")
+        if self.kind == "section_atlas":
+            roles = {file.role: PurePosixPath(file.path).suffix.lower() for file in self.files}
+            if (roles != {"autoplot_dwf": ".dwf", "review_pdf": ".pdf", "editable_cdr": ".cdr"}
+                    or len({PurePosixPath(path).with_suffix("") for path in paths}) != 1
+                    or any(file.bytes == 0 for file in self.files)):
+                raise ValueError("A section atlas requires a same-sheet DWF, PDF and CDR with nonempty bytes.")
         return self
 
 
@@ -304,6 +310,10 @@ def validate_consumer_receipt(root, manifest_path, manifest_sha256, receipt, *,
         required = {f"{unit.unit_id}/{item.role}" for unit in manifest.atomic_units for item in unit.files}
         if set(receipt.reopened_sha256) != required or not receipt.imported_counts:
             raise OperationRejected("SURPAC_E422_RECEIPT_INCOMPLETE", "Supply counts and a reopened SHA for every file role.")
+        section_count = sum(unit.kind == "section_atlas" for unit in manifest.atomic_units)
+        if section_count and (receipt.imported_counts.get("sections") != section_count or reopened_files is None):
+            raise OperationRejected("SURPAC_E422_RECEIPT_INCOMPLETE",
+                                    "Supply the atlas sheet count and each reopened artifact path.")
         if reopened_files is not None:
             if not isinstance(reopened_files, dict) or set(reopened_files) != required:
                 raise OperationRejected("SURPAC_E422_RECEIPT_INCOMPLETE", "Supply every reopened file path for verification.")
