@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import product
-from math import cos, fsum, isclose, prod, radians, sin
+from math import cos, fsum, isclose, isfinite, prod, radians, sin
 
 import numpy as np
 from shapely.geometry import LineString, Polygon
@@ -27,7 +27,7 @@ def _require(condition, message):
 
 
 def _close(actual, expected, atol, label, *, rtol=1e-9):
-    _require(isclose(actual, expected, rel_tol=rtol, abs_tol=atol),
+    _require(isfinite(actual) and isfinite(expected) and isclose(actual, expected, rel_tol=rtol, abs_tol=atol),
              f"{label}: observed {actual!r}, expected {expected!r}")
 
 
@@ -133,6 +133,8 @@ def check_kriging_scaling(samples, block, variogram, neighborhoods, factor, *, s
             _close(scaled[key], base[key]*scale, 1e-12*scale, f"{candidate}: {key}")
         weights = dict(zip(base["sample_ids"], base["weights"], strict=True))
         new_weights = dict(zip(scaled["sample_ids"], scaled["weights"], strict=True))
+        _require(len(weights) == len(base["sample_ids"]) == len(scaled["sample_ids"]),
+                 f"{candidate}: duplicate sample in the fixed neighborhood")
         _close(fsum(weights.values()), 1, 1e-11, f"{candidate}: OK unit mass", rtol=0)
         for sample_id in weights:
             _close(new_weights[sample_id], weights[sample_id], 1e-11, f"{candidate}: weight for {sample_id}")
@@ -181,6 +183,23 @@ def _source_section(faces, origin, normal, basis, tolerance):
     return unary_union(cells)
 
 
+def _halfspace_volume(source_faces, normal, sign):
+    """Integrate the clipped oriented source boundary about the cut origin."""
+    contributions = []
+    for face, distances in zip(source_faces, sign * (source_faces @ normal)):
+        polygon = []
+        for i, j in ((0, 1), (1, 2), (2, 0)):
+            start, end = distances[i], distances[j]
+            if start >= 0:
+                polygon.append(face[i])
+            if (start < 0 < end) or (end < 0 < start):
+                polygon.append(face[i] + (face[j] - face[i]) * (start / (start - end)))
+        # Cap triangles have zero tetrahedral volume about an origin on the plane.
+        for b, c in zip(polygon[1:], polygon[2:]):
+            contributions.append(float(np.dot(polygon[0], np.cross(b, c))) / 6)
+    return fsum(contributions)
+
+
 def check_plane_partition(original, negative, positive_side, *, origin, normal, length_atol_m=1e-9,
                           area_atol_m2=1e-7, volume_atol_m3=1e-8):
     """MR-3. Validate supplied output meshes on both sides of a proper plane cut.
@@ -191,6 +210,7 @@ def check_plane_partition(original, negative, positive_side, *, origin, normal, 
     """
     tolerance = positive(length_atol_m, "length tolerance")
     area_atol_m2 = positive(area_atol_m2, "area tolerance")
+    volume_atol_m3 = positive(volume_atol_m3, "volume tolerance")
     origin, normal, basis = _plane_basis(origin, normal)
     meshes = (original, negative, positive_side)
     reports = [inspect_solid_topology(**mesh, tolerance_m=tolerance) for mesh in meshes]
@@ -204,9 +224,10 @@ def check_plane_partition(original, negative, positive_side, *, origin, normal, 
                          f"{name}: invalid higher-genus shell")
             _require(shell["orientation_matches_nesting"], f"{name}: wrong shell/cavity orientation")
     xyz, tri = mesh_arrays(original["vertices"], original["triangles"])
-    section = _source_section(xyz[tri], origin, normal, basis, tolerance)
+    source_faces = xyz[tri]
+    section = _source_section(source_faces, origin, normal, basis, tolerance)
     _require(section.area > area_atol_m2, "A proper cut requires a positive material cross-section")
-    for sign, mesh in ((-1, negative), (1, positive_side)):
+    for sign, mesh, report in zip((-1, 1), meshes[1:], reports[1:], strict=True):
         xyz, tri = mesh_arrays(mesh["vertices"], mesh["triangles"])
         xyz = xyz - origin
         distance = xyz @ normal
@@ -218,8 +239,10 @@ def check_plane_partition(original, negative, positive_side, *, origin, normal, 
         cap = unary_union(projected)
         _close(fsum(poly.area for poly in projected), cap.area, area_atol_m2, "overlapping cap faces", rtol=0)
         _close(cap.symmetric_difference(section).area, 0, area_atol_m2, "cut cap differs from material section", rtol=0)
+        _close(report["signed_volume_m3"], _halfspace_volume(source_faces - origin, normal, sign),
+               volume_atol_m3, "half-space signed volume", rtol=0)
     _close(fsum(row["signed_volume_m3"] for row in reports[1:]), reports[0]["signed_volume_m3"],
-           positive(volume_atol_m3, "volume tolerance"), "additive signed volume")
+           volume_atol_m3, "additive signed volume", rtol=0)
     return reports
 
 
@@ -317,14 +340,24 @@ def check_density_scaling(cells_by_domain, density_map, factor, *, cutoffs, grad
         before[domain] = solve(cells, cutoffs, grade_unit, known or None)["cutoff_rows"]
         after[domain] = solve(cells, cutoffs, grade_unit, scaled or None)["cutoff_rows"]
         _require(len(before[domain]) == len(cutoffs) == len(after[domain]), "Cutoff inventory changed")
-        for base, changed in zip(before[domain], after[domain], strict=True):
+        for cutoff, base, changed in zip(sorted(map(float, cutoffs)), before[domain], after[domain], strict=True):
             for name in ("cutoff", "selected_cells", "known_density_cells", "tonnes_status"):
                 _require(base[name] == changed[name], f"{domain}: {name} changed")
+            selected = {cell_key(row): float(row["ore_fraction"]) for row in cells
+                        if float(row["grade"]) >= cutoff and float(row["ore_fraction"]) > 0}
+            covered = selected.keys() & known.keys()
+            _require((base["cutoff"], base["selected_cells"], base["known_density_cells"])
+                     == (cutoff, len(selected), len(covered)), f"{domain}: incorrect fixed cutoff inventory")
             _close(changed["volume_m3"], base["volume_m3"], 1e-9, f"{domain}: fixed volume")
-            if base["known_density_cells"] < base["selected_cells"]:
+            if not known or len(covered) < len(selected):
                 _require(all(row[key] is None for row in (base, changed)
                              for key in ("tonnes", "mass_weighted_grade", "contained_metal_tonnes")),
                          f"{domain}: unverified density was reported as complete")
+            else:
+                _require(base["tonnes"] is not None and changed["tonnes"] is not None,
+                         f"{domain}: complete density support requires total tonnes")
+                mass = fsum(prod(key[3:]) * min(selected[key], 1) * known[key][0] for key in covered)
+                _close(base["tonnes"], mass, 1e-10, f"{domain}: supported tonnes")
             for key, scale in (("tonnes", factor), ("known_density_tonnes", factor),
                                ("mass_weighted_grade", 1), ("contained_metal_tonnes", factor)):
                 if base[key] is None:

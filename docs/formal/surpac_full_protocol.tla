@@ -15,7 +15,14 @@ NoHandle == [reconciler |-> 0, openedOwner |-> 0]
 Active == {"QUEUED", "DISPATCHING", "RECEIPT_PERSISTED", "VERIFIED",
            "PUBLISH_FAILED", "PUBLISHED", "CANCEL_REQUESTED", "OUTCOME_UNKNOWN"}
 Terminal == {"COMMITTED", "CANCELLED_CONFIRMED", "NOT_SUBMITTED", "QUARANTINED"}
-Faults == {"NONE", "ENOSPC", "EACCES"}
+Faults == {"ENOSPC", "EACCES"}
+StorageStates == Faults \cup {"NONE", "RECOVERED"}
+
+\* Terminal runs can be read and handed off, but cannot crash, dispatch, or
+\* retry a publish. Drop only the transient flags those actions would read.
+SetTerminal(w, final) ==
+    [runs EXCEPT ![w].phase = final, ![w].crashed = FALSE,
+                 ![w].evidence = FALSE, ![w].ioFault = "NONE"]
 
 Init ==
     /\ runs = [w \in Operations |-> [phase |-> "IDLE", base |-> 0,
@@ -78,7 +85,7 @@ FailPublish(w, fault) ==
 RecoverStorage(w) ==
     /\ owner = w
     /\ runs[w].phase = "PUBLISH_FAILED"
-    /\ runs' = [runs EXCEPT ![w].phase = "VERIFIED"]
+    /\ runs' = [runs EXCEPT ![w].phase = "VERIFIED", ![w].ioFault = "RECOVERED"]
     /\ UNCHANGED <<owner, deleteHandle, current, history, frozen, slot, dirtyEpochs>>
 
 Publish(w, expected, proposed) ==
@@ -98,7 +105,7 @@ Publish(w, expected, proposed) ==
 Finalize(w) ==
     /\ owner = w
     /\ runs[w].phase = "PUBLISHED"
-    /\ runs' = [runs EXCEPT ![w].phase = "COMMITTED"]
+    /\ runs' = SetTerminal(w, "COMMITTED")
     /\ UNCHANGED <<owner, deleteHandle, current, history, frozen, slot, dirtyEpochs>>
 
 Disconnect(w) ==
@@ -116,11 +123,14 @@ Reconnect(w, host, requested) ==
     /\ runs' = [runs EXCEPT ![w].host = host]
     /\ UNCHANGED <<owner, deleteHandle, current, history, frozen, slot, dirtyEpochs>>
 
-CancelBeforeDispatch(w) ==
+CancelBeforeSend(w) ==
     /\ owner = w
     /\ runs[w].host \in Hosts
-    /\ runs[w].phase = "QUEUED"
-    /\ runs' = [runs EXCEPT ![w].phase = "CANCELLED_CONFIRMED"]
+    \* A live owner can win the race with Send. After a crash, the durable
+    \* DISPATCHING marker alone cannot prove that the transport sent nothing.
+    /\ runs[w].phase \in {"QUEUED", "DISPATCHING"}
+    /\ runs[w].sent = 0
+    /\ runs' = SetTerminal(w, "CANCELLED_CONFIRMED")
     /\ UNCHANGED <<owner, deleteHandle, current, history, frozen, slot, dirtyEpochs>>
 
 CancelAfterSend(w) ==
@@ -141,8 +151,9 @@ Crash(w) ==
     /\ owner = w
     /\ ~runs[w].crashed
     /\ runs[w].phase \in Active \ {"OUTCOME_UNKNOWN", "CANCEL_REQUESTED"}
-    /\ runs' = [runs EXCEPT ![w].crashed = TRUE, ![w].phase =
-                 IF @ = "QUEUED" THEN "NOT_SUBMITTED" ELSE "OUTCOME_UNKNOWN"]
+    /\ runs' = IF runs[w].phase = "QUEUED" THEN SetTerminal(w, "NOT_SUBMITTED")
+               ELSE [runs EXCEPT ![w].crashed = TRUE, ![w].phase = "OUTCOME_UNKNOWN",
+                                 ![w].evidence = FALSE]
     /\ UNCHANGED <<owner, deleteHandle, current, history, frozen, slot, dirtyEpochs>>
 
 EvidenceArrives(w) ==
@@ -152,6 +163,14 @@ EvidenceArrives(w) ==
     /\ runs' = [runs EXCEPT ![w].evidence = TRUE]
     /\ UNCHANGED <<owner, deleteHandle, current, history, frozen, slot, dirtyEpochs>>
 
+LateReceipt(w) ==
+    /\ owner = w
+    /\ runs[w].phase \in {"CANCEL_REQUESTED", "OUTCOME_UNKNOWN"}
+    /\ runs[w].sent = 1
+    /\ ~runs[w].receipt
+    /\ runs' = [runs EXCEPT ![w].receipt = TRUE]
+    /\ UNCHANGED <<owner, deleteHandle, current, history, frozen, slot, dirtyEpochs>>
+
 Published(w) == \E g \in 1..Len(history) : history[g].writer = w
 
 Reconcile(w) ==
@@ -159,9 +178,10 @@ Reconcile(w) ==
     /\ runs[w].host \in Hosts
     /\ runs[w].phase = "OUTCOME_UNKNOWN"
     /\ runs[w].evidence
-    /\ runs' = [runs EXCEPT ![w].phase =
-           IF Published(w) THEN "COMMITTED"
-           ELSE IF runs[w].receipt THEN "RECEIPT_PERSISTED" ELSE "QUARANTINED"]
+    /\ runs' = IF Published(w) THEN SetTerminal(w, "COMMITTED")
+               ELSE IF runs[w].receipt THEN
+                   [runs EXCEPT ![w].phase = "RECEIPT_PERSISTED", ![w].evidence = FALSE]
+               ELSE SetTerminal(w, "QUARANTINED")
     /\ UNCHANGED <<owner, deleteHandle, current, history, frozen, slot, dirtyEpochs>>
 
 LatePrivateWrite(w) ==
@@ -194,10 +214,10 @@ Next ==
     \/ \E w \in Operations :
           Acquire(w) \/ MarkDispatch(w) \/ Send(w) \/ PersistReceipt(w) \/ Verify(w)
           \/ RecoverStorage(w) \/ Finalize(w) \/ Disconnect(w)
-          \/ CancelBeforeDispatch(w) \/ CancelAfterSend(w) \/ CancelUncertain(w)
-          \/ Crash(w) \/ EvidenceArrives(w) \/ Reconcile(w) \/ LatePrivateWrite(w)
+          \/ CancelBeforeSend(w) \/ CancelAfterSend(w) \/ CancelUncertain(w)
+          \/ Crash(w) \/ EvidenceArrives(w) \/ LateReceipt(w) \/ Reconcile(w) \/ LatePrivateWrite(w)
     \/ \E w, requested \in Operations, host \in Hosts : Reconnect(w, host, requested)
-    \/ \E w \in Operations, fault \in Faults \ {"NONE"} : FailPublish(w, fault)
+    \/ \E w \in Operations, fault \in Faults : FailPublish(w, fault)
     \/ \E w \in Operations, base \in 0..MaxGeneration, g \in Generations : Publish(w, base, g)
     \/ \E r \in Reconcilers, w \in Operations : OpenDeleteHandle(r, w)
     \/ \E r \in Reconcilers : DeleteThroughHandle(r) \/ CloseWithoutDelete(r)
@@ -206,7 +226,7 @@ TypeOK ==
     /\ runs \in [Operations -> [phase : Active \cup Terminal \cup {"IDLE"},
            base : 0..MaxGeneration, host : Hosts \cup {0}, sent : 0..1,
            receipt : BOOLEAN, evidence : BOOLEAN, crashed : BOOLEAN,
-           ioFault : Faults, privateBytes : Payloads]]
+           ioFault : StorageStates, privateBytes : Payloads]]
     /\ owner \in Operations \cup {0}
     /\ deleteHandle \in [reconciler : Reconcilers \cup {0}, openedOwner : Operations \cup {0}]
     /\ current \in 0..MaxGeneration

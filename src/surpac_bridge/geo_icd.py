@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from . import PRODUCT_VERSION
 from .commit_boundary import atomic_write_json, interprocess_lock
 from .diagnostics import OperationRejected
+from .dxf_units import MAX_DXF_SIZE, inspect_dxf_units
 
 
 RECEIPT_REQUIRED = (
@@ -218,10 +219,40 @@ def verify_artifact(root, path, expected_sha256, size_bytes=None):
     return observed
 
 
+def _verify_dxf_units(root, item, reference):
+    declared = reference.dxf_insunits
+    path = project_file(root, item.path)
+    try:
+        with path.open("rb") as stream:
+            data = stream.read(MAX_DXF_SIZE + 1)
+        header = inspect_dxf_units(data)
+    except ValueError as error:
+        if declared is None:
+            # Legacy or binary formats can still carry an independent SHA pin.
+            verify_artifact(root, item.path, item.sha256, item.bytes)
+            return
+        raise OperationRejected(SPATIAL_REFERENCE_REQUIRED, "The declared DXF header could not be verified.",
+                                evidence_ref=item.path) from error
+    except OSError as error:
+        raise OperationRejected("SURPAC_E410_ARTIFACT_UNAVAILABLE", "The DXF artifact could not be read.",
+                                evidence_ref=item.path) from error
+    if header["sha256"] != item.sha256 or header["size_bytes"] != item.bytes:
+        raise OperationRejected(SHA_MISMATCH, "Artifact bytes differ from the pinned receipt.", evidence_ref=item.path)
+    code = header["insunits_code"]
+    expected_unit = {"metre": {6}, "foot": {2, 21}}.get(reference.xy_unit)
+    if code != declared or (expected_unit is not None and code not in (None, 0) and code not in expected_unit):
+        raise OperationRejected("SURPAC_E422_DXF_UNIT_CONFLICT",
+                                "The DXF header, observed INSUNITS declaration and XY units must agree.",
+                                evidence_ref=item.path)
+
+
 def _verify_files(root, manifest):
     for unit in manifest.atomic_units:
         for item in unit.files:
-            verify_artifact(root, item.path, item.sha256, item.bytes)
+            if unit.kind == "dxf_with_crosswalk" and item.path.lower().endswith(".dxf"):
+                _verify_dxf_units(root, item, manifest.spatial_reference)
+            else:
+                verify_artifact(root, item.path, item.sha256, item.bytes)
     transform = manifest.spatial_reference.local_grid_transform
     if transform.parameters_ref:
         verify_artifact(root, transform.parameters_ref, transform.evidence_sha256)

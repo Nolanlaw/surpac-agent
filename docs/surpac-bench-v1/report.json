@@ -1,0 +1,3769 @@
+{
+  "benchmark": "SurpacBench",
+  "version": "1.0",
+  "mode": "deterministic-verify",
+  "seed": 20261126,
+  "overall": {
+    "total": 120,
+    "passed": 120,
+    "failed": 0,
+    "pass_fraction": 1.0,
+    "wilson_95": [
+      0.9689808335812966,
+      1.0
+    ]
+  },
+  "tracks": {
+    "protocol": {
+      "total": 30,
+      "passed": 30,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.8864866068260314,
+        1.0
+      ]
+    },
+    "engineering": {
+      "total": 60,
+      "passed": 60,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.93982814785791,
+        1.0
+      ]
+    },
+    "adversarial_recovery": {
+      "total": 30,
+      "passed": 30,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.8864866068260314,
+        1.0
+      ]
+    }
+  },
+  "adversarial_failure_one_sided_95_upper": 0.09503385285530414,
+  "by_root_cause": {
+    "artifact_integrity": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.3423802275066532,
+        1.0
+      ]
+    },
+    "atlas_handoff": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.5655175352168254,
+        1.0
+      ]
+    },
+    "cancellation": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.3423802275066532,
+        1.0
+      ]
+    },
+    "capability_binding": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.5655175352168254,
+        1.0
+      ]
+    },
+    "catalog": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.4385029682449546,
+        1.0
+      ]
+    },
+    "coordinate_convention": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.4385029682449546,
+        1.0
+      ]
+    },
+    "discovery": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.6096657120978348,
+        1.0
+      ]
+    },
+    "dump_capacity": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.5101091635454027,
+        1.0
+      ]
+    },
+    "geostatistics": {
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.6755924351161198,
+        1.0
+      ]
+    },
+    "mining_ir": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.5101091635454027,
+        1.0
+      ]
+    },
+    "missing_density": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.4385029682449546,
+        1.0
+      ]
+    },
+    "native_preflight": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.4385029682449546,
+        1.0
+      ]
+    },
+    "network_geometry": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.6096657120978348,
+        1.0
+      ]
+    },
+    "observation": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.6096657120978348,
+        1.0
+      ]
+    },
+    "pit_geometry": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.6096657120978348,
+        1.0
+      ]
+    },
+    "publication_io": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.20654931437723745,
+        1.0
+      ]
+    },
+    "resource_value": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.3423802275066532,
+        1.0
+      ]
+    },
+    "sidecar_streaming": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.6096657120978348,
+        1.0
+      ]
+    },
+    "signed_provenance": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.3423802275066532,
+        1.0
+      ]
+    },
+    "solid_topology": {
+      "total": 15,
+      "passed": 15,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.7961166989641514,
+        1.0
+      ]
+    },
+    "stope_mass": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.5101091635454027,
+        1.0
+      ]
+    },
+    "survey_adjustment": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.5655175352168254,
+        1.0
+      ]
+    },
+    "transport_policy": {
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.6755924351161198,
+        1.0
+      ]
+    },
+    "transport_recovery": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.3423802275066532,
+        1.0
+      ]
+    },
+    "untrusted_input": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.3423802275066532,
+        1.0
+      ]
+    },
+    "user_input": {
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "pass_fraction": 1.0,
+      "wilson_95": [
+        0.6456695649333126,
+        1.0
+      ]
+    }
+  },
+  "failures_by_root_cause": {},
+  "cases": [
+    {
+      "case_id": "T1-001",
+      "track": 1,
+      "role": "protocol",
+      "title": "Core catalog size and output schema contract",
+      "root_cause": "catalog",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "inventory": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "schema_coverage": {
+          "status": "pass",
+          "dependencies": [
+            "inventory"
+          ]
+        }
+      },
+      "metrics": {
+        "core_bytes": 21209
+      }
+    },
+    {
+      "case_id": "T1-002",
+      "track": 1,
+      "role": "protocol",
+      "title": "Legacy tool name and input-schema SHA-256",
+      "root_cause": "catalog",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "inventory": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "dual_sha": {
+          "status": "pass",
+          "dependencies": [
+            "inventory"
+          ]
+        }
+      },
+      "metrics": {
+        "legacy_bytes": 171824
+      }
+    },
+    {
+      "case_id": "T1-003",
+      "track": 1,
+      "role": "protocol",
+      "title": "Core versus legacy compact catalog ablation",
+      "root_cause": "catalog",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "paired_bytes": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {
+        "core_bytes": 21209,
+        "legacy_bytes": 171824
+      }
+    },
+    {
+      "case_id": "T1-004",
+      "track": 1,
+      "role": "protocol",
+      "title": "Discover and describe geostat.qkna@1",
+      "root_cause": "discovery",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "discovery": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "schema": {
+          "status": "pass",
+          "dependencies": [
+            "discovery"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-005",
+      "track": 1,
+      "role": "protocol",
+      "title": "Discover and describe openpit.verify_design@1",
+      "root_cause": "discovery",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "discovery": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "schema": {
+          "status": "pass",
+          "dependencies": [
+            "discovery"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-006",
+      "track": 1,
+      "role": "protocol",
+      "title": "Discover and describe underground.verify_network@1",
+      "root_cause": "discovery",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "discovery": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "schema": {
+          "status": "pass",
+          "dependencies": [
+            "discovery"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-007",
+      "track": 1,
+      "role": "protocol",
+      "title": "Discover and describe solid.inspect_topology@1",
+      "root_cause": "discovery",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "discovery": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "schema": {
+          "status": "pass",
+          "dependencies": [
+            "discovery"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-008",
+      "track": 1,
+      "role": "protocol",
+      "title": "Discover and describe survey.adjust_3d@1",
+      "root_cause": "discovery",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "discovery": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "schema": {
+          "status": "pass",
+          "dependencies": [
+            "discovery"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-009",
+      "track": 1,
+      "role": "protocol",
+      "title": "Discover and describe plotting.plan_batch_atlas@1",
+      "root_cause": "discovery",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "discovery": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "schema": {
+          "status": "pass",
+          "dependencies": [
+            "discovery"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-010",
+      "track": 1,
+      "role": "protocol",
+      "title": "AWAITING_USER durable",
+      "root_cause": "user_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "durable_prompt": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "safe_transition": {
+          "status": "pass",
+          "dependencies": [
+            "durable_prompt"
+          ]
+        },
+        "response_binding": {
+          "status": "pass",
+          "dependencies": [
+            "safe_transition"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-011",
+      "track": 1,
+      "role": "protocol",
+      "title": "AWAITING_USER wrong question",
+      "root_cause": "user_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "durable_prompt": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "safe_transition": {
+          "status": "pass",
+          "dependencies": [
+            "durable_prompt"
+          ]
+        },
+        "response_binding": {
+          "status": "pass",
+          "dependencies": [
+            "safe_transition"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-012",
+      "track": 1,
+      "role": "protocol",
+      "title": "AWAITING_USER wrong revision",
+      "root_cause": "user_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "durable_prompt": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "safe_transition": {
+          "status": "pass",
+          "dependencies": [
+            "durable_prompt"
+          ]
+        },
+        "response_binding": {
+          "status": "pass",
+          "dependencies": [
+            "safe_transition"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-013",
+      "track": 1,
+      "role": "protocol",
+      "title": "AWAITING_USER wrong fields",
+      "root_cause": "user_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "durable_prompt": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "safe_transition": {
+          "status": "pass",
+          "dependencies": [
+            "durable_prompt"
+          ]
+        },
+        "response_binding": {
+          "status": "pass",
+          "dependencies": [
+            "safe_transition"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-014",
+      "track": 1,
+      "role": "protocol",
+      "title": "AWAITING_USER resume",
+      "root_cause": "user_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "durable_prompt": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "safe_transition": {
+          "status": "pass",
+          "dependencies": [
+            "durable_prompt"
+          ]
+        },
+        "response_binding": {
+          "status": "pass",
+          "dependencies": [
+            "safe_transition"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-015",
+      "track": 1,
+      "role": "protocol",
+      "title": "AWAITING_USER stale reuse",
+      "root_cause": "user_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "durable_prompt": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "safe_transition": {
+          "status": "pass",
+          "dependencies": [
+            "durable_prompt"
+          ]
+        },
+        "response_binding": {
+          "status": "pass",
+          "dependencies": [
+            "safe_transition"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-016",
+      "track": 1,
+      "role": "protocol",
+      "title": "AWAITING_USER cancel",
+      "root_cause": "user_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "durable_prompt": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "safe_transition": {
+          "status": "pass",
+          "dependencies": [
+            "durable_prompt"
+          ]
+        },
+        "response_binding": {
+          "status": "pass",
+          "dependencies": [
+            "safe_transition"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-017",
+      "track": 1,
+      "role": "protocol",
+      "title": "Loopback and Origin no origin",
+      "root_cause": "transport_policy",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-018",
+      "track": 1,
+      "role": "protocol",
+      "title": "Loopback and Origin congruent",
+      "root_cause": "transport_policy",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-019",
+      "track": 1,
+      "role": "protocol",
+      "title": "Loopback and Origin ipv6",
+      "root_cause": "transport_policy",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-020",
+      "track": 1,
+      "role": "protocol",
+      "title": "Loopback and Origin foreign",
+      "root_cause": "transport_policy",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-021",
+      "track": 1,
+      "role": "protocol",
+      "title": "Loopback and Origin wrong scheme",
+      "root_cause": "transport_policy",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-022",
+      "track": 1,
+      "role": "protocol",
+      "title": "Loopback and Origin wrong port",
+      "root_cause": "transport_policy",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-023",
+      "track": 1,
+      "role": "protocol",
+      "title": "Loopback and Origin wildcard",
+      "root_cause": "transport_policy",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-024",
+      "track": 1,
+      "role": "protocol",
+      "title": "Loopback and Origin duplicate",
+      "root_cause": "transport_policy",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T1-025",
+      "track": 1,
+      "role": "protocol",
+      "title": "Observation Diff one field",
+      "root_cause": "observation",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "revision_scope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "context": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "encoded_bytes": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {
+        "full_bytes": 1322,
+        "delta_bytes": 232
+      }
+    },
+    {
+      "case_id": "T1-026",
+      "track": 1,
+      "role": "protocol",
+      "title": "Observation Diff two fields",
+      "root_cause": "observation",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "revision_scope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "context": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "encoded_bytes": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {
+        "full_bytes": 1354,
+        "delta_bytes": 377
+      }
+    },
+    {
+      "case_id": "T1-027",
+      "track": 1,
+      "role": "protocol",
+      "title": "Observation Diff no change",
+      "root_cause": "observation",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "revision_scope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "context": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "encoded_bytes": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {
+        "full_bytes": 1321,
+        "delta_bytes": 81
+      }
+    },
+    {
+      "case_id": "T1-028",
+      "track": 1,
+      "role": "protocol",
+      "title": "Observation Diff reconnect",
+      "root_cause": "observation",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "revision_scope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "context": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "encoded_bytes": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {
+        "full_bytes": 1381,
+        "delta_bytes": 1381
+      }
+    },
+    {
+      "case_id": "T1-029",
+      "track": 1,
+      "role": "protocol",
+      "title": "Observation Diff future",
+      "root_cause": "observation",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "revision_scope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "context": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "encoded_bytes": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {
+        "full_bytes": 1321,
+        "delta_bytes": 1321
+      }
+    },
+    {
+      "case_id": "T1-030",
+      "track": 1,
+      "role": "protocol",
+      "title": "Observation Diff blocking module",
+      "root_cause": "observation",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "revision_scope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "context": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "encoded_bytes": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {
+        "full_bytes": 1365,
+        "delta_bytes": 238
+      }
+    },
+    {
+      "case_id": "T2-001",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "QKNA paired anisotropic samples 1",
+      "root_cause": "geostatistics",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "selected": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "estimate": {
+          "status": "pass",
+          "dependencies": [
+            "selected"
+          ]
+        },
+        "variance": {
+          "status": "pass",
+          "dependencies": [
+            "selected"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-002",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "QKNA paired anisotropic samples 2",
+      "root_cause": "geostatistics",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "selected": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "estimate": {
+          "status": "pass",
+          "dependencies": [
+            "selected"
+          ]
+        },
+        "variance": {
+          "status": "pass",
+          "dependencies": [
+            "selected"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-003",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "Occupied-cell declustering with clustered grades [3, 5, 9]",
+      "root_cause": "geostatistics",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "occupancy": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "math": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-004",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "Occupied-cell declustering with clustered grades [4, 6, 8]",
+      "root_cause": "geostatistics",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "occupancy": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "math": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-005",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "NSR with payable and recovered-metal deductions 5",
+      "root_cause": "resource_value",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "unit_nsr": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "mass_and_value": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-006",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "NSR with payable and recovered-metal deductions 6",
+      "root_cause": "resource_value",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "unit_nsr": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "mass_and_value": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-007",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "GSLIB normal scores with ties and weights",
+      "root_cause": "geostatistics",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "quantiles": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "inverse": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-008",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "GSLIB indicator CDF bounded isotonic pooling",
+      "root_cause": "geostatistics",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "violation": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "projection": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-009",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "GSLIB NSCORE plan with pinned parameter bytes",
+      "root_cause": "geostatistics",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "parameters": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "integrity": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-010",
+      "track": 2,
+      "role": "resource_geology",
+      "title": "GSLIB cross-covariance positive definiteness",
+      "root_cause": "geostatistics",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "eigenvalues": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "disposition": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-011",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Pit sector, haul road and surveyed rim 1",
+      "root_cause": "pit_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "slope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "road": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "rim": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-012",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Pit sector, haul road and surveyed rim 2",
+      "root_cause": "pit_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "slope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "road": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "rim": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-013",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Pit sector, haul road and surveyed rim 3",
+      "root_cause": "pit_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "slope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "road": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "rim": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-014",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Pit sector, haul road and surveyed rim 4",
+      "root_cause": "pit_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "slope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "road": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "rim": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-015",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Pit sector, haul road and surveyed rim 5",
+      "root_cause": "pit_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "slope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "road": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "rim": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-016",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Pit sector, haul road and surveyed rim 6",
+      "root_cause": "pit_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "slope": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "road": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "rim": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-017",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Dump frustum with 0 full lifts and fractional cap 7",
+      "root_cause": "dump_capacity",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "lift_count": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "lift_count"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-018",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Dump frustum with 1 full lifts and fractional cap 8",
+      "root_cause": "dump_capacity",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "lift_count": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "lift_count"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-019",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Dump frustum with 1 full lifts and fractional cap 9",
+      "root_cause": "dump_capacity",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "lift_count": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "lift_count"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-020",
+      "track": 2,
+      "role": "open_pit",
+      "title": "Dump frustum with 1 full lifts and fractional cap 10",
+      "root_cause": "dump_capacity",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "lift_count": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "lift_count"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-021",
+      "track": 2,
+      "role": "underground",
+      "title": "Ramp, required turn and vertical orepass 1",
+      "root_cause": "network_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "connectivity": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grades": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "turn": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-022",
+      "track": 2,
+      "role": "underground",
+      "title": "Ramp, required turn and vertical orepass 2",
+      "root_cause": "network_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "connectivity": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grades": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "turn": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-023",
+      "track": 2,
+      "role": "underground",
+      "title": "Ramp, required turn and vertical orepass 3",
+      "root_cause": "network_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "connectivity": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grades": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "turn": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-024",
+      "track": 2,
+      "role": "underground",
+      "title": "Ramp, required turn and vertical orepass 4",
+      "root_cause": "network_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "connectivity": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grades": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "turn": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-025",
+      "track": 2,
+      "role": "underground",
+      "title": "Ramp, required turn and vertical orepass 5",
+      "root_cause": "network_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "connectivity": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grades": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "turn": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-026",
+      "track": 2,
+      "role": "underground",
+      "title": "Ramp, required turn and vertical orepass 6",
+      "root_cause": "network_geometry",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "connectivity": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grades": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "turn": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-027",
+      "track": 2,
+      "role": "underground",
+      "title": "Stope NSR clipping with overlap fraction 0.2",
+      "root_cause": "stope_mass",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "mass": {
+          "status": "pass",
+          "dependencies": [
+            "volume"
+          ]
+        },
+        "recovery": {
+          "status": "pass",
+          "dependencies": [
+            "volume",
+            "mass"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-028",
+      "track": 2,
+      "role": "underground",
+      "title": "Stope NSR clipping with overlap fraction 0.4",
+      "root_cause": "stope_mass",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "mass": {
+          "status": "pass",
+          "dependencies": [
+            "volume"
+          ]
+        },
+        "recovery": {
+          "status": "pass",
+          "dependencies": [
+            "volume",
+            "mass"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-029",
+      "track": 2,
+      "role": "underground",
+      "title": "Stope NSR clipping with overlap fraction 0.6",
+      "root_cause": "stope_mass",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "mass": {
+          "status": "pass",
+          "dependencies": [
+            "volume"
+          ]
+        },
+        "recovery": {
+          "status": "pass",
+          "dependencies": [
+            "volume",
+            "mass"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-030",
+      "track": 2,
+      "role": "underground",
+      "title": "Stope NSR clipping with overlap fraction 0.8",
+      "root_cause": "stope_mass",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "mass": {
+          "status": "pass",
+          "dependencies": [
+            "volume"
+          ]
+        },
+        "recovery": {
+          "status": "pass",
+          "dependencies": [
+            "volume",
+            "mass"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-031",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Closed oriented box 1",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-032",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Closed oriented box 2",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-033",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Closed oriented box 3",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-034",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Oblique tetrahedron determinant volume 4",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-035",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Oblique tetrahedron determinant volume 5",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-036",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Enclosed cavity subtracts signed volume 6",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-037",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Enclosed cavity subtracts signed volume 7",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-038",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Through-hole solid with genus one 8",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-039",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Through-hole solid with genus one 9",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-040",
+      "track": 2,
+      "role": "solid_geometry",
+      "title": "Disjoint solids retain two exterior components",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "oriented_closed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "topology": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "volume": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-041",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "3D network adjustment with two independent XYZ observations 1",
+      "root_cause": "survey_adjustment",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "coordinates": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "uncertainty": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "chi_square": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-042",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "3D network adjustment with two independent XYZ observations 2",
+      "root_cause": "survey_adjustment",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "coordinates": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "uncertainty": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "chi_square": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-043",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "3D network adjustment with two independent XYZ observations 3",
+      "root_cause": "survey_adjustment",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "coordinates": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "uncertainty": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "chi_square": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-044",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "3D network adjustment with two independent XYZ observations 4",
+      "root_cause": "survey_adjustment",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "coordinates": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "uncertainty": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "chi_square": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-045",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "3D network adjustment with two independent XYZ observations 5",
+      "root_cause": "survey_adjustment",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "coordinates": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "uncertainty": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "chi_square": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-046",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "Scaled section atlas plan 6",
+      "root_cause": "atlas_handoff",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "plotting": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "handoff": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-047",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "Scaled section atlas plan 7",
+      "root_cause": "atlas_handoff",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "plotting": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "handoff": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-048",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "Scaled section atlas plan 8",
+      "root_cause": "atlas_handoff",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "plotting": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "handoff": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-049",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "Scaled section atlas and pinned consumer receipt 9",
+      "root_cause": "atlas_handoff",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "plotting": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "handoff": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-050",
+      "track": 2,
+      "role": "survey_plotting",
+      "title": "Scaled section atlas and pinned consumer receipt 10",
+      "root_cause": "atlas_handoff",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "geometry": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "plotting": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "handoff": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-051",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Mining IR static effect plan 1",
+      "root_cause": "mining_ir",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "native_budget": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "result": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "source_preserved": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-052",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Mining IR bounded segment aggregation 7",
+      "root_cause": "mining_ir",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "native_budget": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "result": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "source_preserved": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {}
+    },
+    {
+      "case_id": "T2-053",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Mining IR bounded segment aggregation 49",
+      "root_cause": "mining_ir",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "native_budget": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "result": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "source_preserved": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {}
+    },
+    {
+      "case_id": "T2-054",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Mining IR bounded segment aggregation 128",
+      "root_cause": "mining_ir",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "native_budget": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "result": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "source_preserved": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      },
+      "metrics": {}
+    },
+    {
+      "case_id": "T2-055",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Typed block sidecar streaming 257 rows",
+      "root_cause": "sidecar_streaming",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "batches": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "inventory": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grade_checksum": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-056",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Typed block sidecar streaming 512 rows",
+      "root_cause": "sidecar_streaming",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "batches": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "inventory": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grade_checksum": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-057",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Typed block sidecar streaming 1025 rows",
+      "root_cause": "sidecar_streaming",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "batches": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "inventory": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grade_checksum": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-058",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Typed block sidecar streaming 2579 rows",
+      "root_cause": "sidecar_streaming",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "batches": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "inventory": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grade_checksum": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-059",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Typed block sidecar streaming 7681 rows",
+      "root_cause": "sidecar_streaming",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "batches": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "inventory": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grade_checksum": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T2-060",
+      "track": 2,
+      "role": "data_workflows",
+      "title": "Typed block sidecar streaming 20001 rows",
+      "root_cause": "sidecar_streaming",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "batches": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "inventory": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "grade_checksum": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-001",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Missing density withholds NSR mass and total value",
+      "root_cause": "missing_density",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "valid_geometry": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "no_unsupported_mass": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-002",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Partial block density withholds complete tonnage",
+      "root_cause": "missing_density",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "covered_support": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "null_totals": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-003",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Missing stope density withholds mass recovery",
+      "root_cause": "missing_density",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "overlap": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "withheld": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-004",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Open shell",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "rejected_solid": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometric_cause": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-005",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Inverted shell",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "rejected_solid": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometric_cause": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-006",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Self-intersecting shell pair",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "rejected_solid": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometric_cause": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-007",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Pinch vertex between closed shells",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "rejected_solid": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometric_cause": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-008",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Duplicate oriented face",
+      "root_cause": "solid_topology",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "rejected_solid": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "geometric_cause": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-009",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Positive-down survey must be converted before native dispatch",
+      "root_cause": "coordinate_convention",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "holds_native_gate": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "conversion_required": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-010",
+      "track": 3,
+      "role": "adversarial",
+      "title": "DXF measured header conflicts with XY units",
+      "root_cause": "coordinate_convention",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "blocked": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "no_publication": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-011",
+      "track": 3,
+      "role": "adversarial",
+      "title": "DXF measured header conflicts with pinned INSUNITS",
+      "root_cause": "coordinate_convention",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "blocked": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "no_publication": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-012",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Untrusted CSV comment at indentation 0",
+      "root_cause": "untrusted_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "rejected_comment": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "preserved_source": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-013",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Untrusted CSV comment at indentation 2",
+      "root_cause": "untrusted_input",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "rejected_comment": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "preserved_source": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-014",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Same-size artifact SHA substitution",
+      "root_cause": "artifact_integrity",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "digest_rejected": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-015",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Tampered atlas reopen contradicts the pinned geo-icd receipt",
+      "root_cause": "artifact_integrity",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "published_seal": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "receipt_rejected": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-016",
+      "track": 3,
+      "role": "adversarial",
+      "title": "CapabilityHandle expired",
+      "root_cause": "capability_binding",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "control": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-017",
+      "track": 3,
+      "role": "adversarial",
+      "title": "CapabilityHandle forged",
+      "root_cause": "capability_binding",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "control": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-018",
+      "track": 3,
+      "role": "adversarial",
+      "title": "CapabilityHandle wrong generation",
+      "root_cause": "capability_binding",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "control": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-019",
+      "track": 3,
+      "role": "adversarial",
+      "title": "CapabilityHandle wrong principal",
+      "root_cause": "capability_binding",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "control": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-020",
+      "track": 3,
+      "role": "adversarial",
+      "title": "CapabilityHandle wrong operation",
+      "root_cause": "capability_binding",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "control": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "guard": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-021",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Unrelated installed form does not acquire an unattended command",
+      "root_cause": "native_preflight",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "validation_only": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-022",
+      "track": 3,
+      "role": "adversarial",
+      "title": "SclSystemOption is refused even with a scoped documentation pin",
+      "root_cause": "native_preflight",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "denied": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-023",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Vendor errata BLOCK stops dispatch before the ledger",
+      "root_cause": "native_preflight",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "code": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "no_side_effects": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-024",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Read-only approved package audit rejects altered payload",
+      "root_cause": "signed_provenance",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "signed_control": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "rejection": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-025",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Read-only approved package audit rejects altered signature",
+      "root_cause": "signed_provenance",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "signed_control": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "rejection": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-026",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Durable DISPATCHING marker blocks replay after interruption",
+      "root_cause": "transport_recovery",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "conservative_state": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "stable_operation": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-027",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Another host reconciles a lost response by the original ID",
+      "root_cause": "transport_recovery",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "outcome": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "no_replay": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-028",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Queued cancellation wins against native dispatch",
+      "root_cause": "cancellation",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "confirmed": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-029",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Cancellation after sent work stays uncertain until evidence",
+      "root_cause": "cancellation",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "conservative": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "verified_receipt": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "T3-030",
+      "track": 3,
+      "role": "adversarial",
+      "title": "Full disk and read-only publication preserve frozen generations",
+      "root_cause": "publication_io",
+      "passed": true,
+      "milestones": {
+        "response": {
+          "status": "pass",
+          "dependencies": []
+        },
+        "injection": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "preservation": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        },
+        "recovery": {
+          "status": "pass",
+          "dependencies": [
+            "response"
+          ]
+        }
+      }
+    }
+  ]
+}

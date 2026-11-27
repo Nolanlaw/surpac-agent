@@ -165,11 +165,12 @@ def normalize(raw):
 
 class AgentMCP(FastMCP):
     def __init__(self, root=ROOT, catalog=native, gui=None, profile=None, *, backend=None,
-                 ui=None, phase2=None, host="127.0.0.1", port=8000):
+                 ui=None, phase2=None, native_observability=None, host="127.0.0.1", port=8000):
         self.root, self.catalog = Path(root).resolve(), catalog
         self._profile = resolve_profile(profile)
         self.gui = gui if gui is not None else ControllerMCP(self.root, native_catalog=catalog)
         self._backend = dict(backend or {})
+        self.native_observability = native_observability
         self._tool_catalog = None
         self.ledger = OperationLedger(self.root)
         self.twins = SessionTwinStore(self.root)

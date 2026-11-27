@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from copy import deepcopy
 import csv
 import json
@@ -485,17 +486,25 @@ class CoreTools:
         return await self._execute(record, spec, params, compiled=compiled, warnings=warnings)
 
     async def _execute(self, record, spec, params, *, compiled=None, warnings=()):
+        observability = self.agent.native_observability
+        phases = observability.phases(record.get("trace_context")) if observability else nullcontext(nullcontext)
+        with phases as phase:
+            return await self._dispatch_record(record, spec, params, phase, compiled=compiled, warnings=warnings)
+
+    async def _dispatch_record(self, record, spec, params, phase, *, compiled, warnings):
         ledger = self.agent.ledger
         operation_id = record["operation_id"]
         session_id = record["args"].get("session_id")
         if session_id and spec.group in {"geometry", "workspace", "viewport"}:
-            blocker = self.agent.twins.get(session_id).preflight_check("geometry_read")
+            with phase("identity_check"):
+                blocker = self.agent.twins.get(session_id).preflight_check("geometry_read")
             if blocker:
                 detail = blocker["diagnostic"]
                 issue = OperationRejected(detail["code"], detail["cause"], evidence_ref=detail["evidence_ref"],
                                           remediation_steps=detail["remediation_steps"])
                 return self._operation_view(ledger.record_preflight(operation_id, issue, expected_revision=record["revision"]))
-        claimed = ledger.begin_dispatch(operation_id, expected_revision=record["revision"])
+        with phase("queue"):
+            claimed = ledger.begin_dispatch(operation_id, expected_revision=record["revision"])
         if claimed is None:
             return self._operation_view(ledger.get(operation_id))
         try:
@@ -504,18 +513,25 @@ class CoreTools:
             elif self.phase2.handles(spec):
                 outcome = await asyncio.to_thread(self.phase2.export_snapshot, params, operation_id)
             else:
-                reply = await self.agent.native_call(spec.tool_name, params)
+                with phase("native_call"):
+                    observability = self.agent.native_observability
+                    if observability is None:
+                        reply = await self.agent.native_call(spec.tool_name, params)
+                    else:
+                        reply = await observability.dispatch(lambda: self.agent.native_call(spec.tool_name, params))
                 outcome = dispatch_outcome(reply, asynchronous=spec.op_id == "deposit.estimate@1")
                 if warnings:
                     outcome.result["vendor_errata"] = warnings
         except asyncio.CancelledError:
-            ledger.finish(operation_id, unknown_outcome())
+            with phase("receipt_persist"):
+                ledger.finish(operation_id, unknown_outcome())
             raise
         except OperationRejected as issue:
             outcome = DispatchResult(NOT_SUBMITTED, {}, issue.evidence_ref, issue.code, issue.cause)
         except Exception:
             outcome = unknown_outcome()
-        return self._operation_view(dict(ledger.finish(operation_id, outcome), reused=False))
+        with phase("receipt_persist"):
+            return self._operation_view(dict(ledger.finish(operation_id, outcome), reused=False))
 
     async def operation_status(self, operation_id, action="get", **args):
         ledger = self.agent.ledger
@@ -538,6 +554,12 @@ class CoreTools:
         return self._operation_view(record)
 
     async def _reconcile(self, record):
+        observability = self.agent.native_observability
+        phases = observability.phases(record.get("trace_context")) if observability else nullcontext(nullcontext)
+        with phases as phase:
+            return await self._verify_record(record, phase)
+
+    async def _verify_record(self, record, phase):
         spec = self.registry.get(record["op_id"])
         if spec.status_tool is None:
             return record
@@ -547,8 +569,9 @@ class CoreTools:
         schema, wrapped = operation_schema(status_model)
         status_args = {key: record["args"][key] for key in schema["required"]}
         try:
-            reply = await self.agent.native_call(spec.status_tool, {"params": status_args} if wrapped else status_args)
-            observation = dispatch_outcome(reply, asynchronous=True)
+            with phase("independent_verify"):
+                reply = await self.agent.native_call(spec.status_tool, {"params": status_args} if wrapped else status_args)
+                observation = dispatch_outcome(reply, asynchronous=True)
         except (OSError, ToolError, RuntimeError, ValueError):
             return self.agent.ledger.get(record["operation_id"])
         if observation.state not in (COMMITTED, VERIFIED_PARTIAL, QUARANTINED):
@@ -558,7 +581,8 @@ class CoreTools:
         pins = {key: record["args"][key] for key in (*status_args, "plan_sha256") if key in record["args"]}
         if any(observation.result.get(key) != value for key, value in pins.items()):
             return self.agent.ledger.get(record["operation_id"])
-        return self.agent.ledger.finish(record["operation_id"], observation, expected_revision=record["revision"])
+        with phase("receipt_persist"):
+            return self.agent.ledger.finish(record["operation_id"], observation, expected_revision=record["revision"])
 
     async def ir_run(self, idempotency_key=None, workspace_generation=None, **args):
         if "ir" in args:
