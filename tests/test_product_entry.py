@@ -67,7 +67,7 @@ class ProductInputs(unittest.TestCase):
         import agent_mcp
         namespace = runpy.run_path(str(ROOT / 'tools/product_stdio_entry.py'))
         self.assertIs(namespace['mcp'], agent_mcp.mcp)
-        names = {tool.name for tool in asyncio.run(namespace['mcp'].list_tools())}
+        names = {tool.name for tool in asyncio.run(agent_mcp.AgentMCP(profile='legacy').list_tools())}
         self.assertIn('surpac_describe_tool', names)
         self.assertIn('surpac_help_read', names)
         self.assertIn('surpac_controls_get_launch', names)

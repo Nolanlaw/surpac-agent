@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "src"), str(ROOT)]
-from agent_mcp import mcp
+from agent_mcp import main, mcp
 
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    main()

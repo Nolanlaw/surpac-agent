@@ -102,13 +102,21 @@ class SurpacSessionDigitalTwin:
                     }))
 
     def preflight_check(self, action_kind):
-        module = self.fields["active_module"]
-        if (action_kind in GEOMETRY_ACTIONS and module["certainty"] == "CONFIRMED"
-            and context_is_blocking(module["value"])):
+        if action_kind not in GEOMETRY_ACTIONS:
+            return None
+        active = self.fields["active_module"]
+        frames = self.fields["open_frames"]
+        module = active["value"] if active["certainty"] == "CONFIRMED" else None
+        revision = active["revision"]
+        if not context_is_blocking(module) and frames["certainty"] == "CONFIRMED":
+            module = next((frame["title"] for frame in frames["value"] or []
+                           if context_is_blocking(frame.get("title"))), None)
+            revision = frames["revision"]
+        if context_is_blocking(module):
             return make_diagnostic(
                 "SURPAC_E204_MODULE_CONTEXT_ACTIVE",
-                f"Observed module {module['value']} blocks {action_kind}.",
-                evidence_ref=f"surpac://sessions/{self.session_id}/twin#revision={module['revision']}",
+                f"Observed module {module} blocks {action_kind}.",
+                evidence_ref=f"surpac://sessions/{self.session_id}/twin#revision={revision}",
                 remediation_steps=["Finish or exit the observed module and observe the native session again."],
             )
         return None

@@ -61,7 +61,8 @@ class DispatchResult:
 
 class OperationLedger:
     def __init__(self, project_root):
-        self.directory = Path(project_root).resolve() / "runs" / "operations"
+        self.root = Path(project_root).resolve()
+        self.directory = self.root / "runs" / "operations"
         self.index = self.directory / "_idempotency.json"
 
     def _path(self, operation_id):
@@ -71,7 +72,11 @@ class OperationLedger:
 
     @contextmanager
     def _write(self):
+        if not self.directory.parent.resolve().is_relative_to(self.root):
+            raise OperationRejected("SURPAC_E422_ARTIFACT_PATH", "The operation directory must be owned by this project.")
         self.directory.mkdir(parents=True, exist_ok=True)
+        if not self.directory.resolve().is_relative_to(self.root):
+            raise OperationRejected("SURPAC_E422_ARTIFACT_PATH", "The operation directory must be owned by this project.")
         with interprocess_lock(self.directory / ".writer.lock"):
             yield
 
@@ -114,7 +119,7 @@ class OperationLedger:
             record = self._store(record, PREPARED, code="SURPAC_I_PREPARED")
             return dict(record, reused=False)
 
-    def _store(self, record, state, *, code, cause=None, evidence_ref=None, **changes):
+    def _store(self, record, state, *, code, cause=None, evidence_ref=None, remediation_steps=None, **changes):
         operation_id = record["operation_id"]
         protection_overrides = {
             key: record[key] for key in ("active_protections", "degraded_protections") if key in record
@@ -124,7 +129,8 @@ class OperationLedger:
             effect_state=EFFECTS[state], envelope_level=record["envelope_level"],
             ok=state in (COMMITTED, VERIFIED_PARTIAL), evidence_ref=evidence_ref or
             f"surpac://operations/{operation_id}", severity="info" if code.startswith("SURPAC_I") else None,
-            remediation_steps=["Reconcile the original operation ID."] if state in IN_FLIGHT else (),
+            remediation_steps=(remediation_steps if remediation_steps is not None else
+                               ["Reconcile the original operation ID."] if state in IN_FLIGHT else ()),
             **protection_overrides,
         )
         updated = dict(record, **envelope, state=state, updated_at=utc_now(),
@@ -153,9 +159,10 @@ class OperationLedger:
                 )
                 return self._store(record, AWAITING_USER, code=issue.code, cause=issue.cause,
                                    evidence_ref=issue.evidence_ref, awaiting_user=asdict(prompt),
-                                   native_submitted=False)
+                                   remediation_steps=issue.remediation_steps, native_submitted=False)
             return self._store(record, NOT_SUBMITTED, code=issue.code, cause=issue.cause,
-                               evidence_ref=issue.evidence_ref, native_submitted=False)
+                               evidence_ref=issue.evidence_ref, remediation_steps=issue.remediation_steps,
+                               native_submitted=False)
 
     def finish(self, operation_id, outcome, *, expected_revision=None):
         if not isinstance(outcome, DispatchResult) or outcome.state not in (
@@ -215,7 +222,7 @@ class OperationLedger:
         outcome = verifier(record)
         if outcome is None:
             return self.get(operation_id)
-        if outcome.state not in VERIFIED_STATES:
+        if not isinstance(outcome, DispatchResult) or outcome.state not in VERIFIED_STATES:
             raise ValueError("Reconciliation requires an independently observed verification state.")
         return self.finish(operation_id, outcome, expected_revision=record["revision"])
 
@@ -263,7 +270,7 @@ def extract_trace_context(meta):
 
 def to_sep2663_task(record):
     state = record["state"]
-    task = dict(taskId=record["operation_id"], createdAt=record["created_at"],
+    task = dict(resultType="complete", taskId=record["operation_id"], createdAt=record["created_at"],
                 lastUpdatedAt=record["updated_at"], ttlMs=None,
                 statusMessage=record["diagnostic"]["cause"])
     if state == AWAITING_USER:

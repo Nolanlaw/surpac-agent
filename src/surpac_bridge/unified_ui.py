@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from subprocess import TimeoutExpired
 import time
 from uuid import uuid4
 
@@ -18,6 +19,7 @@ BACKENDS = ("win32", "uia", "jab")
 OBSERVATION_AGE = 120
 HISTORY = 8
 LEVEL = EnvelopeLevel.L3_SUPERVISED_UI
+BACKEND_ERRORS = (OSError, ValueError, RuntimeError, TimeoutExpired)
 
 
 def _hwnd(window):
@@ -40,7 +42,7 @@ def _node_view(backend, raw):
     controls = []
     for node in raw.get("nodes", []):
         actions = list(node.get("allowed_actions", ()))
-        state = node.get("states", "")
+        state = node.get("states") or ""
         enabled = node.get("enabled", not state or "enabled" in state)
         if not enabled:
             actions = []
@@ -75,8 +77,9 @@ class UnifiedUIService:
         self.twins = twin_store or SessionTwinStore(root)
 
     def _path(self, session_id):
+        session_id = checked_session_id(session_id)
         self.directory.mkdir(parents=True, exist_ok=True)
-        return self.directory / (checked_session_id(session_id) + ".json")
+        return self.directory / (session_id + ".json")
 
     @staticmethod
     def _load(path):
@@ -153,6 +156,8 @@ class UnifiedUIService:
                     self.backends["win32"].end(session_id)
                     state["lease"] = None
                 lease = self.backends[target].begin(session_id)
+                if lease.get("state", "ACTIVE") != "ACTIVE":
+                    raise OperationRejected("SURPAC_E303_UI_UNAVAILABLE", "An owned UI lease could not be established.")
                 if not lease.get("reused") or state["lease"] is None:
                     state["lease_epoch"] += 1
                 # Win32 may borrow the existing shared Java lease.
@@ -167,13 +172,14 @@ class UnifiedUIService:
                     return self._stale(session_id)
             except OperationRejected as issue:
                 return self._diag(issue.code, issue.cause)
-            except (OSError, ValueError, RuntimeError):
+            except BACKEND_ERRORS:
                 with self.twins.update(session_id) as twin:
                     twin.invalidate("timeout")
                 return self._diag("SURPAC_E303_UI_UNAVAILABLE", "The owned window or its semantic backend could not be observed.")
 
             revision = state["revision"] + 1
-            same_context = bool(previous and previous["backend"] == target and previous["context"] == context)
+            same_context = bool(previous and previous["backend"] == target and previous["context"] == context
+                                and previous.get("lease_epoch") == state["lease_epoch"])
             prior_refs = {
                 json.dumps(binding["node_identity"], sort_keys=True): ref
                 for ref, binding in previous["bindings"].items()
@@ -193,7 +199,7 @@ class UnifiedUIService:
                                      allowed_actions=node["allowed_actions"])
             clock = time.time()
             entry = dict(revision=revision, backend=target, context=context, query=query,
-                         observed_at=clock, nodes=nodes)
+                         lease_epoch=state["lease_epoch"], observed_at=clock, nodes=nodes)
             current = dict(entry, bindings=bindings, next_ref=next_ref, consumed=False,
                            observation_id=raw["observation_id"], routing=backend, window_id=window_id)
             history = state["history"] if same_context else []
@@ -224,6 +230,7 @@ class UnifiedUIService:
             state = self._load(path)
             current = state["current"]
             if (current is None or current["consumed"] or current["revision"] != observation_revision
+                or type(observation_revision) is not int
                 or not 0 <= time.time() - current["observed_at"] <= OBSERVATION_AGE):
                 return self._stale(session_id)
             binding = current["bindings"].get(ref)
@@ -233,7 +240,7 @@ class UnifiedUIService:
                 target, matches, _ = self._route(session_id, current["routing"], current["window_id"])
                 if target != current["backend"] or len(matches) != 1 or _context(matches[0]) != current["context"]:
                     raise ValueError("Window context changed.")
-            except (OSError, ValueError, RuntimeError):
+            except BACKEND_ERRORS:
                 current["consumed"] = True
                 atomic_write_json(path, state)
                 with self.twins.update(session_id) as twin:
@@ -252,11 +259,11 @@ class UnifiedUIService:
                 else:
                     response = service.act(session_id, current["observation_id"], binding["node_id"],
                                            command_id, action, **values)
-            except (OSError, ValueError, RuntimeError):
+            except BACKEND_ERRORS:
                 response = {"state": "UNKNOWN", "command_id": command_id}
             native_state = response.get("state")
             native_receipt = response.get("receipt") or {}
-            if native_state in {"STALE_OBSERVATION", "REJECTED_BEFORE_ACTION"} or (
+            if native_state in {"STALE_OBSERVATION", "REJECTED_BEFORE_ACTION", "REFUSED_BEFORE_INPUT"} or (
                 native_state == "FAILED" and native_receipt.get("state") == "STALE"
             ):
                 return self._stale(session_id)
@@ -276,7 +283,9 @@ class UnifiedUIService:
             return {"text": value} if isinstance(value, str) and len(value) <= 4096 else None
         if action == "select":
             if isinstance(value, dict) and set(value) == {"index", "label"} and type(value["index"]) is int and isinstance(value["label"], str):
-                return {"selection_index": value["index"], "selection_label": value["label"]}
+                if any(option["index"] == value["index"] and option["name"] == value["label"]
+                       for option in node.get("selection_options", [])):
+                    return {"selection_index": value["index"], "selection_label": value["label"]}
             return None
         if action == "invoke" and backend != "win32":
             names = node.get("action_names", [])
@@ -294,7 +303,9 @@ class UnifiedUIService:
                     return dict(self._diag("SURPAC_E302_WINDOW_SELECTION", "Select an observed window HWND."),
                                 backend=target, windows=matches)
                 pixels = self.backends[target].capture(session_id, _hwnd(matches[0]))
-            except (OSError, ValueError, RuntimeError):
+            except OperationRejected as issue:
+                return self._diag(issue.code, issue.cause)
+            except BACKEND_ERRORS:
                 return self._diag("SURPAC_E303_UI_UNAVAILABLE", "The owned window could not be captured.")
             return dict(self._diag("SURPAC_OK", "Captured the owned window.", effect=EffectState.COMMITTED, ok=True),
                         backend=target, capture=pixels)
@@ -306,7 +317,8 @@ class UnifiedUIService:
             current = state["current"]
             if observation_revision is not None and (
                 not current or current["revision"] != observation_revision or current["consumed"]
-                or time.time() - current["observed_at"] > OBSERVATION_AGE
+                or type(observation_revision) is not int
+                or not 0 <= time.time() - current["observed_at"] <= OBSERVATION_AGE
             ):
                 return self._stale(session_id)
             target = state["lease"]
@@ -327,7 +339,7 @@ class UnifiedUIService:
                 reply = self.backends[target].end(session_id, final_id)
             except OperationRejected as issue:
                 return self._diag(issue.code, issue.cause)
-            except (OSError, ValueError, RuntimeError):
+            except BACKEND_ERRORS:
                 return self._diag("SURPAC_E305_UI_RELEASE_BLOCKED", "An idle owned context could not be verified for release.")
             state.update(lease=None, current=None, history=[])
             atomic_write_json(path, state)

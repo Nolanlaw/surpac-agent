@@ -599,7 +599,8 @@ class SqliteSafetyTests(unittest.TestCase):
 
 class AgentToolAnnotationTests(unittest.IsolatedAsyncioTestCase):
     async def test_public_catalog_retains_all_names_and_declares_actual_effects(self):
-        exposed = await agent_mcp.mcp.list_tools()
+        legacy = agent_mcp.AgentMCP(profile='legacy')
+        exposed = await legacy.list_tools()
         names = sorted(tool.name for tool in exposed)
         self.assertEqual(len(names), 110)
         self.assertEqual(hashlib.sha256(json.dumps(names, separators=(',', ':')).encode()).hexdigest(),
@@ -633,15 +634,16 @@ class AgentToolAnnotationTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIs(tool.annotations.readOnlyHint, tool.name in readonly)
                 self.assertIs(tool.annotations.idempotentHint, tool.name in (readonly | idempotent_writes))
                 self.assertIs(tool.annotations.destructiveHint, tool.name in destructive)
-        forwarded = await agent_mcp.mcp.gui.list_tools()
+        forwarded = await legacy.gui.list_tools()
         self.assertTrue(all(t.annotations.idempotentHint is False for t in forwarded if not t.annotations.readOnlyHint))
 
     async def test_capabilities_and_status_report_the_actual_sqlite_runtime(self):
         from surpac_bridge.sqlite_guard import sqlite_wal_safety_report
 
         expected = sqlite_wal_safety_report()
+        legacy = agent_mcp.AgentMCP(profile='legacy')
         for name in ('surpac_get_capabilities', 'surpac_get_execution_status'):
             with self.subTest(name=name):
-                value = await agent_mcp.mcp.call_tool(name, {})
+                value = await legacy.call_tool(name, {})
                 self.assertFalse(value.isError)
                 self.assertEqual(value.structuredContent['sqlite_runtime'], expected)

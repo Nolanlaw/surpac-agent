@@ -4,14 +4,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from . import PRODUCT_VERSION
-from .commit_boundary import atomic_write_json
+from .commit_boundary import atomic_write_json, interprocess_lock
 from .diagnostics import OperationRejected
 
 
@@ -20,10 +20,12 @@ RECEIPT_REQUIRED = (
     "dropped_or_renamed_fields", "reopened_sha256",
 )
 SHA_MISMATCH = "SURPAC_E412_ARTIFACT_SHA_MISMATCH"
+SPATIAL_REFERENCE_REQUIRED = "SURPAC_E422_SPATIAL_REFERENCE_REQUIRED"
+OFFLINE_SCOPE = "OFFLINE_PORTABLE_SLICE_NOT_NATIVE_MDL_REOPEN"
 SHA256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$")]
 Nonempty = Annotated[str, Field(min_length=1)]
-ExecutionMode = Literal["NATIVE_SURPAC", "OFFLINE_PORTABLE_SLICE"]
+ExecutionMode = Literal["NATIVE_SURPAC", "OFFLINE_PORTABLE_SLICE", "OFFLINE_PORTABLE_SLICE_NOT_NATIVE_MDL_REOPEN"]
 
 
 class Contract(BaseModel):
@@ -33,8 +35,15 @@ class Contract(BaseModel):
 class Producer(Contract):
     mcp: Literal["surpac"]
     version: Nonempty
-    surpac_build: Literal["2020-v7.2.22022.0"]
+    surpac_build: Literal["2020-v7.2.22022.0"] | None
     execution_mode: ExecutionMode
+
+    @model_validator(mode="after")
+    def execution_provenance(self):
+        if (self.execution_mode == "NATIVE_SURPAC" and self.surpac_build is None
+                or self.execution_mode == OFFLINE_SCOPE and self.surpac_build is not None):
+            raise ValueError("Record the build for native execution and null for a portable slice.")
+        return self
 
 
 class LocalGridTransform(Contract):
@@ -139,6 +148,11 @@ class Consumer(Contract):
     version: Nonempty
 
 
+class TransformEvidence(Contract):
+    path: Nonempty
+    sha256: SHA256
+
+
 class ImportReceipt(Contract):
     schema_version: Literal["geo-icd-receipt/v1"] = Field(alias="schema")
     manifest_sha256: SHA256
@@ -150,6 +164,7 @@ class ImportReceipt(Contract):
     dropped_or_renamed_fields: list[str]
     reopened_sha256: dict[str, SHA256]
     rejection_reasons: list[str]
+    transform_evidence: TransformEvidence | None = None
 
     @model_validator(mode="after")
     def accepted_import(self):
@@ -165,7 +180,8 @@ def project_file(root, relative):
     if not isinstance(relative, str) or "\\" in relative or ":" in relative:
         raise OperationRejected("SURPAC_E422_ARTIFACT_PATH", "Use a project-relative POSIX artifact path.")
     path = PurePosixPath(relative)
-    if path.is_absolute() or not path.parts or ".." in path.parts or path.as_posix() != relative:
+    if (path.is_absolute() or not path.parts or ".." in path.parts or path.as_posix() != relative
+            or any(PureWindowsPath(part).is_reserved() or part.endswith((".", " ")) for part in path.parts)):
         raise OperationRejected("SURPAC_E422_ARTIFACT_PATH", "Use a normalized project-relative artifact path.")
     base = Path(root).resolve()
     full = (base / relative).resolve()
@@ -208,7 +224,8 @@ def _verify_files(root, manifest):
 def make_manifest(root, *, spatial_reference, atomic_units, missing_evidence, execution_mode="NATIVE_SURPAC"):
     data = Manifest.model_validate({
         "schema": "geo-icd/v1",
-        "producer": {"mcp": "surpac", "version": PRODUCT_VERSION, "surpac_build": "2020-v7.2.22022.0",
+        "producer": {"mcp": "surpac", "version": PRODUCT_VERSION,
+                     "surpac_build": "2020-v7.2.22022.0" if execution_mode == "NATIVE_SURPAC" else None,
                      "execution_mode": execution_mode},
         "spatial_reference": spatial_reference,
         "atomic_units": atomic_units,
@@ -223,8 +240,18 @@ def write_manifest(root, output, **fields):
     manifest = make_manifest(root, **fields)
     path = project_file(root, output)
     path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_json(path, manifest)
-    return dict(artifact_fingerprint(root, output), manifest=manifest)
+    with interprocess_lock(path.with_suffix(path.suffix + ".lock")):
+        if path.exists():
+            try:
+                matches = json.loads(path.read_bytes()) == manifest
+            except (ValueError, OSError):
+                matches = False
+            if not matches:
+                raise OperationRejected("SURPAC_E409_MANIFEST_EXISTS", "Choose a new path for a different manifest.",
+                                        evidence_ref=output)
+        else:
+            atomic_write_json(path, manifest)
+        return dict(artifact_fingerprint(root, output), manifest=manifest)
 
 
 def read_manifest(root, path, expected_sha256):
@@ -241,11 +268,21 @@ def read_manifest(root, path, expected_sha256):
     return manifest
 
 
+def contract_error(error):
+    fields = {part for issue in error.errors(include_input=False) for part in issue["loc"]}
+    if "xy_unit" in fields:
+        return OperationRejected(SPATIAL_REFERENCE_REQUIRED, "Declare a sourced XY unit or explicit unknown.")
+    return OperationRejected("SURPAC_E422_GEO_ICD_CONTRACT", "The manifest or receipt failed geo-icd/v1 validation.")
+
+
 def validate_consumer_receipt(root, manifest_path, manifest_sha256, receipt, *,
-                              needs_reprojection=False, needs_measurement=False):
+                              needs_reprojection=False, needs_measurement=False, reopened_files=None):
     """Reject when manifest, import evidence or spatial reference cannot support the requested use."""
-    receipt = ImportReceipt.model_validate(receipt)
-    payload = receipt.model_dump(by_alias=True)
+    try:
+        receipt = ImportReceipt.model_validate(receipt)
+    except ValidationError as issue:
+        return dict(status="rejected", rejection_reasons=[contract_error(issue).code])
+    payload = receipt.model_dump(by_alias=True, exclude_unset=True)
     if receipt.status == "rejected":
         return payload
     try:
@@ -254,17 +291,28 @@ def validate_consumer_receipt(root, manifest_path, manifest_sha256, receipt, *,
             raise OperationRejected(SHA_MISMATCH, "The consumer receipt is bound to a different manifest.")
         reference = manifest.spatial_reference
         if ((needs_reprojection or needs_measurement) and reference.xy_unit == "unknown") or (
-            needs_reprojection and not (reference.horizontal_crs_epsg or reference.horizontal_crs_wkt2)
+            needs_reprojection and (not (reference.horizontal_crs_epsg or reference.horizontal_crs_wkt2)
+                                    or reference.local_grid_transform.status == "UNKNOWN")
         ):
-            raise OperationRejected("SURPAC_E422_SPATIAL_REFERENCE_REQUIRED",
+            raise OperationRejected(SPATIAL_REFERENCE_REQUIRED,
                                     "The requested import requires sourced coordinate units or CRS.")
-        if needs_reprojection and receipt.transform_applied == "IDENTITY":
-            raise OperationRejected("SURPAC_E422_TRANSFORM_REQUIRED", "Record the transform for this reprojection.")
+        evidence = receipt.transform_evidence
+        if needs_reprojection and (receipt.transform_applied == "IDENTITY" or evidence is None):
+            raise OperationRejected("SURPAC_E422_TRANSFORM_REQUIRED", "Provide SHA-bound evidence for the reprojection.")
+        if evidence is not None:
+            verify_artifact(root, evidence.path, evidence.sha256)
         required = {f"{unit.unit_id}/{item.role}" for unit in manifest.atomic_units for item in unit.files}
         if set(receipt.reopened_sha256) != required or not receipt.imported_counts:
             raise OperationRejected("SURPAC_E422_RECEIPT_INCOMPLETE", "Supply counts and a reopened SHA for every file role.")
+        if reopened_files is not None:
+            if not isinstance(reopened_files, dict) or set(reopened_files) != required:
+                raise OperationRejected("SURPAC_E422_RECEIPT_INCOMPLETE", "Supply every reopened file path for verification.")
+            for role, path in reopened_files.items():
+                verify_artifact(root, path, receipt.reopened_sha256[role])
     except OperationRejected as issue:
         return dict(payload, status="rejected", rejection_reasons=[issue.code])
+    except ValidationError as issue:
+        return dict(payload, status="rejected", rejection_reasons=[contract_error(issue).code])
     except (ValueError, TypeError):
         return dict(payload, status="rejected", rejection_reasons=["SURPAC_E422_GEO_ICD_CONTRACT"])
     return payload

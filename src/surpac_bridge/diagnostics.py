@@ -89,6 +89,7 @@ class AwaitingUserPrompt:
                 "type": "object",
                 "properties": {field: {"type": "string"} for field in self.required_fields},
                 "required": list(self.required_fields),
+                "additionalProperties": False,
             },
         }
 
