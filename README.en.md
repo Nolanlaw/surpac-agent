@@ -84,10 +84,10 @@ Open PowerShell inside the extracted folder, pick a **new target directory**, an
 .\Install.ps1 --target 'D:\SurpacAgent' --surpac-executable 'E:\Surpac\x64\bin\surpac2.exe'
 ```
 
-Verify installation qualification and strict SQLite WAL safety:
+Verify the installed bundle integrity, embedded runtime imports, `surpac2.exe` binding, and Access driver:
 
 ```powershell
-D:\SurpacAgent\runtime\python.exe -X utf8 D:\SurpacAgent\tools\surpac_doctor.py --iq --strict-wal --oq --json
+D:\SurpacAgent\runtime\python.exe -X utf8 D:\SurpacAgent\tools\product_install.py doctor --root 'D:\SurpacAgent' --json
 ```
 
 ### Step 3: Merge the Generated MCP Client Config

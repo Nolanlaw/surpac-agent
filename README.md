@@ -84,10 +84,10 @@ flowchart LR
 .\Install.ps1 --target 'D:\SurpacAgent' --surpac-executable 'E:\Surpac\x64\bin\surpac2.exe'
 ```
 
-安装完成后可立即运行环境与自检：
+安装完成后可立即运行离线安装包自检（验证 7,100+ 文件哈希、独立运行时导入、`surpac2.exe` 绑定与 Access 驱动）：
 
 ```powershell
-D:\SurpacAgent\runtime\python.exe -X utf8 D:\SurpacAgent\tools\surpac_doctor.py --iq --strict-wal --oq --json
+D:\SurpacAgent\runtime\python.exe -X utf8 D:\SurpacAgent\tools\product_install.py doctor --root 'D:\SurpacAgent' --json
 ```
 
 ### 第 3 步：合并 MCP 客户端配置
