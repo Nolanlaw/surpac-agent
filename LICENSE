@@ -1,0 +1,45 @@
+Proprietary License — All Rights Reserved (Internal and Authorized Evaluation Only)
+
+Copyright (c) 2026 Hongyu Wan. All Rights Reserved.
+
+1. Status and Reservation of Rights
+This repository ("Surpac Agent") is currently maintained as a private, non-public
+software project. No open-source license is granted by this file. Except as
+expressly authorized in writing by the copyright holder, all rights in and to the
+source code, documentation, specifications, schemas, benchmarks, and release
+bundles are strictly reserved.
+
+2. Permitted and Prohibited Uses
+Without prior written authorization from the copyright holder, you may not:
+  - copy, reproduce, publish, or publicly distribute this software or any portion
+    of it;
+  - modify, sublicense, sell, lease, or incorporate this software into any
+    commercial product, hosted service, or SaaS offering;
+  - remove or alter copyright, attribution, safety, or provenance notices.
+
+Authorized evaluators and internal users granted access to this private repository
+may install and run the software solely for internal evaluation, verification, and
+non-redistributed engineering workflows under the scope of their written access.
+
+3. Independent Integration and Third-Party Components
+GEOVIA Surpac is a commercial product and trademark of Dassault Systèmes. Surpac
+Agent is an independent integration and is neither affiliated with nor endorsed by
+Dassault Systèmes. This repository and its release bundles do not include Surpac,
+its license, official vendor manuals, or proprietary mine datasets.
+
+Third-party Python runtime components and dependencies bundled in offline
+distributions remain subject to their respective open-source licenses as documented
+in NOTICE.md and retained in each package's dist-info/licenses directory.
+
+4. Engineering Responsibility and Disclaimer of Warranty
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+Engineering outputs, geological models, resource estimates, survey adjustments, and
+draft blasting proposals produced with this software are technical aids only and DO
+NOT constitute statutory or professional approval. Final resource declarations,
+geotechnical sign-offs, and field blasting authorizations remain the sole
+responsibility of qualified, licensed professionals (e.g., Competent Persons / QPs
+and licensed blasting engineers) in accordance with applicable regulations and
+reporting codes (such as JORC and GB/T 17766).
