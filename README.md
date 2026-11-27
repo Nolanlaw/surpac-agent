@@ -64,7 +64,7 @@ Agent 优先调用原生接口；需要继续表单时读取实际字段并提�
 
 本机已验证 Codex 和 DSH 的真实桌面调用、线串摘要与重开、实体布尔运算、分层体积报告，以及原生剖面出图和新进程召回。可发现的命令、表单或 MCP 工具数量不等于已验证的专业任务数量；特定操作还取决于安装的 Surpac 模块和可用操作通道。真人新手与熟练用户对照尚未执行。
 
-源码测试和发布说明见 [开发与测试](docs/DEVELOPMENT.md) 与 [验证记录](docs/VALIDATION.md)。
+源码测试和发布说明见 [开发与测试](docs/DEVELOPMENT.md)、[验证记录](docs/VALIDATION.md)、[SOTA v1 发布说明](docs/SOTA_V1_RELEASE_NOTES.md)、[架构与安全白皮书](docs/ARCHITECTURE_AND_SECURITY_WHITEPAPER.md) 与 [实机与多模型验收报告](docs/LIVE_VERIFICATION_REPORT.md)。
 
 ## 许可与来源
 

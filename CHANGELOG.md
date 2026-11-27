@@ -1,3 +1,10 @@
+## SOTA v1 (Phases 0–6) — architecture hardening, verifiable mining engine & live qualification
+
+- **Phase 0–1 (Core Architecture & Commit Boundary)**: Hardened atomic commit boundary, handle-aware native locks, stateless 20-tool `AgentMCP(profile="core")` (`21,209 B`, `20/20 outputSchema`, stdio + loopback Streamable HTTP with strict Origin check), durable `OperationLedger` (`SURPAC_E409_IDEMPOTENCY_CONFLICT`), session digital twin, and 110-tool `legacy` backward compatibility.
+- **Phase 2 (Mining IR, Form Compiler & Sidecars)**: Added `surpac-mining-ir/v2.1` with capability tokens, 840-form three-tier static compiler, 10-entry `VendorErrataFirewall`, warm process pool, read-only SQL/LAS/COPC sidecars, and IDA Pro 9.1 reverse-engineered bit-exact `.mdl` (`v1.0`/`v3.0`/`v4.0`, `flags=1/2`, rotated) streaming reader (`MDL_BINARY_V1_V3_V4`, verified on 22/22 real `.mdl` files / 458,302 blocks and 56,373 live Surpac 2020 native CSV blocks with 0 mismatches).
+- **Phase 3 & 6 (Mining Golden Paths & Pure Drill Geometry)**: Delivered 20 versioned offline engineering contracts including cell declustering, signed-multiplier QKNA, multi-domain estimation, 4-curve swath validation, GSLIB dialect contracts, multi-metal NSR with null-density guard, closed-shell topology/genus, 3D WLS survey adjustment, signed blast package audit (`blast.audit_approved@1`), and pure geometric drillhole layout (`drill_pattern.design_geometry@1`) with fail-closed `SURPAC_E403_EXPLOSIVE_DESIGN_PROHIBITED`.
+- **Phase 4–6 (Formal Verification, Live Multi-Model Bench & GMP Qualification)**: Added 412k-state TLA+ commit-protocol verification, 6 metamorphic relations, 120-case `SurpacBench v1`, OpenTelemetry 6-phase tracing, `tools/surpac_doctor.py` (`--iq --strict-wal --oq --pq-bundle --surpac-diff`), SQLite `>= 3.51.3` release gate, Windows stdio SciPy pipe-deadlock preload fix, and 14/14 live stdio MCP verification across Codex, Gemini, and DeepSeek (`946/946` tests pass). See [docs/LIVE_VERIFICATION_REPORT.md](docs/LIVE_VERIFICATION_REPORT.md).
+
 ## 0.5.0 candidate.7 — native workflow completion
 
 ## 0.5.0-candidate.7-r1
