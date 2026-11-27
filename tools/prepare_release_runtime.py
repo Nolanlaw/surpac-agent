@@ -5,6 +5,7 @@ Surpac files, licences, local bindings or optional winapp payload are copied.
 """
 import argparse
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -18,6 +19,10 @@ VERSION = "3.13.17"
 URL = f"https://www.python.org/ftp/python/{VERSION}/python-{VERSION}-embed-amd64.zip"
 SHA256 = "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
 MINIMUM_RELEASE_SQLITE = (3, 51, 3)
+SQLITE_DLL_VERSION = "3.54.1"
+SQLITE_DLL_URL = "https://www.sqlite.org/2026/sqlite-dll-win-x64-3540100.zip"
+SQLITE_DLL_SHA256 = "f436f53ad8f965af43f3817b42c99c0689e6787f6b7ace208fe38dab7ffc4971"
+SQLITE_DLL_SHA3_256 = "c2d09c8babb9399277055c057c97a53f1ffd7c5f11d0c1f2118ffdfa39f2daa4"
 
 
 def verify_runtime_sqlite_version(version_info):
@@ -30,6 +35,43 @@ def verify_runtime_sqlite_version(version_info):
         minimum = ".".join(map(str, MINIMUM_RELEASE_SQLITE))
         raise RuntimeError(f"Embedded SQLite {version} fails the WAL-reset release gate. Use SQLite {minimum}+.")
     return version
+
+
+def checked_zip_members(archive):
+    members = archive.infolist()
+    for member in members:
+        # ZipInfo.filename can normalize backslashes on Windows.
+        name = member.orig_filename
+        path = PurePosixPath(name)
+        if path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name or "\x00" in name:
+            raise ValueError(f"Unexpected archive path: {name!r}")
+    return members
+
+
+def upgrade_sqlite_dll(downloads, target):
+    archive = downloads / SQLITE_DLL_URL.rsplit("/", 1)[-1]
+    cached = archive.exists()
+    size_limit = 10 * 1024 * 1024
+    source = archive.open("rb") if cached else urllib.request.urlopen(SQLITE_DLL_URL, timeout=60)
+    with source:
+        raw = source.read(size_limit + 1)
+    label = "Cached SQLite DLL archive" if cached else "SQLite DLL archive"
+    if len(raw) > size_limit:
+        raise ValueError(f"{label} exceeds 10 MiB")
+    if hashlib.sha256(raw).hexdigest() != SQLITE_DLL_SHA256:
+        raise ValueError(f"{label} SHA-256 mismatch")
+    if hashlib.sha3_256(raw).hexdigest() != SQLITE_DLL_SHA3_256:
+        raise ValueError(f"{label} SHA3-256 mismatch")
+
+    with zipfile.ZipFile(BytesIO(raw)) as package:
+        libraries = [member for member in checked_zip_members(package)
+                     if not member.is_dir() and PurePosixPath(member.filename).name.casefold() == "sqlite3.dll"]
+        if len(libraries) != 1:
+            raise ValueError("SQLite DLL archive must contain exactly one sqlite3.dll")
+        dll = package.read(libraries[0])
+    if not cached:
+        archive.write_bytes(raw)
+    target.write_bytes(dll)
 
 
 def prepare(output):
@@ -52,11 +94,11 @@ def prepare(output):
     if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
         raise ValueError("Cached embedded runtime changed")
     with zipfile.ZipFile(archive) as source:
-        for name in source.namelist():
-            path = PurePosixPath(name)
-            if path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name:
-                raise ValueError("Unexpected archive path")
-        source.extractall(output)
+        source.extractall(output, checked_zip_members(source))
+    sqlite_dll = output / "sqlite3.dll"
+    sqlite_upgraded = sqlite_dll.is_file()
+    if sqlite_upgraded:
+        upgrade_sqlite_dll(downloads, sqlite_dll)
     site = output / "Lib/site-packages"
     site.mkdir(parents=True)
     command = [sys.executable, "-m", "pip", "--isolated", "install", "--only-binary=:all:",
@@ -91,6 +133,9 @@ def prepare(output):
         probe=probe_summary, sqlite_version=version, sqlite_wal_safe=True,
         global_install=False, surpac_bundled=False,
         optional_winapp_bundled=False, native_execution_verified=False)
+    if sqlite_upgraded:
+        report.update(sqlite_dll_version=SQLITE_DLL_VERSION, sqlite_dll_url=SQLITE_DLL_URL,
+                      sqlite_dll_sha256=SQLITE_DLL_SHA256, sqlite_dll_sha3_256=SQLITE_DLL_SHA3_256)
     (output.parent / "runtime-build.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     return report
 

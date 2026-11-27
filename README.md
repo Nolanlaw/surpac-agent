@@ -2,7 +2,9 @@
 
 把 Surpac 2020 接入支持本地 MCP 的 Agent。在聊天里描述工作目标，Agent 可以查本机手册、操作 Surpac 工作副本，并交付原生文件和检查结果。
 
-[下载 Windows 安装包](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.5.0-candidate.7-r1) · [安装与使用](USER_GUIDE.md) · [通用原生操作](docs/NATIVE_OPERATIONS.md) · [English](README.en.md)
+[下载最新 SOTA v2 离线包 (`v0.6.0-sota.1`)](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.6.0-sota.1) · [安装与使用](USER_GUIDE.md) · [实机验收报告](docs/LIVE_VERIFICATION_REPORT.md) · [人类 CP 双盲 PQ 指南](docs/HUMAN_PQ_EXECUTION_GUIDE.md) · [Surpac 2024 迁移清单](docs/SURPAC_2024_MIGRATION_RUNBOOK.md) · [English](README.en.md)
+
+> **SOTA v2 (`0.6.0-sota.1`) 亮点**：默认提供 20 工具 `core` 精简目录（`21,209 B`，支持 `--profile legacy` 110 工具兼容），内置官方 Python `3.13.17` + SQLite `3.54.1` WAL 安全运行时与 52 项哈希锁定依赖；新增 DeepSeek 编制的爆破工程未审批草案算子（`blast.draft_proposal@1`）、三维地质剖面放样与破损网格修复（`solid.loft_sections@1` / `solid.repair_mesh@1`）、122 项真实 Surpac 2020 表单自动晋升、双人独立 Ed25519 PQ 验签器（`tools/verify_pq_submission.py`），以及 IDA 逆向直读 `.mdl` 块模型引擎（`MDL_BINARY_V1_V3_V4`）。详见 [CHANGELOG.md](CHANGELOG.md) 与 [LIVE_VERIFICATION_REPORT.md](docs/LIVE_VERIFICATION_REPORT.md)。
 
 当前源码候选为 0.5.0-candidate.7。已打通通用 SCL、三维点选/拖动、建模估值、动态网格、钻环、专业出图和测量成果。本版又补齐原生采场优化、推帮与Whittle往返、资源审查属性、爆堆位移/监测叠加，以及保留分组身份和法向的网格交换。具体调用做法见[原生工作流程](docs/NATIVE_WORKFLOWS.md)。支持范围、真实运行与保存核验见[验证记录](docs/VALIDATION.md)。
 

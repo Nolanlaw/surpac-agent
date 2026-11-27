@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-candidate7-distribution-r1
+  group: windows-sota-v060-distribution
   cancel-in-progress: false
 
 jobs:
@@ -30,8 +30,8 @@ jobs:
           python -X utf8 tools/build_product_bundle.py
           --source-root . --source-manifest release_manifest.json
           --runtime-dir build/runtime --output-dir build/bundle
-          --version 0.5.0-candidate.7
-          --zip-path build/SurpacAgent-0.5.0-candidate.7-r1-native-Windows-x64.zip
+          --version 0.6.0-sota.1
+          --zip-path build/SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip
       - name: Verify fresh installation without inventing a Surpac host
         shell: pwsh
         run: |
@@ -45,7 +45,7 @@ jobs:
           assert result['interpreter']['imports'] == 'PASS', result
           assert result['manifest']['verified_files'] == result['manifest']['file_count'], result
           assert result['surpac']['status'] == 'MISSING', result
-          archive = pathlib.Path('build/SurpacAgent-0.5.0-candidate.7-r1-native-Windows-x64.zip')
+          archive = pathlib.Path('build/SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip')
           with zipfile.ZipFile(archive) as packed:
               assert packed.testzip() is None
               manifest = json.loads(packed.read('bundle_manifest.json'))
@@ -59,33 +59,107 @@ jobs:
         shell: pwsh
         run: |
           @'
-          import asyncio, json
+          import asyncio
+          import json
+          from math import isclose
           from pathlib import Path
+          import sys
+          from zipfile import ZipFile
+
           from mcp import ClientSession, StdioServerParameters
           from mcp.client.stdio import stdio_client
+
+          async def call(client, name, arguments):
+              reply = await client.call_tool(name, arguments)
+              assert not reply.isError, (name, reply.content)
+              return reply.structuredContent or json.loads(reply.content[0].text)
+
+          async def verify_core(client, catalog):
+              assert len(catalog.tools) == 20, len(catalog.tools)
+              tools = catalog.model_dump(mode='json', by_alias=True, exclude_none=True)['tools']
+              catalog_bytes = len(json.dumps(tools, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+              assert catalog_bytes <= 22000, catalog_bytes
+              expected_operations = {
+                  'blast': {'blast.draft_proposal@1', 'blast.audit_approved@1'},
+                  'solid': {'solid.inspect_topology@1', 'solid.loft_sections@1', 'solid.repair_mesh@1'},
+              }
+              discovery = {}
+              for group, expected in expected_operations.items():
+                  found = await call(client, 'surpac_discover', {'group': group})
+                  discovered = [row['op_id'] for row in found['operations']]
+                  assert expected.issubset(discovered), (group, discovered)
+                  discovery[group] = discovered
+
+              qkna = await call(client, 'surpac_operation_run', {
+                  'op_id': 'geostat.qkna@1',
+                  'idempotency_key': 'distribution-stdio-qkna',
+                  'arguments': {
+                      'samples': [
+                          {'sample_id': 's1', 'hole_id': 'h1', 'xyz': [-1, 0, 0], 'grade': 2.0},
+                          {'sample_id': 's2', 'hole_id': 'h2', 'xyz': [1, 0, 0], 'grade': 6.0},
+                      ],
+                      'block': {'center': [0, 0, 0], 'size_m': [1, 1, 1], 'discretization': [1, 1, 1]},
+                      'variogram': {'model': 'spherical', 'nugget': 0.2, 'partial_sill': 0.8, 'ranges_m': [10, 10, 10]},
+                      'neighborhoods': [
+                          {'candidate_id': 'c1', 'radius': 5, 'min_samples': 2, 'max_samples': 2, 'max_per_hole': 1},
+                      ],
+                  },
+              })
+              assert qkna['ok'] is True, qkna
+              result = qkna['result']
+              candidate, = result['candidates']
+              assert result['ranking'] == ['c1'] and candidate['status'] == 'ESTIMATED', result
+              assert isclose(candidate['estimate'], 4.0), candidate
+              return dict(tools=len(tools), catalog_bytes=catalog_bytes, discovery=discovery,
+                          qkna=dict(op_id='geostat.qkna@1', status=candidate['status'],
+                                    estimate=candidate['estimate']))
+
+          async def verify_profile(root, *, legacy=False):
+              args = ['-X', 'utf8', '-B', str(root / 'tools/agent_mcp.py')]
+              if legacy:
+                  args.extend(['--profile', 'legacy'])
+              parameters = StdioServerParameters(command=sys.executable, args=args, cwd=str(root))
+              async with asyncio.timeout(60), stdio_client(parameters) as (read, write), ClientSession(read, write) as client:
+                  await client.initialize()
+                  catalog = await client.list_tools()
+                  assert catalog.nextCursor is None, catalog.nextCursor
+                  if not legacy:
+                      return await verify_core(client, catalog)
+                  assert len(catalog.tools) == 110, len(catalog.tools)
+                  caps = await call(client, 'surpac_get_capabilities', {})
+                  assert caps['product'] == 'Surpac Agent', caps
+                  assert caps['surpac_present'] is False, caps
+                  return dict(tools=len(catalog.tools), product=caps['product'],
+                              product_build=caps['build'], surpac_present=caps['surpac_present'])
+
           async def main():
-              root = Path('build/verify-install').resolve()
-              parameters = StdioServerParameters(command=str(root/'runtime/python.exe'), args=['-X','utf8','-B',str(root/'tools/mcp_server.py')], cwd=str(root))
-              async with stdio_client(parameters) as (read, write):
-                  async with ClientSession(read, write) as client:
-                      await client.initialize()
-                      catalog = await client.list_tools()
-                      assert len(catalog.tools) == 110, len(catalog.tools)
-                      reply = await client.call_tool('surpac_get_capabilities', {})
-                      assert not reply.isError
-                      caps = reply.structuredContent or json.loads(reply.content[0].text)
-                      assert caps['build'] == '0.5.0-candidate.7'
-                      assert caps['surpac_present'] is False
-                      Path('build/MCP_VERIFICATION.json').write_text(json.dumps(dict(build=caps['build'], tools=len(catalog.tools), native_execution_verified=False), indent=2), encoding='utf8')
+              build = Path('build').resolve()
+              runtime = json.loads((build / 'runtime-build.json').read_text(encoding='utf-8'))
+              assert runtime['sqlite_wal_safe'] is True, runtime
+              sqlite_version = runtime['sqlite_version']
+              assert tuple(int(x) for x in sqlite_version.split('.')) >= (3, 51, 3), sqlite_version
+              archive = build / 'SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip'
+              with ZipFile(archive) as packed:
+                  manifest = json.loads(packed.read('bundle_manifest.json'))
+              assert manifest['version'] == '0.6.0-sota.1', manifest['version']
+
+              root = build / 'verify-install'
+              core = await verify_profile(root)
+              legacy = await verify_profile(root, legacy=True)
+              report = dict(bundle_version=manifest['version'], sqlite_version=sqlite_version,
+                            sqlite_wal_safe=runtime['sqlite_wal_safe'], core=core, legacy=legacy,
+                            native_execution_verified=False)
+              (build / 'MCP_VERIFICATION.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+
           asyncio.run(main())
           '@ | .\build\verify-install\runtime\python.exe -X utf8 -B -
       - uses: actions/upload-artifact@v4
         with:
-          name: candidate7-windows-native-r1
+          name: sota-v060-windows-native
           if-no-files-found: error
           retention-days: 30
           path: |
-            build/SurpacAgent-0.5.0-candidate.7-r1-native-Windows-x64.zip
+            build/SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip
             build/SHA256SUMS
             build/PACKAGING_VERIFICATION.json
             build/MCP_VERIFICATION.json
@@ -99,21 +173,33 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: candidate7-windows-native-r1
+          name: sota-v060-windows-native
           path: release-assets
-      - name: Publish this private prerelease once
+      - name: Publish or update this private prerelease
+        shell: bash
         working-directory: release-assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.sha }}
         run: |
-          sha256sum --check SHA256SUMS
-          cat > RELEASE_NOTES.md <<'NOTES'
-          Windows x64 native-interface engineering build for Surpac2020. Packaging revision1 preserves the exact bytes of SHA-bound exchange samples during Windows Git checkout. The plugin build remains0.5.0-candidate.7; no native implementation or host configuration changed.
+          tag=v0.6.0-sota.1
+          assets=(SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip SHA256SUMS PACKAGING_VERIFICATION.json MCP_VERIFICATION.json runtime-build.json)
+          sha256sum --check --strict SHA256SUMS
+          for asset in "${assets[@]}"; do
+            test -f "$asset"
+          done
 
-          Download the native Windows ZIP and follow USER_GUIDE.md inside. It contains the private Python runtime and all 49 hash-pinned dependencies; no global Python installation is needed. Surpac, its licence, official manuals and mine data are not included. The optional physical-GUI provider is omitted; ordinary native SCL, Java and WPF semantic tools are included.
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null; then
+            gh release upload "$tag" "${assets[@]}" --repo "$GH_REPO" --clobber
+          else
+            cat > RELEASE_NOTES.md <<'NOTES'
+          Surpac Agent 0.6.0-sota.1 is a Windows x64 offline prerelease. The package includes private Python 3.13.17, SQLite 3.54.1 with the WAL-reset fix, and 52 hash-locked dependencies.
 
-          The maintainer verified the application with real Surpac2020, an independent Gemini-composed generic SCL/native pushback task, and the original DSH desktop chat2m pushback task, including native save/reopen. This CI run additionally checks clean installation, runtime imports, archive hashes and the actual installed 110-tool MCP catalog. It does not run Surpac or certify all native modules. See CURRENT_ACCEPTANCE.json and docs/VALIDATION.md for the exact results and remaining prerequisites.
+          Download the Windows ZIP and follow USER_GUIDE.md. The installed MCP entry point starts with the 20-tool core profile and accepts --profile legacy to expose the 110-tool legacy catalog.
+
+          CI verifies clean installation on a Windows runner without Surpac, archive hashes, runtime imports, both MCP catalogs, and an offline QKNA calculation over Windows stdio. See the attached verification records for the observed results.
           NOTES
-          gh release create v0.5.0-candidate.7-r1 SurpacAgent-0.5.0-candidate.7-r1-native-Windows-x64.zip SHA256SUMS PACKAGING_VERIFICATION.json MCP_VERIFICATION.json runtime-build.json --repo "$GH_REPO" --target "$SOURCE_SHA" --prerelease --title 'Surpac Agent 0.5.0 candidate.7 — packaging revision1' --notes-file RELEASE_NOTES.md
+            gh release create "$tag" "${assets[@]}" --repo "$GH_REPO" --target "$SOURCE_SHA" \
+              --prerelease --title 'Surpac Agent 0.6.0-sota.1' --notes-file RELEASE_NOTES.md
+          fi

@@ -94,3 +94,41 @@ Tasks: 4 Protocol (`LM-01..LM-04`, including real `OperationLedger` `SURPAC_E409
 - **Host scan result**: Full local drive scan (`C:\`, `D:\`, `E:\`, `F:\`) confirmed **only GEOVIA Surpac 2020 (`v7.2.22022.0`) at `E:\Surpac`** is installed on this host (`host_surpac_2024_installed = false`).
 - **Real Surpac 2020 `--surpac-diff`**: Exit code `0`, `CERTIFIED_BASELINE`, `840/840` forms matched.
 - **Simulated Surpac 2024 migration drill**: Exit code `3`, `COMPATIBILITY_DIFF_REQUIRED`, detecting added/modified/removed forms and enumerating all 6 mandatory requalification gates (`RCTL_SESSION_HANDSHAKE_AND_LOOPBACK`, `NATIVE_SAVE_REOPEN_AND_RECEIPTS`, `VERSION_BOUND_VENDOR_ERRATA`, `FORM_COMPILER_TIERS_AND_COMMAND_ASSOCIATIONS`, `SYSDEFAULTS_COMMAND_CATALOG_AND_PARAMETER_BINDINGS`, `MDL_HEADER_PROBE_AND_NATIVE_CSV_READBACK`). Physical Surpac 2024 execution remains **unverified** until installed on a host with a valid Surpac 2024 licence.
+
+---
+
+## 6. SOTA v2 (`0.6.0-sota.1`) Upgrades, Real-Mine Autonomous Stress Test & Offline Distribution
+
+### 6.1 New Engineering & Governance Capabilities (Zero Core/Legacy Catalog Bloat)
+
+- **`blast.draft_proposal@1` (`src/surpac_bridge/blast_engineering.py`, DeepSeek-authored)**: Commercial bench blasting draft proposal generator under existing `group="blast"` (`approval_status = "DRAFT_AWAITING_LICENSED_ENGINEER_SIGNOFF"`, `approved_for_field_use = false`, `requires_licensed_blaster_signature = true`), covering powder factor, 5 integer-ms tie-in firing patterns, exact USBM RI-8507 8 ms closed-window $W_{\max}$ sweep-line, SI-metric USBM PPV compliance, Cunningham Kuz-Ram fragmentation, wet-hole/flyrock/stiffness checks, and a fail-closed handoff template verified against `blast.audit_approved@1` (unsigned rejected; Ed25519 licensed blaster signed accepted). `drill_pattern.design_geometry@1` retains its strict non-explosive `SURPAC_E403_EXPLOSIVE_DESIGN_PROHIBITED` contract.
+- **`solid.loft_sections@1` & `solid.repair_mesh@1` (`src/surpac_bridge/solid_lofting.py`)**: Ordered 3D geological section lofting (PCA plane fit, equal-arc-length resampling, anti-twist cyclic correspondence, convex/concave ear-clipping end caps, outward volume orientation) and broken-mesh repair (vertex welding, bad-face pruning, BFS winding unification, boundary-loop hole capping) with automatic `inspect_solid_topology()` certification. Verified on real `E:\Surpac\demo_data\surpac_demo\ore1.str` (13 sections -> `624` vertices, `1,244` triangles, closed 2-manifold shell `Euler = 2, genus = 0, shell_volume = 2,567,290.54 m³`, honestly reporting 5 end-cap/side self-intersecting faces rather than fabricating a valid solid).
+- **Verified Surpac 2020 Form Auto-Promotion (`src/surpac_bridge/form_compiler.py`, `tools/phase2_mcp.py`)**: Pins unique command associations from `E:\Surpac\share\etc\sysdefaults.ssi` SHA-256 + `VendorErrataFirewall` exclusion, automatically promoting **122 / 122** eligible real Surpac 2020 forms to `FormTier.UNATTENDED_SUBMITTABLE` over live `forms.compile@1`.
+- **Turnkey Human PQ Cryptographic Verifier & Runbooks**: `tools/verify_pq_submission.py` (enforces `SHA256SUMS`, `PQ-01..PQ-05` pass flags, distinct `competent_person` + `independent_reviewer` licenses & raw Ed25519 public keys, timezone-aware timestamps), `docs/HUMAN_PQ_EXECUTION_GUIDE.md`, and `docs/SURPAC_2024_MIGRATION_RUNBOOK.md`.
+- **Catalog Invariants Preserved**: `AgentMCP(profile="core")` remains **20 tools / `21,209 B <= 22,000 B` / `20/20 outputSchema`**; `AgentMCP(profile="legacy")` remains **110 tools** with exact conserved dual SHA-256 (`dda1387f...`, `410b1b2e...`).
+
+### 6.2 10-Stage Real-Mine Open-Ended Autonomous Long-Horizon Stress Test (`E:\Surpac\demo_data\surpac_demo`)
+
+Executed over live stdio `AgentMCP(profile="core")` against real mine files (`block_model.mdl` 50,443 blocks, `ore1.str` 13 cross-sections, `collar.csv`/`sample.csv` 4,813 assays, and real `E:\Surpac` form `Forms/00006.tcl`):
+- **Round 1 UX discovery**: An unscripted 122-call run revealed that `mining.ir.run@2` and `block.filter_scan@1` descriptions omitted the exact call-step syntax (`{"call": ..., "args": {"target": {"capability": alias}, "where": {"field": ..., "op": ..., "value": ...}}, "as": ...}`). Adding 2 self-documenting description lines in `tools/phase2_mcp.py` (0 bytes added to core/legacy catalogs) eliminated Mining IR guessing loops.
+- **Round 2 verified score**: **10 / 10 stages PASS** (`60` live stdio MCP calls total: `54` autonomous OpenAI Codex `gpt-6.2-sol` calls across Stages 1–6 & 8–10 + `6` live stdio Stage 7 DeepSeek blasting calls), matching deterministic Python oracles with zero drift:
+  - `Stage 1 (Native .mdl Mining IR scan)`: `50,443` total blocks, `9,053` positive Au blocks.
+  - `Stage 2 (3D Lofting & Mesh Repair)`: Real 13-section `ore1.str` (`2,567,290.54 m³`, honest 5 self-intersecting faces) + damaged prism repaired to exact `6,000.0 m³` (`valid = true`).
+  - `Stage 3 (Real Gold Geostatistics)`: Cell declustering (`0.348215`) + live Windows stdio `geostat.qkna@1` (`KE = 0.937795`, `slope = 0.965257`, zero deadlock).
+  - `Stage 4 (Missing-Density NSR Guard + JORC/GB/T 17766 Bundle)`: All **9 real missing-SG gold blocks** kept `tonnes = null`, measured `4,070.0 t`, `UNAPPROVED_TECHNICAL_EVIDENCE_BUNDLE`.
+  - `Stage 5 (Open-Pit Waste Dump)`: `3` lifts, `70,529.73 m³`.
+  - `Stage 6 (Bench Drill Geometry + Explosive Guard)`: `35` holes, `455.0 m`; `charge_kg=50` rejected with `SURPAC_E403_EXPLOSIVE_DESIGN_PROHIBITED`.
+  - `Stage 7 (DeepSeek Blasting Draft + Wet-Hole + Unsigned Refusal)`: `DRAFT_AWAITING_LICENSED_ENGINEER_SIGNOFF`, `W_max = 663.93 kg`, `PPV = 36.87 mm/s`, `X50 = 16.79 cm`, wet-hole non-water-resistant product flagged `CRITICAL`, unsigned package rejected by `blast.audit_approved@1` (`evidence_complete = false`).
+  - `Stage 8 (3D Survey WLS)`: `P1 = [50.0, 40.0, 95.0]`, `geometric_writeback_ready = true`.
+  - `Stage 9 (Batch Atlas)`: `3` bench sheets planned.
+  - `Stage 10 (Promoted Surpac 2020 Form)`: `Forms/00006.tcl` -> `frm00006 = UNATTENDED_SUBMITTABLE`.
+
+### 6.3 Local Offline Windows `v0.6.0-sota.1` Distribution Dry-Run (SQLite 3.54.1 Upgrade)
+
+- **Real defect caught & fixed**: Official `python-3.13.17-embed-amd64.zip` ships `sqlite3.dll 3.50.4`, which fails the `>= 3.51.3` WAL-reset gate. `tools/prepare_release_runtime.py` now dual-hash verifies (`SHA-256` + `SHA3-256`) official `https://www.sqlite.org/2026/sqlite-dll-win-x64-3540100.zip` (**SQLite 3.54.1**) and replaces `sqlite3.dll` prior to hash-locked wheel installation.
+- **Verified local build & install**:
+  - `prepare_release_runtime.py` -> `PRIVATE_RUNTIME_IMPORTS_VERIFIED`, Python `3.13.17`, SQLite **`3.54.1`** (`sqlite_wal_safe = true`), **52 hash-locked packages** (including `cryptography` and `opentelemetry-sdk`).
+  - `build_product_bundle.py --version 0.6.0-sota.1` -> `SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip` (`100.07 MB`, `7,111` packaged files).
+  - `product_install.install` + `doctor` -> `7,117 / 7,117` files verified, ZIP integrity `PASS`.
+  - Bundled embedded `runtime/python.exe` live stdio verification -> `core` (**20 tools**, `blast.draft_proposal@1`, `solid.loft_sections@1`, `solid.repair_mesh@1`, `geostat.qkna@1` = `4.0`) + `legacy` (**110 tools**) both `PASS`.
+- **Remaining external boundaries (honestly unverified on this host)**: External human Competent Person + Independent Reviewer Ed25519 PQ sign-off (`tools/verify_pq_submission.py`) and physical execution on a licensed GEOVIA Surpac 2024 installation (`docs/SURPAC_2024_MIGRATION_RUNBOOK.md`).

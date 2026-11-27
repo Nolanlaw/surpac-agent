@@ -56,7 +56,7 @@ def phase2_operations():
                   'allowed_ops': {'type': 'array', 'minItems': 1, 'maxItems': 3, 'uniqueItems': True,
                                   'items': _selection(mining_ir.QUERY, mining_ir.SET_DESC, mining_ir.MIDPOINT, mining_ir.BLOCK_SCAN)}},
                  (*_STAGED, 'scope', 'allowed_ops')), ('Issue an expiring in-memory token.',)),
-        (RUN, 'Run or dry-plan a surpac-mining-ir/v2.1 document. See the versioned IR call entries for supported effects.',
+        (RUN, 'Run or dry-plan a surpac-mining-ir/v2.1 document. Issue tokens via mining.capability.issue@1, pass capabilities:{alias:token}, and write call steps as {"call":op_id,"args":{"target":{"capability":alias},...},"as":"var"}.',
          _schema({'ir': _schema({'schema': {'const': mining_ir.SCHEMA}, 'steps': {'type': 'array', 'items': _OBJECT},
                                  'budgets': _schema({key: {'type': 'integer' if key in ('max_native_calls', 'max_return_bytes')
                                                           else 'number', 'minimum': minimum, 'maximum': maximum}
@@ -89,7 +89,13 @@ def phase2_operations():
                       else {'type': 'string' if kind == 'description' else 'integer'} for key, kind in fields.items()}
         if op_id == mining_ir.BLOCK_SCAN:
             properties.update(bounds={'type': 'array'}, where=_OBJECT)
-        yield OperationSpec(op_id, op_id.split('.')[0], f'Mining IR call. Produces {output}. Use {RUN} or surpac_ir_run.',
+            ir_desc = (f'Mining IR call (run via {RUN} or surpac_ir_run). '
+                       'Step: {"call":"block.filter_scan@1","args":{"target":{"capability":alias},'
+                       '"where":{"field":"gold","op":"gt","value":0}},"as":"out"} (where.op: eq|ne|lt|le|gt|ge). '
+                       f'Produces {output}.')
+        else:
+            ir_desc = f'Mining IR call. Produces {output}. Use {RUN} or surpac_ir_run with step {{"call":"{op_id}","args":{{...}},"as":"var"}}.'
+        yield OperationSpec(op_id, op_id.split('.')[0], ir_desc,
                             _schema(properties, fields), (effect,), ('Requires a typed IR call and a current capability.',),
                             _PHASE2, EnvelopeLevel.L2_COMPILED_IR, wrapped_params=False)
 
