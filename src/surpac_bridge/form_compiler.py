@@ -43,6 +43,8 @@ _TOKEN = re.compile(rf'\s*({_GET_VALUE.pattern}|\$(?:{_IDENT}|\{{{_IDENT}\}})|"[
                     rf'\{{[^{{}}\[\]$;]*\}}|&&|\|\||==|!=|<=|>=|[!<>()]|{_NUMBER}|{_IDENT})')
 _CALLBACK = re.compile(r'-(action|validation|command|callback)\b\s*(.*)', re.S)
 _SENSITIVE = re.compile(r'password|passwd|credentials?|oauth|secret|access_?token|licen[cs]e', re.I)
+_BLAST_DESIGN = re.compile(r'\b(?:EXPLOSIVES?|DETONAT\w*|'
+                           r'(?:BLAST(?:ING)?|CHARG(?:E|ING)|FIRING)\s+(?:DESIGN|PARAMETERS?|TIMING|SEQUENCE))\b')
 _STATE_CALLBACK = re.compile(r'\b(open|file|exec|source|puts|socket|SclFunction|GuidoExecServer)\b', re.I)
 _SCRIPT_INCLUDE = re.compile(r'(GuidoScript|include|source)\s+(.+)\s*', re.S)
 _LOCAL_INCLUDE = re.compile(r'(?:forms/|\$(?:tclPath|tcl_path)/)?([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.tcl)', re.I)
@@ -190,6 +192,12 @@ def _references(ast):
     if 'field' in ast:
         return {ast['field']}
     return set().union(*(_references(ast.get(key)) for key in ('value', 'left', 'right'))) if 'op' in ast else set()
+
+
+def _unattended_eligible(form, issues):
+    return (not issues and form['dependencies_resolvable'] and not form['runtime_declaration']
+            and not form['sensitive_fields_excluded'] and not form['unsupported']
+            and all(cb['file_effect'] == 'NONE' for cb in form['callback_summaries']))
 
 
 class FormCompiler:
@@ -412,9 +420,7 @@ class FormCompiler:
             commands = sorted({proof.command for proof in proofs})
             form['command_associations'] = [dict(command=proof.command, evidence_ref=proof.evidence_ref) for proof in proofs]
             validated = bool(form['fields'] or form['tables']) or bool(form.get('complete'))
-            unattended = (validated and len(commands) == 1 and form['dependencies_resolvable'] and not issues
-                          and not form['runtime_declaration'] and not form['sensitive_fields_excluded']
-                          and not form['unsupported'] and all(cb['file_effect'] == 'NONE' for cb in form['callback_summaries']))
+            unattended = validated and len(commands) == 1 and _unattended_eligible(form, issues)
             form['tier'] = (FormTier.UNATTENDED_SUBMITTABLE if unattended else
                             FormTier.VALIDATABLE if validated else FormTier.DISCOVERABLE)
         tiers = tuple(FormTier)
@@ -422,6 +428,44 @@ class FormCompiler:
                     tier=min((form['tier'] for form in forms), key=tiers.index, default=FormTier.DISCOVERABLE),
                     dependencies=[dict(source_file='Forms/' + file, sha256=sha) for file, sha in manifest],
                     forms=forms, issues=issues)
+
+
+def discover_verified_form_associations(surpac_share_dir, forms_dir, *, firewall=None) -> tuple[FormAssociation, ...]:
+    """Pin eligible declarations to the exact installed defaults catalogue and composite."""
+    from .native_functions import blocked_function, metadata_text, parse_catalogue
+    from .vendor_errata import default_firewall
+
+    raw = (Path(surpac_share_dir) / 'etc/sysdefaults.ssi').read_bytes()
+    catalogue = parse_catalogue(metadata_text(raw))
+    evidence_ref = f'sysdefaults.ssi@sha256:{hashlib.sha256(raw).hexdigest()[:16]}'
+    if firewall is None:
+        firewall = default_firewall()
+    compiler = FormCompiler(forms_dir)
+    commands_by_form = {}
+    for command, forms in catalogue.items():
+        for form_id in forms:
+            commands_by_form.setdefault(form_id, set()).add(command)
+
+    associations = []
+    for form_id, commands in sorted(commands_by_form.items()):
+        if len(commands) != 1:
+            continue
+        command = next(iter(commands))
+        if (blocked_function(command) or _BLAST_DESIGN.search(command)
+                or firewall.match('native.function_open@1', {'function_name': command})):
+            continue
+        # parse_catalogue yields the frmNNN registry context for NNN.tcl.
+        document_id = f'Forms/{form_id[3:]}.tcl'
+        try:
+            document = compiler.compile(document_id)
+        except (OSError, ValueError):
+            continue
+        matches = [form for form in document['forms'] if form['form_id'] == form_id]
+        if (len(matches) == 1 and matches[0]['tier'] is FormTier.VALIDATABLE
+                and _unattended_eligible(matches[0], document['issues'])):
+            associations.append(FormAssociation(document_id, form_id, command, document['composite_sha256'],
+                                                evidence_ref))
+    return tuple(associations)
 
 
 def validate_form(form, values):

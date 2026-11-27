@@ -72,7 +72,7 @@ def prepare(output):
         "Lib/site-packages/win32/lib\nLib/site-packages/Pythonwin\n"
         "Lib/site-packages/pywin32_system32\n../src\n../tools\n..\n", encoding="utf8")
     probe = subprocess.run([str(output / "python.exe"), "-X", "utf8", "-B", "-c",
-        "import json,sqlite3,sys,mcp,numpy,scipy,openpyxl,pykrige,shapely,win32api; "
+        "import json,sqlite3,sys,mcp,numpy,scipy,openpyxl,pykrige,shapely,win32api,cryptography,opentelemetry.sdk.trace; "
         "from shapely import geos_version_string; "
         "print(json.dumps(dict(python=sys.version, shapely=shapely.__version__, geos=geos_version_string, "
         "sqlite_version_info=sqlite3.sqlite_version_info)))"],

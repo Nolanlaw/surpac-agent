@@ -124,8 +124,18 @@ _STOPE_BLOCK = {
 }
 _STOPE = _object(dict(stope_id=_TEXT, target_block_ids=_array(_TEXT, 1), **_MESH))
 _SOURCE_RECORD = dict(source_ref=_TEXT, source_sha256=_SHA)
+_BLAST_HOLE = {
+    "type": "object",
+    "properties": dict(hole_id=_TEXT, row_index=_INDEX, col_index=_INDEX, collar_xyz=_XYZ, toe_xyz=_XYZ,
+                       geometric_length_m=_POSITIVE),
+    "required": ["hole_id", "row_index", "col_index", "collar_xyz", "toe_xyz", "geometric_length_m"],
+}
+_VIBRATION_SITE = _object(dict(site_id=_TEXT, distance_m=_POSITIVE, usbm_k=_POSITIVE,
+                               usbm_beta=_POSITIVE, ppv_limit_mm_s=_POSITIVE))
 _BLAST_PACKAGE = _object(dict(
     payload=_object(dict(package_id=_TEXT), dict(
+        project_id=_TEXT,
+        proposal_sha256=_SHA,
         approval_status=_TEXT,
         engineer=_object(optional=dict(name=_TEXT, license_id=_TEXT, licensing_authority=_TEXT, signed_at=_TEXT)),
         source_holes=_array(_object(dict(hole_id=_TEXT), _SOURCE_RECORD)),
@@ -242,6 +252,21 @@ _OPERATIONS = {
         "Generate metre-XYZ bench grids or ring fans and compare measured endpoints. "
         "The ring azimuth is the plane normal and fan angles increase upward from its right-hand strike.",
         {"oneOf": [_DRILL_BENCH, _DRILL_FAN]}),
+    "blast.draft_proposal@1": ("blast_engineering", "draft_blast_proposal",
+        "Draft an explicitly unapproved bench blasting engineering proposal (timing, USBM 8 ms W_max/PPV, "
+        "Kuz-Ram fragmentation and compliance checks) awaiting licensed blaster review and Ed25519 sign-off.",
+        _object(
+            dict(holes=_array(_BLAST_HOLE, 1), burden_m=_POSITIVE, spacing_m=_POSITIVE, bench_height_m=_POSITIVE,
+                 hole_diameter_mm=_POSITIVE, stemming_m=_NONNEGATIVE, bulk_product_density_g_cm3=_POSITIVE,
+                 rock_density_t_per_m3=_POSITIVE),
+            dict(subdrill_m=_NONNEGATIVE, pattern=_enum("rectangular", "staggered"),
+                 water_present=_BOOLEAN, water_resistant_product=_BOOLEAN,
+                 drilling_deviation_m=_NONNEGATIVE, relative_weight_strength=_POSITIVE, rock_factor_a=_POSITIVE,
+                 firing_pattern=_enum("row_by_row", "v_cut", "echelon", "diagonal_regular", "diagonal_zigzag"),
+                 hole_delay_ms=_INDEX, row_delay_ms=_INDEX, base_delay_ms=_INDEX, downhole_delay_ms=_INDEX,
+                 deck_count=_COUNT, vibration_sites=_array(_VIBRATION_SITE),
+                 package_id=_nullable(_TEXT), project_id=_nullable(_TEXT), product_name=_TEXT),
+        )),
     "blast.audit_approved@1": ("blast_evidence", "audit_approved_blast_package",
         "Audit signed package metadata, source hole IDs and BMM survey evidence.",
         _object(dict(package=_BLAST_PACKAGE, trusted_public_keys=_mapping(_TEXT)),
@@ -249,6 +274,14 @@ _OPERATIONS = {
     "solid.inspect_topology@1": ("solid_topology", "inspect_solid_topology",
         "Inspect oriented triangular shells, vertex fans, self-intersection, voids and genus.",
         _object(_MESH, dict(tolerance_m=_POSITIVE))),
+    "solid.loft_sections@1": ("solid_lofting", "loft_geological_sections",
+        "Loft ordered XYZ polygon sections into a triangular mesh and inspect its topology.",
+        _object(dict(sections=_array(_array(_XYZ, 3), 2)),
+                dict(cap_ends=_BOOLEAN, resample_points=_nullable(dict(type="integer", minimum=3)),
+                     tolerance_m=_POSITIVE))),
+    "solid.repair_mesh@1": ("solid_lofting", "repair_triangular_mesh",
+        "Weld vertices, orient shells and optionally cap holes, with before and after topology reports.",
+        _object(_MESH, dict(weld_tolerance_m=_POSITIVE, close_holes=_BOOLEAN))),
     "survey.adjust_3d@1": ("survey_3d_and_plotting", "adjust_survey_network_3d",
         "Adjust a weighted 3D survey network with independent geometric and statistical dispositions.",
         _object(dict(stations=_array(_STATION, 1), observations=_array(_OBSERVATION, 1),

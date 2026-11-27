@@ -7,11 +7,14 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
+from threading import Lock
 
 from surpac_bridge import geo_icd, mining_ir
 from surpac_bridge.commit_boundary import COMMITTED, NOT_SUBMITTED, OUTCOME_UNKNOWN
 from surpac_bridge.diagnostics import EnvelopeLevel, OperationRejected, make_diagnostic
-from surpac_bridge.form_compiler import FormCompiler, FormObservationCache, validate_form
+from surpac_bridge.form_compiler import (
+    FormAssociation, FormCompiler, FormObservationCache, discover_verified_form_associations, validate_form,
+)
 from surpac_bridge.operation_ledger import DispatchResult, unknown_outcome
 from surpac_bridge.operation_registry import OperationSpec
 from surpac_bridge.sidecar_blockmodel import (
@@ -94,7 +97,7 @@ def phase2_operations():
 @dataclass(frozen=True)
 class Phase2Configuration:
     forms_dir: Path | None = None
-    form_associations: tuple = ()
+    form_associations: tuple[FormAssociation, ...] | None = None
     sql_sources: dict = field(default_factory=dict, repr=False)
     warm_pool: object | None = None
     mining_backend_factory: object | None = None
@@ -106,6 +109,22 @@ class Phase2Tools:
         self.authority = mining_ir.CapabilityAuthority()
         self.observations = FormObservationCache(agent.root)
         self._sql_sources = dict(self.config.sql_sources)
+        self._form_association_lock = Lock()
+        self._form_association_cache = None
+
+    def _installed_form_associations(self, share, forms_dir):
+        catalogue = share / 'etc/sysdefaults.ssi'
+        with self._form_association_lock:
+            try:
+                stat = catalogue.stat()
+                revision = (catalogue, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+                if self._form_association_cache is None or self._form_association_cache[0] != revision:
+                    associations = discover_verified_form_associations(share, forms_dir)
+                    self._form_association_cache = (revision, associations)
+            except (OSError, UnicodeError):
+                self._form_association_cache = None
+                return ()
+            return self._form_association_cache[1]
 
     def provision_scl(self, recipe, *, ttl_sec=600):
         """Host-only route. The recipe remains service-owned and binds one native step."""
@@ -170,14 +189,19 @@ class Phase2Tools:
     def _read(self, op_id, args):
         if op_id == FORM:
             forms_dir = self.config.forms_dir
+            associations = self.config.form_associations
+            share = None
             if forms_dir is None:
                 from surpac_bridge.runtime import surpac_share
-                forms_dir = surpac_share(self.agent.root) / 'resource/forms'
+                share = surpac_share(self.agent.root)
+                forms_dir = share / 'resource/forms'
             if not Path(forms_dir).is_dir():
                 raise OperationRejected('SURPAC_E410_FORMS_DIRECTORY', 'Configure the installed Surpac forms directory.')
             if ('values' in args) != ('form_id' in args):
                 raise OperationRejected('SURPAC_E422_FORM_ARGUMENTS', 'Supply form_id and values together for validation.')
-            form = FormCompiler(forms_dir, associations=self.config.form_associations).compile(
+            if share is not None and associations is None:
+                associations = self._installed_form_associations(share, forms_dir)
+            form = FormCompiler(forms_dir, associations=associations or ()).compile(
                 args['document_id'], expected_sha256=args.get('expected_sha256'))
             if 'values' in args:
                 selected = [item for item in form['forms'] if item['form_id'] == args['form_id']]
