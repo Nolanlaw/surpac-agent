@@ -165,7 +165,7 @@ def stage_files(params: StageInput, root: Path=ROOT):
     directory=root/'runs/input-batches'/params.batch_id
     if not directory.resolve().is_relative_to(root.resolve()/'runs/input-batches'):
         raise ValueError('Input batch directory is redirected outside this installation')
-    allowed={'.csv','.xlsx','.str','.stl'}
+    allowed={'.csv','.xlsx','.str','.stl','.las','.laz','.mdl'}
     selected=[]
     total=0
     for role,filename in params.files.items():
@@ -174,7 +174,7 @@ def stage_files(params: StageInput, root: Path=ROOT):
             raise ValueError('Specify an absolute selected input file: '+role)
         original=original.resolve(strict=True)
         if not original.is_file() or original.suffix.lower() not in allowed:
-            raise ValueError('Supported input copies are CSV, XLSX, ASCII STR or STL: '+role)
+            raise ValueError('Supported input copies are CSV, XLSX, ASCII STR, STL, LAS, LAZ or MDL: '+role)
         total+=original.stat().st_size
         if total>512*1024*1024:
             raise ValueError('Selected batch exceeds 512 MiB; split it by a meaningful project batch')

@@ -63,7 +63,11 @@ def normalize_geometry(rows: list[dict]) -> list[dict]:
 
 def read_native_string(path: Path) -> list[dict]:
     """Separate attribute-aware parser; the historical P0 parser stays strict."""
-    lines = Path(path).read_text(encoding="gb18030").splitlines()
+    return parse_native_string(Path(path).read_text(encoding="gb18030"))
+
+
+def parse_native_string(text: str) -> list[dict]:
+    lines = text.splitlines()
     if len(lines) < 4:
         raise ValueError("Truncated native STR")
     segments, active, index, ended = {}, None, 0, False
@@ -92,14 +96,18 @@ def read_native_string(path: Path) -> list[dict]:
     return normalize_geometry(result)
 
 
-def write_native_string(path: Path, rows: list[dict], description: str = "explicit interpretation candidate") -> None:
+def write_native_string(path: Path, rows: list[dict], description: str = "explicit interpretation candidate",
+                        *, source_header: tuple[str, str] | None = None) -> None:
     rows = normalize_geometry(rows)
     description_count=max((int(key[1:]) for row in rows for key in row if re.fullmatch(r'd\d+',key)),default=3)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="gb18030", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(["Companion working copy", "", description])
-        writer.writerow([0, 0, 0, 0, 0, 0, 0])
+        if source_header is None:
+            writer.writerow(["Companion working copy", "", description])
+            writer.writerow([0, 0, 0, 0, 0, 0, 0])
+        else:
+            stream.write('\n'.join(source_header) + '\n')
         previous = None
         for row in rows:
             group = (row["string_id"], row["segment_index"])

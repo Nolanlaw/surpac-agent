@@ -157,7 +157,7 @@ def normalize(raw):
 
 class AgentMCP(FastMCP):
     def __init__(self, root=ROOT, catalog=native, gui=None, profile=None, *, backend=None,
-                 ui=None, host="127.0.0.1", port=8000):
+                 ui=None, phase2=None, host="127.0.0.1", port=8000):
         self.root, self.catalog = Path(root).resolve(), catalog
         self._profile = resolve_profile(profile)
         self.gui = gui if gui is not None else ControllerMCP(self.root, native_catalog=catalog)
@@ -167,7 +167,8 @@ class AgentMCP(FastMCP):
         self.twins = SessionTwinStore(self.root)
         self.ui = ui if ui is not None else UnifiedUIService(self.root, twin_store=self.twins)
         registry = NATIVE_OPERATION_REGISTRY if catalog is native else build_registry(catalog.mcp._tool_manager)
-        self._core = CoreTools(self, registry)
+        self._core = CoreTools(self, registry, phase2)
+        self.phase2 = self._core.phase2
         self._isolated_enabled = self.profile == "isolated_gui" or (self.root / "executor.local.json").is_file()
 
         @asynccontextmanager

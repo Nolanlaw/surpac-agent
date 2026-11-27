@@ -14,6 +14,7 @@ from mcp.types import Tool, ToolAnnotations
 from pydantic import ValidationError
 
 from isolated_mcp import result
+from phase2_mcp import Phase2Tools, RUN as MINING_RUN, phase2_operations, read_reply
 from surpac_bridge import geo_icd
 from surpac_bridge.commit_boundary import COMMITTED, NOT_SUBMITTED, OUTCOME_UNKNOWN, QUARANTINED, VERIFIED_PARTIAL
 from surpac_bridge.diagnostics import EffectState, EnvelopeLevel, OperationRejected, make_diagnostic
@@ -22,6 +23,7 @@ from surpac_bridge.operation_ledger import (
     DispatchResult, IN_FLIGHT, extract_trace_context, public_record, to_sep2663_task, unknown_outcome,
 )
 from surpac_bridge.operation_registry import OperationRegistry, OperationSpec
+from surpac_bridge.vendor_errata import NATIVE_ENTRY_POINTS, default_firewall
 
 
 def string(maximum=256):
@@ -89,7 +91,7 @@ CORE_TOOLS = (
     tool("help_read", "Search installed official help or read a numbered, optionally SHA-pinned passage. May initialize the local help cache.",
          {"query": string(400), "limit": integer(1, 8), "document_id": string(), "start_line": integer(1),
           "max_lines": integer(1, 120), "expected_sha256": SHA}, "", {"result": OBJECT}, CHANGE),
-    tool("stage_artifacts", "Copy selected inputs into a fresh hashed project batch, or stage an intact DTM/STR pair.",
+    tool("stage_artifacts", "Hash and stage data files, including LAS/MDL, or stage an intact DTM/STR pair.",
          {"batch_id": ID, "files": {"type": "object", "minProperties": 1, "maxProperties": 24,
                                     "additionalProperties": string(1024)}, "dtm_path": string(1024)},
          "batch_id", {"result": OBJECT}, REPLAY),
@@ -119,11 +121,11 @@ CORE_TOOLS = (
          {"operation_id": OPERATION_ID, "action": choices("get", "reconcile", "cancel", "submit_input"),
           "reason": string(2000), "question_id": OPERATION_ID, "answers": OBJECT, "expected_revision": integer()},
          "operation_id", OPERATION_OUTPUT, REPLAY),
-    tool("ir_run", "Run documented SCL through the restricted compiler. Discover native.scl@1 for source and program fields.",
+    tool("ir_run", "Run mining IR v2.1 or documented SCL. Discover mining.ir.run@2 or native.scl@1.",
          {**COMMAND, "session_id": UI_SESSION, "program": {**ARRAY, "minItems": 1, "maxItems": 100, "items": OBJECT},
           "sources": {**ARRAY, "minItems": 1, "maxItems": 20, "items": OBJECT}, "expected_targets": ARRAY,
-          "idempotency_key": IDEMPOTENCY_KEY},
-         "session_id command_id program sources idempotency_key", OPERATION_OUTPUT, MUTATE),
+          "idempotency_key": IDEMPOTENCY_KEY, "ir": OBJECT, "workspace_generation": integer()},
+         "", OPERATION_OUTPUT, MUTATE),
     tool("ui_observe", "Observe an owned window with semantic controls. Optionally request a delta from base_revision.",
          {**UI_TARGET, "query": string(256), "base_revision": integer(1)}, "session_id",
          {"observation_revision": integer(1), "mode": choices("full", "delta"), "nodes": ARRAY}, WRITE),
@@ -210,7 +212,7 @@ def build_registry(manager):
         level = EnvelopeLevel.L2_COMPILED_IR if op_id == "native.scl@1" else EnvelopeLevel.L1_FULL_NATIVE
         operations.append(OperationSpec(op_id, op_id.split(".", 1)[0], native_tool.description, schema,
                                         effects, pitfalls, name, level, wrapped, status_tool))
-    return OperationRegistry(operations)
+    return OperationRegistry([*operations, *phase2_operations()])
 
 
 def stage_parameters(args, selector, required, optional=(), shared=()):
@@ -295,9 +297,10 @@ def rejection(issue):
 
 
 class CoreTools:
-    def __init__(self, agent, registry):
+    def __init__(self, agent, registry, phase2=None):
         self.agent = agent
         self.registry = registry
+        self.phase2 = Phase2Tools(agent, phase2)
 
     async def call(self, name, args):
         error = next(CORE_VALIDATORS[name].iter_errors(args), None)
@@ -343,7 +346,9 @@ class CoreTools:
         return success(**self.registry.discover(**args))
 
     async def describe_operation(self, op_id):
-        return success(operation=self.registry.get(op_id).describe())
+        operation = self.registry.get(op_id).describe()
+        operation['vendor_errata'] = default_firewall().describe(op_id) if op_id in NATIVE_ENTRY_POINTS else []
+        return success(operation=operation)
 
     async def help_read(self, **args):
         if set(args) <= {"query", "limit"} and "query" in args:
@@ -429,20 +434,39 @@ class CoreTools:
         if op_id == "deposit.qaqc@1":
             validate_qaqc(arguments)
         spec, params = self.registry.prepare(op_id, arguments)
-        self.agent.validate_native_args(spec.tool_name, params)
+        phase2 = self.phase2.handles(spec)
+        warnings = ()
+        if not phase2:
+            self.agent.validate_native_args(spec.tool_name, params)
+            if op_id in NATIVE_ENTRY_POINTS:
+                warnings = default_firewall().preflight(op_id, arguments)
         session_id = arguments.get("session_id")
         twin = self.agent.twins.get(session_id) if session_id else None
-        generation = twin.generation if twin else (workspace_generation or 0)
+        generation = twin.generation if twin else (0 if phase2 else workspace_generation or 0)
         if workspace_generation is not None and workspace_generation != generation:
             raise OperationRejected("SURPAC_E412_WORKSPACE_GENERATION", "Read the current session generation and reconcile existing IDs.")
-        await self.agent.preflight_native(spec.tool_name, params)
+        compiled = None
+        intent = arguments
+        if op_id == MINING_RUN:
+            compiled = self.phase2.compile(arguments['ir'], principal=LOCAL_PRINCIPAL,
+                                           generation=generation, session_id=session_id)
+            if compiled.dry_run:
+                return read_reply(compiled.effect_plan())
+            # Never persist capability tokens or server-bound recipe data in the ledger.
+            intent = dict(plan_sha256=compiled.sha256, session_id=session_id)
+        elif phase2:
+            if not self.phase2.writes_ledger(op_id):
+                return read_reply(await self.phase2.read_or_issue(op_id, params, generation=generation,
+                                                                 principal=LOCAL_PRINCIPAL))
+        else:
+            await self.agent.preflight_native(spec.tool_name, params)
         try:
             meta = self.agent.get_context().request_context.meta
         except ValueError:
             meta = None
         trace = extract_trace_context(meta.model_dump(exclude_none=True) if meta is not None else None)
         try:
-            record = self.agent.ledger.reserve(LOCAL_PRINCIPAL, op_id, arguments, idempotency_key, generation,
+            record = self.agent.ledger.reserve(LOCAL_PRINCIPAL, op_id, intent, idempotency_key, generation,
                                                spec.envelope_level, trace_context=trace)
         except OperationRejected:
             raise
@@ -450,9 +474,9 @@ class CoreTools:
             raise OperationRejected("SURPAC_E422_OPERATION_ARGUMENTS", "The intent must contain finite JSON values.") from issue
         if record["reused"]:
             return self._operation_view(record)
-        return await self._execute(record, spec, params)
+        return await self._execute(record, spec, params, compiled=compiled, warnings=warnings)
 
-    async def _execute(self, record, spec, params):
+    async def _execute(self, record, spec, params, *, compiled=None, warnings=()):
         ledger = self.agent.ledger
         operation_id = record["operation_id"]
         session_id = record["args"].get("session_id")
@@ -467,8 +491,15 @@ class CoreTools:
         if claimed is None:
             return self._operation_view(ledger.get(operation_id))
         try:
-            reply = await self.agent.native_call(spec.tool_name, params)
-            outcome = dispatch_outcome(reply, asynchronous=spec.op_id == "deposit.estimate@1")
+            if compiled is not None:
+                outcome = await self.phase2.run(compiled, operation_id)
+            elif self.phase2.handles(spec):
+                outcome = await asyncio.to_thread(self.phase2.export_snapshot, params, operation_id)
+            else:
+                reply = await self.agent.native_call(spec.tool_name, params)
+                outcome = dispatch_outcome(reply, asynchronous=spec.op_id == "deposit.estimate@1")
+                if warnings:
+                    outcome.result["vendor_errata"] = warnings
         except asyncio.CancelledError:
             ledger.finish(operation_id, unknown_outcome())
             raise
@@ -484,9 +515,12 @@ class CoreTools:
             record = ledger.request_cancel(operation_id, args.get("reason", ""))
         elif action == "submit_input" and set(args) == {"question_id", "answers", "expected_revision"}:
             prior = ledger.get(operation_id)
+            if self.phase2.handles(self.registry.get(prior["op_id"])):
+                raise OperationRejected("SURPAC_E422_STAGE_ARGUMENTS", "This Phase 2 operation has no input prompt.")
             spec, params = self.registry.prepare(prior["op_id"], prior["args"])
+            warnings = default_firewall().preflight(spec.op_id, prior["args"]) if spec.op_id in NATIVE_ENTRY_POINTS else ()
             record = ledger.submit_user_input(operation_id, **args)
-            return await self._execute(record, spec, params)
+            return await self._execute(record, spec, params, warnings=warnings)
         elif action in ("get", "reconcile") and not args:
             record = ledger.get(operation_id)
             if action == "reconcile" and record["state"] in IN_FLIGHT:
@@ -518,8 +552,14 @@ class CoreTools:
             return self.agent.ledger.get(record["operation_id"])
         return self.agent.ledger.finish(record["operation_id"], observation, expected_revision=record["revision"])
 
-    async def ir_run(self, idempotency_key, **args):
-        return await self.operation_run("native.scl@1", args, idempotency_key)
+    async def ir_run(self, idempotency_key=None, workspace_generation=None, **args):
+        if "ir" in args:
+            if args.keys() - {"ir", "session_id"} or idempotency_key is None and args["ir"].get("dry_run") is not True:
+                raise OperationRejected("SURPAC_E422_TOOL_ARGUMENTS", "Supply ir, an idempotency key for live execution and an optional session_id.")
+            return await self.operation_run(MINING_RUN, args, idempotency_key, workspace_generation)
+        if idempotency_key is None or not {"session_id", "command_id", "program", "sources"} <= args.keys():
+            raise OperationRejected("SURPAC_E422_TOOL_ARGUMENTS", "Supply session_id, command_id, program, sources and idempotency_key for SCL.")
+        return await self.operation_run("native.scl@1", args, idempotency_key, workspace_generation)
 
     async def ui_observe(self, **args):
         return await asyncio.to_thread(self.agent.ui.observe, **args)

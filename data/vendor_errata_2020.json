@@ -1,0 +1,58 @@
+{
+  "surpac_release": "2020",
+  "entries": [
+    {
+      "id": "SMOOTH_STRINGS_DESCRIPTIONS",
+      "evidence": "tools/product_mcp_server.py",
+      "rules": [{"names": ["SMOOTH STRINGS"], "severity": "BLOCK", "impact": "Processed vertices can lose D1–D100.", "alternative": "Use str.insert_midpoint@1 for straight-line densification, then verify every original vertex and description on the work copy."}]
+    },
+    {
+      "id": "CONTOUR_SMOOTH_DESCRIPTIONS",
+      "evidence": "tools/product_mcp_server.py",
+      "rules": [{"names": ["CONTOUR SMOOTH"], "severity": "BLOCK", "impact": "Retain copies the first description to the whole segment.", "alternative": "Use description-preserving point insertion for straight-line densification, or retain the original for supervised smoothing and compare all attributes."}]
+    },
+    {
+      "id": "DTM_MATHS_LOWER_EXTENT",
+      "evidence": "docs/NATIVE_WORKFLOWS.md",
+      "rules": [{"names": ["DTM MATHS"], "condition": "lower_or_unspecified", "severity": "BLOCK", "impact": "Lower can shrink the overlap boundary and change elevations.", "alternative": "Use surpac_prepare_surface_envelope, then import, reopen and verify the DTM with surpac_verify_surface_envelope."}]
+    },
+    {
+      "id": "WHITTLE_MODEL_ROUNDTRIP",
+      "evidence": "docs/NATIVE_WORKFLOWS.md#采场优化推帮与whittle",
+      "rules": [
+        {"names": ["BM SAVE MODEL"], "severity": "BLOCK", "impact": "Saving an imported model can overwrite the Whittle .mod with native binary contents.", "alternative": "Use BM SAVE AS with a fresh .mdl, reopen it and compare the native CSV export."},
+        {"names": ["BM EXPORT WHITTLE", "BM IMPORT WHITTLE", "BM TO WHITTLE", "WHITTLE TO BM", "WHITTLE EXPORT", "WHITTLE IMPORT", "WHITTLE FOUR-X EXPORT", "WHITTLE FOUR-X IMPORT"], "severity": "WARN", "impact": "Whittle exchange can truncate attribute names to four characters and create collisions.", "alternative": "Allocate unique four-character aliases before exchange, record the mapping and verify every attribute after reopening."}
+      ]
+    },
+    {
+      "id": "W33_FLAT_END_AREA",
+      "evidence": "docs/PUBLIC_WORKFLOWS.md",
+      "rules": [{"names": ["W33", "CALCULATE END AREA VOLUMES", "END AREA VOLUMES", "END AREA VOLUME", "ENDARVOL"], "severity": "BLOCK", "impact": "Flat closed boundary endpoints can lose an end area.", "alternative": "Use a verified closed-DTM volume or compute and check the endpoint areas explicitly."}]
+    },
+    {
+      "id": "SURVEY_NETWORK_DIVERGENCE",
+      "evidence": "docs/SURVEY_ADJUSTMENT.md",
+      "rules": [{"names": ["SURVEY NETWORK ADJUSTMENT", "SURVEYNETADJUST"], "severity": "BLOCK", "impact": "A verified closed network diverged in the 2020 native solver.", "alternative": "Use survey.adjust@1 with the verified GNU Gama SVD route and inspect rank and residuals before any writeback."}]
+    },
+    {
+      "id": "DIGITISER_PLANE_Z",
+      "evidence": "tools/product_mcp_server.py",
+      "rules": [{"names": ["DIGITISER"], "severity": "WARN", "impact": "The active digitiser plane can supply Z instead of the table value.", "alternative": "Inspect the active plane and verify actual XYZ against the targets after insertion."}]
+    },
+    {
+      "id": "SCL_UPDATE_ROW_EMPTY_RETURN",
+      "evidence": "docs/SURVEY_ADJUSTMENT.md",
+      "rules": [{"names": ["SclUpdateRow"], "severity": "WARN", "impact": "A committed row update can return an empty string instead of SCL_TRUE.", "alternative": "Omit the Boolean return assertion; close, reopen and verify the selected row by its stable identity."}]
+    },
+    {
+      "id": "SCL_OPEN_DATABASE_REUSE",
+      "evidence": "src/surpac_bridge/native_scl_program.py",
+      "rules": [{"names": ["SclOpenDatabase"], "severity": "WARN", "impact": "The API can reuse an already open database.", "alternative": "Check the closed pre-state and verify the selected database identity after the call. Keep the staged-definition guard enabled."}]
+    },
+    {
+      "id": "DXF_DEFAULT_INSUNITS",
+      "evidence": "docs/NATIVE_WORKFLOWS.md",
+      "rules": [{"names": ["FILE SAVE", "STRING TO DXF", "DXF EXPORT", "DTM TO DXF"], "severity": "WARN", "impact": "A default INSUNITS code can disagree with the coordinate unit.", "alternative": "Inspect the header and use a sourced coordinate unit to annotate a new staged copy. Verify reimported XYZ."}]
+    }
+  ]
+}
