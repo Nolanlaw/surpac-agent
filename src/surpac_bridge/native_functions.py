@@ -13,7 +13,12 @@ from pathlib import Path
 import re
 import threading
 
-from .gui_control import write_json
+from .commit_boundary import (
+    COMMITTED, DISPATCHING, NATIVE_RETURNED, NOT_SUBMITTED, OUTCOME_UNKNOWN,
+    PREPARED, VERIFIED_PARTIAL, VERIFYING, atomic_write_json,
+    process_generation_alive, read_process_start_time,
+)
+from .file_fingerprints import FileFingerprintCache
 from .java_controls import owned_binding
 from .runtime import surpac_executable
 from .session import NativeSessionClient, SessionIdentity, _process_identity
@@ -37,7 +42,7 @@ GEOMETRIC_PROFILE_FUNCTIONS = frozenset({
 })
 PROJECT_DATA_FUNCTIONS = frozenset({"SAVE RING DEFAULTS"})
 DATABASE_FUNCTION = re.compile(r"\b(?:DATABASE|DB|DHL)\b")
-TERMINAL = {"RETURNED_OK", "RETURNED_ERROR_OR_CANCELLED", "REJECTED_BEFORE_NATIVE"}
+TERMINAL = {"RETURNED_OK", "RETURNED_ERROR_OR_CANCELLED", "REJECTED_BEFORE_NATIVE", "FAILED"}
 RUNTIME_FILES = {"binding.json", "owned_launch.json", "bootstrap.tcl", "bootstrap.tsv",
                  "defaults-display.ssi", "stdout.log", "stderr.log"}
 
@@ -379,6 +384,7 @@ class NativeFunctionService:
         self.catalogue_path = Path(catalogue_path) if catalogue_path else surpac_executable(self.root).parents[2] / "share/etc/sysdefaults.ssi"
         self.client_factory = client_factory or (lambda identity: NativeSessionClient(identity, timeout=900))
         self._threads = {}
+        self._file_fingerprints = FileFingerprintCache()
         self.help_library = help_library
         self.graphics_reader = graphics_reader or self._read_graphics_object
 
@@ -452,19 +458,10 @@ class NativeFunctionService:
                 owned_cwd=binding['cwd'], native_namespace=namespace,
                 source_evidence=dict(path=str(path), source_sha256=source_sha256,
                     app_line=specs[0]['line'], vendor_source_executed=False),
-                copied_database_context=context, native_submitted=True,
-                before_files=self._files(binding['cwd']), state='SUBMITTED', executor_pid=os.getpid(),
+                copied_database_context=context,
                 physical_input_sent=False, input_desktop_switch_sent=False,
                 next_action='Get this exact command with function_get; inspect native reports and database readback before accepting the outcome.')
-            target = directory / 'function.tcl'
-            target.write_text(self._macro(directory, record, '', compiled_script=guard+compiled), encoding='ascii')
-            record['macro_sha256'] = hashlib.sha256(target.read_bytes()).hexdigest()
-            write_json(directory / 'command.json', record)
-            thread = threading.Thread(target=self._run, args=(directory, record, target), daemon=True,
-                name='surpac-app-'+command_id)
-            self._threads[(session_id, command_id)] = thread
-            thread.start()
-            return record
+            return self._prepare_and_start(directory, record, '', compiled_script=guard + compiled)
 
     def scl_call(self, session_id, command_id, program, sources, expected_targets=None):
         """Submit a data-only documented SCL program on the same owned channel."""
@@ -537,9 +534,9 @@ class NativeFunctionService:
             except Exception as error:
                 rejected = dict(schema="surpac-native-function/v1", session_id=session_id, command_id=command_id,
                     function_name="SCL API", catalog_sha256=source_sha, intent=intent,
-                    state="REJECTED_BEFORE_NATIVE", native_submitted=False, error=str(error),
+                    state="REJECTED_BEFORE_NATIVE", commit_state=NOT_SUBMITTED, native_submitted=False, error=str(error),
                     next_action="Native program was NOT submitted. Observe/end the idle control lease, refresh targets and use a new command ID.")
-                write_json(directory / "command.json", rejected)
+                atomic_write_json(directory / "command.json", rejected)
                 return rejected
             record = dict(schema="surpac-native-function/v1", native_kind="scl_api", session_id=session_id,
                 command_id=command_id, function_name="SCL API", catalog_sha256=source_sha, intent=intent,
@@ -547,19 +544,10 @@ class NativeFunctionService:
                 called_names=compiled["called_names"], native_namespace=namespace,
                 database_open_guards=compiled.get("database_open_guards", []),
                 database_guard_evidence=database_guard_evidence,
-                copied_database_context=database_context, native_submitted=True,
-                before_files=self._files(binding["cwd"]), state="SUBMITTED", executor_pid=os.getpid(),
+                copied_database_context=database_context,
                 physical_input_sent=False, input_desktop_switch_sent=False,
                 next_action="Reconcile this same ID with function_get; finish controls only after native return. Inspect API step errors and actual saved artifacts before claiming task completion.")
-            script = directory / "function.tcl"
-            script.write_text(self._macro(directory, record, "", compiled_script=compiled["script"]), encoding="ascii")
-            record["macro_sha256"] = hashlib.sha256(script.read_bytes()).hexdigest()
-            write_json(directory / "command.json", record)
-            thread = threading.Thread(target=self._run, args=(directory, record, script), daemon=True,
-                                      name="surpac-scl-" + command_id)
-            self._threads[(session_id, command_id)] = thread
-            thread.start()
-            return record
+            return self._prepare_and_start(directory, record, "", compiled_script=compiled["script"])
 
     def _read_graphics_object(self, session_id, layer, directory, identity):
         """Trusted read inside our GUI lease, before starting any native function.
@@ -708,7 +696,8 @@ class NativeFunctionService:
             page = matches[offset:offset + limit]
             specs, source = load_parameter_specs(self.root, matches[0]["function_name"], parameter_source,
                                                 library=self.help_library,
-                                                forms_dir=self.catalogue_path.parent.parent / "resource/forms")
+                                                forms_dir=self.catalogue_path.parent.parent / "resource/forms",
+                                                catalogue_forms=matches[0]['forms'])
             for entry in page:
                 entry.update(parameter_schema=declared_specs(entry["forms"], entry["form_definitions"], specs),
                              parameter_source=parameter_source, parameter_evidence=source)
@@ -741,11 +730,8 @@ class NativeFunctionService:
                 continue
             if not path.resolve().is_relative_to(base):
                 raise ValueError("Native output file is redirected outside the working copy")
-            digest = hashlib.sha256()
-            with path.open("rb") as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    digest.update(chunk)
-            found[path.name] = dict(artifact=path.relative_to(self.root).as_posix(), bytes=path.stat().st_size, sha256=digest.hexdigest())
+            size, digest = self._file_fingerprints.read(path)
+            found[path.name] = dict(artifact=path.relative_to(self.root).as_posix(), bytes=size, sha256=digest)
         return found
 
     def _capture_files(self, record):
@@ -760,29 +746,57 @@ class NativeFunctionService:
             record["file_observation_boundary"] = "First post-return inventory of regular top-level output files in the owned copy, including unfamiliar native formats; bootstrap, management and process logs are excluded. File changes are not independent causal/geological proof, and nested exports are not inventoried"
 
     def _reconcile(self, directory, record):
-        if record["state"] == "REJECTED_BEFORE_NATIVE" and record.get("native_submitted") is False:
+        if record["state"] in TERMINAL and record.get("native_submitted") is False:
+            return record
+        if record.get("commit_state") == PREPARED:
+            if self._executor_stopped(record):
+                return self._not_submitted(directory, record, "The executor stopped before RCTL dispatch")
             return record
         macro = directory / "function.tcl"
         if not macro.resolve().is_relative_to(directory.resolve()) or hashlib.sha256(macro.read_bytes()).hexdigest() != record["macro_sha256"]:
             raise ValueError("Native function source changed; preserve the command and do not trust or replay it")
         result = result_for(directory, record)
         if result is not None:
-            if record.get('error') and record.get('state') not in TERMINAL:
-                record['transport_error_before_reconciliation'] = record.pop('error')
-            record.update(result)
-            self._capture_files(record)
-            record['next_action'] = ('The native function has returned. Observe the final idle UI, then call surpac_controls_end '
-                                     'with this session_id and the returned observation_id. After ENDED, read native objects/artifacts, '
-                                     'save and reopen. A native return0 alone does not verify the requested result.')
+            return self._accept_result(directory, record, result)
         elif record["state"] not in TERMINAL:
             expected = record["identity"]
             actual = _process_identity(expected["pid"])
             if not actual or actual[0] != expected["pid"] or actual[1] != expected["start_time"] or os.path.normcase(os.path.realpath(actual[2])) != os.path.normcase(os.path.realpath(expected["executable"])):
-                record.update(state="IDENTITY_NOT_VERIFIED_PARTIAL_PRESERVED", next_action="Process identity is no longer verified. Preserve partial outputs and do not replay this command.")
-            elif not self._threads.get((record["session_id"], record["command_id"])) or not self._threads[(record["session_id"], record["command_id"])].is_alive():
-                record.update(state="UNKNOWN", next_action="The original request may have effects. Observe the same owned session; do not resend or release its pending function lease.")
+                record.update(state="IDENTITY_NOT_VERIFIED_PARTIAL_PRESERVED", commit_state=OUTCOME_UNKNOWN,
+                              next_action="Process identity is no longer verified. Preserve partial outputs and do not replay this command.")
+            elif self._executor_stopped(record) or 'commit_state' not in record:
+                record.update(state="UNKNOWN", commit_state=OUTCOME_UNKNOWN,
+                              next_action="The original request may have effects. Observe the same owned session; do not resend or release its pending function lease.")
+            else:
+                return record
+            atomic_write_json(directory / "command.json", record)
+        return record
+
+    def _executor_stopped(self, record):
+        thread = self._threads.get((record['session_id'], record['command_id']))
+        if thread is not None:
+            return not thread.is_alive()
+        return process_generation_alive(record.get('executor_pid'), record.get('executor_pid_start_time')) is False
+
+    def _accept_result(self, directory, record, result):
+        path = directory / 'command.json'
+        previous = dict(record)
+        if record.get('error') and record.get('state') not in TERMINAL:
+            record['transport_error_before_reconciliation'] = record.pop('error')
+        record.update(result)
+        if record.get('commit_state') not in {VERIFYING, COMMITTED, VERIFIED_PARTIAL}:
+            record['commit_state'] = NATIVE_RETURNED
+            atomic_write_json(path, record)
+            record['commit_state'] = VERIFYING
+            atomic_write_json(path, record)
+        self._capture_files(record)
         self._reconcile_database_creation(record)
-        write_json(directory / "command.json", record)
+        record['commit_state'] = COMMITTED if record['state'] == 'RETURNED_OK' else VERIFIED_PARTIAL
+        record['next_action'] = ('The native function has returned. Observe the final idle UI, then call surpac_controls_end '
+                                 'with this session_id and the returned observation_id. After ENDED, read native objects/artifacts, '
+                                 'save and reopen. A native return0 alone does not verify the requested result.')
+        if record != previous:
+            atomic_write_json(path, record)
         return record
 
     def _reconcile_database_creation(self, record):
@@ -863,7 +877,8 @@ class NativeFunctionService:
         if parameter_source is not None:
             specs, source = load_parameter_specs(self.root, function_name, parameter_source,
                                                 library=self.help_library,
-                                                forms_dir=self.catalogue_path.parent.parent / "resource/forms")
+                                                forms_dir=self.catalogue_path.parent.parent / "resource/forms",
+                                                catalogue_forms=catalogue.get(function_name, {}))
         specs = declared_specs(catalogue.get(function_name, {}), metadata["form_definitions"], specs)
         graphics = GraphicsParameters(parameters)
         # Validate ordinary fields and all graphic table syntax before acquiring
@@ -993,10 +1008,10 @@ class NativeFunctionService:
                 except Exception as error:
                     rejected = dict(schema="surpac-native-function/v1", session_id=session_id,
                         command_id=command_id, function_name=function_name, catalog_sha256=sha,
-                        intent=intent, state="REJECTED_BEFORE_NATIVE", native_submitted=False,
+                        intent=intent, state="REJECTED_BEFORE_NATIVE", commit_state=NOT_SUBMITTED, native_submitted=False,
                         error=str(error), physical_input_sent=False, input_desktop_switch_sent=False,
                         next_action="The native function was NOT submitted. Observe idle UI and end this control lease, read the current target, then plan a new command ID. Reconcile this ID without replay.")
-                    write_json(directory / "command.json", rejected)
+                    atomic_write_json(directory / "command.json", rejected)
                     return rejected
             record = dict(schema="surpac-native-function/v1", session_id=session_id, command_id=command_id,
                           function_name=function_name, catalog_sha256=sha, intent=intent, identity=binding["identity"],
@@ -1005,25 +1020,50 @@ class NativeFunctionService:
                           command_source=command_source, command_evidence=command_evidence,
                           parameter_schema=specs, execution_mode=mode,
                           graphics_inputs=list(graphics.groups), resolved_graphics_targets=resolved_graphics,
-                          native_submitted=True,
                           copied_database_context=database_context,
                           stope_project_inputs=stope_projects,
                           owned_cwd=binding["cwd"],
-                          before_files=self._files(binding["cwd"]),
-                          state="SUBMITTED", executor_pid=os.getpid(),
                           next_action="Use controls_observe and the actual form fields. After Apply/Cancel, get this same command, then observe idle and end controls. Native return is not output/geological validation.",
                           physical_input_sent=False, input_desktop_switch_sent=False)
             if database_creation:
                 record["database_creation"] = database_creation
-            script = directory / "function.tcl"
-            script.write_text(self._macro(directory, record, body), encoding="ascii")
-            record["macro_sha256"] = hashlib.sha256(script.read_bytes()).hexdigest()
-            write_json(directory / "command.json", record)
-            thread = threading.Thread(target=self._run, args=(directory, record, script), daemon=True,
-                                      name="surpac-function-" + command_id)
-            self._threads[(session_id, command_id)] = thread
+            return self._prepare_and_start(directory, record, body)
+
+    @staticmethod
+    def _not_submitted(directory, record, error):
+        record.update(state='FAILED', commit_state=NOT_SUBMITTED, native_submitted=False, error=str(error),
+                      next_action='The RCTL request was not submitted. Observe and end the control lease if idle.')
+        atomic_write_json(directory / 'command.json', record)
+        return record
+
+    def _prepare_and_start(self, directory, record, body, *, compiled_script=None):
+        path = directory / 'command.json'
+        pid = os.getpid()
+        record.update(state='SUBMITTED', commit_state=PREPARED, native_submitted=False,
+                      executor_pid=pid, executor_pid_start_time=read_process_start_time(pid))
+        atomic_write_json(path, record)
+        try:
+            record['before_files'] = self._files(record['owned_cwd'])
+            script = directory / 'function.tcl'
+            raw = self._macro(directory, record, body, compiled_script=compiled_script).encode('ascii')
+            script.write_bytes(raw)
+            record['macro_sha256'] = hashlib.sha256(raw).hexdigest()
+            atomic_write_json(path, record)
+            client = self.client_factory(SessionIdentity(**record['identity']))
+            # Older injected clients expose a single request entry. Report their
+            # durable handoff at that entry, without waiting for their response.
+            ready = None if hasattr(client, 'request_with_dispatch') else threading.Event()
+            thread = threading.Thread(target=self._run, args=(directory, record, script, client, ready),
+                                      daemon=True, name='surpac-function-' + record['command_id'])
+            key = (record['session_id'], record['command_id'])
+            self._threads[key] = thread
             thread.start()
-            return record
+        except Exception as error:
+            return self._not_submitted(directory, record, error)
+        if ready is not None:
+            ready.wait()
+            return json.loads(path.read_text(encoding='utf8'))
+        return record
 
     @staticmethod
     def _macro(directory, record, body, *, compiled_script=None):
@@ -1060,27 +1100,55 @@ class NativeFunctionService:
                 "\nset tmp [file join [file dirname $path] .fn-[pid].tmp]\nset f [open $tmp {WRONLY CREAT EXCL}]\n" +
                 "fconfigure $f -encoding utf-8 -translation lf\nputs -nonewline $f $result\nclose $f\nfile rename -force $tmp $path\n}\nnamespace delete " + ns + "\n")
 
-    def _run(self, directory, record, script):
+    def _run(self, directory, record, script, client=None, ready=None):
+        path = directory / 'command.json'
+        dispatched = False
         error = None
+
+        def before_send():
+            nonlocal dispatched
+            # Until this write, readers of PREPARED never change an active
+            # executor's receipt. The native send must follow the durable mark.
+            atomic_write_json(path, dict(record, commit_state=DISPATCHING, native_submitted=True))
+            dispatched = True
+            if ready is not None:
+                ready.set()
+
         try:
-            self.client_factory(SessionIdentity(**record["identity"])).request("source " + literal(script.as_posix()))
+            if json.loads(path.read_text(encoding='utf8')).get('commit_state') != PREPARED:
+                return
+            if client is None:
+                client = self.client_factory(SessionIdentity(**record['identity']))
+            request = 'source ' + literal(script.as_posix())
+            if hasattr(client, 'request_with_dispatch'):
+                client.request_with_dispatch(request, before_send)
+            else:
+                before_send()
+                client.request(request)
         except Exception as exception:
             error = str(exception)
+        finally:
+            if ready is not None:
+                ready.set()
+        if not dispatched:
+            self._not_submitted(directory, dict(record), error or 'RCTL dispatch was not entered')
+            return
         try:
             with self.controls._serial(record["session_id"]):
-                current = json.loads((directory / "command.json").read_text(encoding="utf8"))
+                current = json.loads(path.read_text(encoding="utf8"))
+                if current['state'] in TERMINAL:
+                    return
                 try:
                     result = result_for(directory, current)
                 except Exception as exception:
                     result, error = None, str(exception)
                 if result is not None:
-                    current.update(result)
-                    self._capture_files(current)
-                    self._reconcile_database_creation(current)
+                    self._accept_result(directory, current, result)
                 else:
-                    current.update(state="UNKNOWN", error=error or "Native request returned without its independent receipt",
+                    current.update(state="UNKNOWN", commit_state=OUTCOME_UNKNOWN,
+                                   error=error or "Native request returned without its independent receipt",
                                    next_action="Do not replay. Observe the same owned session and reconcile this original function command.")
-                write_json(directory / "command.json", current)
+                    atomic_write_json(path, current)
         except ValueError as exception:
             if not str(exception).startswith('CONTROL_CHANNEL_BUSY:'):
                 raise

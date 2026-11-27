@@ -11,8 +11,19 @@ SCL = re.compile(r"[sS]cl[A-Za-z0-9_]+")
 # SclCreateGuidoForm sources its definition and executes an initialization
 # body. Its arguments are Tcl code, even when encoded as literal strings.
 # Existing native forms use function_open/semantic controls instead.
-DENIED = re.compile(r"(?i)^scl(?:CreateGuidoForm|Function|Macro|Eval|Execute|Exec|Shell|Run|Source|SetLogical|SetEnvironment|Licence|License|Install|Config|Default|Exit|Quit|Select|Drag)")
+DENIED = re.compile(
+    r"(?i)^scl(?:CreateGuidoForm|Function|Macro|Eval|Exec|Shell|Run|Source|"
+    r"System(?:Option|Command)|(?:Set|Change)(?:CurrentDir|WorkingDir|Directory|Logical|Environment|"
+    r"Option|Preference|Profile|Config|Default|Registry|System)|LoadProfile|"
+    r"Licence|License|Install|Config|Default|Exit|Quit|Select|Drag)"
+)
 DATABASE = re.compile(r"(?i)^scl(?:Databases|OpenDatabase|CloseDatabase|Query|Insert|Update|Delete|Constraint|Process|GetIterator)")
+FILE_OR_CONNECTION_API = re.compile(
+    r"(?i)open|save|import|export|database|connect|attach|recall|(?:read|write|load).*(?:file|model|raster)|"
+    r"(?:file|model|raster).*(?:read|write|load)"
+)
+TEXT_RESULT = re.compile(r"(?i)^(?:scl)?(?:getid|getname|getvalue(?:byname)?|getfilename|getpath|countitems)$")
+HANDLE_PATTERN = r"^::[A-Za-z][A-Za-z0-9_]*(::[A-Za-z][A-Za-z0-9_]*)+[.][0-9]+$"
 
 
 def tcl_literal(value):
@@ -51,7 +62,7 @@ def compile_program(program, sources, cwd, namespace):
     if not isinstance(program, list) or not 1 <= len(program) <= 100:
         raise ValueError("A native SCL program has1..100 explicit calls")
     ids, called, binding_count, literal_bytes = set(), [], 0, 0
-    known_aliases = set()
+    known_aliases, text_aliases = set(), set()
     database_opens = []
 
     def name(token, scl=True):
@@ -119,7 +130,9 @@ def compile_program(program, sources, cwd, namespace):
         if not isinstance(args, list) or len(args) > 32:
             raise ValueError("Provide at most32 explicit native arguments per call")
         database_open = None
-        if step.get("command") == "SclOpenDatabase":
+        if str(step.get("command", step.get("method", ""))).casefold() == "sclopendatabase":
+            if "command" not in step:
+                raise ValueError("Use the guarded SclOpenDatabase command with a staged definition")
             if (len(args) not in (2, 3) or not isinstance(args[0], dict) or set(args[0]) != {"out"}):
                 raise ValueError("SclOpenDatabase requires a new output alias and an explicit local definition file")
             filename = args[1]
@@ -138,7 +151,8 @@ def compile_program(program, sources, cwd, namespace):
             database_opens.append(database_open)
         setup, operands, outputs, new_aliases = [], [], [], set()
         if "command" in step:
-            operands.append(tcl_literal(name(step["command"])))
+            api = name(step["command"])
+            operands.append(tcl_literal(api))
             if "method" in step:
                 raise ValueError("A top-level command has no receiver method")
         else:
@@ -148,7 +162,7 @@ def compile_program(program, sources, cwd, namespace):
                 if alias not in known_aliases:
                     raise ValueError("Receiver refs are scoped to earlier outputs in this SAME program; resolve the object afresh")
                 setup.extend(['if {![info exists handles(' + alias + ')]} {error {Native receiver alias is absent}}',
-                    'if {![regexp {^::[A-Za-z][A-Za-z0-9_]*(::[A-Za-z][A-Za-z0-9_]*)+[.][0-9]+$} $handles(' + alias + ')]} {error {Receiver is not a Surpac object handle}}'])
+                    'if {![regexp {' + HANDLE_PATTERN + '} $handles(' + alias + ')]} {error {Receiver is not a Surpac object handle}}'])
                 operands.append("$handles(" + alias + ")")
                 method = name(step.get("method"))
             elif isinstance(receiver, str):
@@ -159,7 +173,9 @@ def compile_program(program, sources, cwd, namespace):
                 operands.append(tcl_literal(receiver))
             else:
                 raise ValueError("Use a documented native class or a stored native receiver ref")
-            operands.append(tcl_literal(method))
+            api = method
+            operands.append(tcl_literal(api))
+        sensitive = bool(FILE_OR_CONNECTION_API.search(api) or DATABASE.match(api))
         for index, arg in enumerate(args):
             # Description fields are native data, not file/connection operands.
             # Keep NUL/budget/literal encoding checks, but do not misclassify
@@ -177,6 +193,13 @@ def compile_program(program, sources, cwd, namespace):
                 operands.append(literal(value, text_only=text_only))
             elif kind in {"ref", "out", "var"}:
                 alias = _identifier(value)
+                if sensitive and kind in {"ref", "var"}:
+                    if alias not in known_aliases or alias in text_aliases:
+                        raise ValueError("File and database parameters require checked literals or native object handles")
+                    handle = "$handles(" + alias + ")"
+                    setup.append('if {![info exists handles(' + alias + ')] || ![regexp {' + HANDLE_PATTERN + '} '
+                        + handle + '] || [namespace which -command ' + handle
+                        + '] ne ' + handle + '} {error {File and database calls cannot use an unchecked text reference}}')
                 if kind == "ref":
                     if alias not in known_aliases:
                         raise ValueError("Argument refs require an earlier output in this program")
@@ -206,6 +229,8 @@ def compile_program(program, sources, cwd, namespace):
             if result_alias in known_aliases or result_alias in new_aliases:
                 raise ValueError("Result aliases must be new and unique")
             new_aliases.add(result_alias)
+            if TEXT_RESULT.fullmatch(api):
+                text_aliases.add(result_alias)
             setup.append('if {[info exists handles(' + result_alias + ')]} {error {Choose a new result alias}}')
             binding_count += 1
         if binding_count > 64:
@@ -220,7 +245,7 @@ def compile_program(program, sources, cwd, namespace):
             variable = outputs[0][1]
             invocation.extend([
                 'if {![info exists ' + variable + ']} {error {Opened database handle is absent}}',
-                'if {![regexp {^::[A-Za-z][A-Za-z0-9_]*(::[A-Za-z][A-Za-z0-9_]*)+[.][0-9]+$} [set ' + variable + ']]} {error {Opened database is not a native object handle}}',
+                'if {![regexp {' + HANDLE_PATTERN + '} [set ' + variable + ']]} {error {Opened database is not a native object handle}}',
                 'set _opened_database_id [[set ' + variable + '] SclGetId]',
                 'if {![string equal -nocase $_opened_database_id ' + tcl_literal(database_open['expected_database_id']) + ']} {error [list {Opened database identity differs from the selected work copy} $_opened_database_id]}'])
         if "expect" in step:

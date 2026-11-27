@@ -119,17 +119,17 @@ def register(mcp, root: Path, controls):
         """Find modern native GuidoApp entry points and literal setParam fields in the installed vendor scripts. This covers menus whose modern script bypasses obsolete legacy forms, such as survey network adjustment. Returns exact script/SHA and scalar/indexed parameter names. No vendor script is executed. Read the official workflow and native angle conventions before invocation."""
         return await asyncio.to_thread(service.app_catalog, **params.model_dump())
 
-    @mcp.tool(name='surpac_app_call', annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    @mcp.tool(name='surpac_app_call', annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False))
     async def app_call(params: AppCallInput) -> dict:
         """Invoke a modern native application using a hash-pinned app_catalog declaration. Supply literal scalars; indexed fields accept lists expanded to name(0)..name(n-1). Read each field's native input format; do not infer it from a saved output format. Surpac2020 SURVEY NETWORK ADJUSTMENT accepts angles as ddd.mmss through this route, while its saved SNA stores radians. Select the actual staged database definition for database tasks. Reconcile function_get, observe/end controls, then independently verify native report/database outputs. No arbitrary Tcl, script sourcing, host input, remote connections or global configuration."""
         return public_record(await asyncio.to_thread(service.app_call, **params.model_dump()))
 
-    @mcp.tool(name="surpac_scl_call", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    @mcp.tool(name="surpac_scl_call", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False))
     async def scl_call(params: SclProgramInput) -> dict:
         """Compose documented native SCL APIs without prewritten per-function macros. Read exact installed API help and supply SHA-bound citations. Refs/out/var/store_result are scoped to this ONE program; re-resolve objects in every later call. For existing String edits pass expected_targets and use expect on resolved layer/string IDs before writes. Stops on an actual API error or expect mismatch and preserves partial step receipts. Poll the SAME ID with function_get, observe/end controls, verify native objects and save/reopen. API success does not prove the requested geological result. Database access requires a staged local copy. No arbitrary Tcl/scripts, global settings, external connections or physical input; selectors use function_open coordinate tables."""
         return public_record(await asyncio.to_thread(service.scl_call, **params.model_dump()))
 
-    @mcp.tool(name="surpac_session_stage_inputs", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    @mcp.tool(name="surpac_session_stage_inputs", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False))
     async def stage_inputs(params: WorkspaceInput) -> dict:
         """Copy explicitly selected, SHA-bound data into this owned Surpac session. Preserve selected relative cache/material/image paths; no recursive scan. DTM keeps its original filename and same-named STR. Local Access pairs relocate copied connection headers with explicit DDB encoding. Optional dxf_coordinate_unit plus dxf_unit_evidence declares the known coordinate unit in a new ASCII DXF copy without scaling XYZ; original bytes remain unchanged. Use returned native paths and fingerprints. Scripts, global settings and remote connections are excluded. Staging does not validate a native import; reopen and read actual results."""
         return public_record(await asyncio.to_thread(service.stage_inputs, **params.model_dump()))
@@ -142,7 +142,7 @@ def register(mcp, root: Path, controls):
             values.pop('command_source')
         return await asyncio.to_thread(service.catalog, **values)
 
-    @mcp.tool(name="surpac_function_open", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    @mcp.tool(name="surpac_function_open", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False))
     async def open_function(params: FunctionOpenInput) -> dict:
         """Invoke a discovered native function on an owned Java-enabled work copy. forms supports repeated field maps; parameter_source accepts installed help or a Forms/name.tcl declaration citation. Use catalog with the same citation to discover exact form ID, fields and table columns. Composite forms are read without running their callbacks. Begin unfamiliar forms in interactive mode with explicit values and inspect the actual window. apply submits supplied values without mouse input; omitted forms stay interactive. Reconcile function_get, finish controls and verify native readback/save/reopen. Return0 alone is not output proof. No arbitrary Tcl/shell, host input or global changes. UNKNOWN may have effects; never replay."""
         values = params.model_dump()
@@ -150,7 +150,7 @@ def register(mcp, root: Path, controls):
             values.pop('command_source')
         return public_record(await asyncio.to_thread(service.open, **values))
 
-    @mcp.tool(name="surpac_function_get", annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    @mcp.tool(name="surpac_function_get", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False))
     async def get_function(params: FunctionGetInput) -> dict:
         """Reconcile the original native function and independent receipt without resending. Includes changed top-level engineering/PNG file paths/bytes/SHA in the owned working copy. View a returned PNG with surpac_read_image_artifact and its SHA. File change metadata is not native reopening or geological proof. RETURNED_OK is only native return0; validate artifacts separately. RETURNED_ERROR_OR_CANCELLED includes cancellation. Observe and finish pending forms before ending controls."""
         return public_record(await asyncio.to_thread(service.get, params.session_id, params.command_id))

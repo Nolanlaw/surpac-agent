@@ -165,7 +165,7 @@ def verify_envelope(params: VerifyEnvelopeInput, root: Path, sessions) -> dict:
 
 def register(mcp, root, sessions):
     @mcp.tool(name="surpac_prepare_surface_envelope", annotations=ToolAnnotations(
-        readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+        readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False))
     async def prepare(params: EnvelopeInput) -> dict:
         """Calculate the exact piecewise-planar lower/upper envelope of two hash-bound native mesh inspections from the same session. Declare local metre XYZ and intersection footprint explicitly. Retains source snapshots and creates an OBJ plus triangle/provenance/check JSON. First call the returned next_stage_tool/parameters to copy that exact OBJ into the native work directory; then use next_native_function/parameters, inspect the saved DTM/STR pair and compare triangles. This preparation does not yet create or verify a native DTM. Refuses vertical/overlapping TINs, inconsistent shared heights, changed snapshots, empty footprint or the declared triangle budget; no rasterization, extrapolation or implicit geological interpretation."""
         return mutation_reply(await asyncio.to_thread(prepare_envelope, params, root, sessions))

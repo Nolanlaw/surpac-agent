@@ -5,6 +5,7 @@ import asyncio
 import base64
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -14,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "src"), str(ROOT)]
 from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
-from surpac_bridge.isolated_executor import execution_status, inside, load_controller, write_new
+from surpac_bridge import PRODUCT_VERSION
+from surpac_bridge.commit_boundary import NOT_SUBMITTED, OUTCOME_UNKNOWN, atomic_write_json
+from surpac_bridge.isolated_executor import execution_status, inside, load_controller
 from surpac_bridge.isolated_transport import IsolatedConnection, ExecutionUnavailable
 from surpac_bridge.guest_worker import TOOLS as GUEST_TOOLS
 
@@ -50,6 +53,27 @@ def verify_guest_images(root, returned):
         raise ValueError("Guest image dimensions differ from its decoded pixels")
 
 
+def receipt_result(returned):
+    summary = returned.model_dump(mode='json', exclude={'content'}, exclude_none=True)
+    summary['content'] = []
+    for part in returned.content:
+        if part.type == 'image':
+            data = base64.b64decode(part.data, validate=True)
+            summary['content'].append(dict(mimeType=part.mimeType, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
+        else:
+            summary['content'].append(part.model_dump(mode='json', exclude_none=True))
+    return summary
+
+
+def forwarded_tool(tool):
+    tool = tool.model_copy(deep=True)
+    if tool.annotations is not None and tool.annotations.readOnlyHint is False:
+        # Every controller call creates a new receipt, even if the guest
+        # returns an existing native command or the staging layer reuses files.
+        tool.annotations.idempotentHint = False
+    return tool
+
+
 class ControllerMCP(FastMCP):
     def __init__(self, root: Path, native_catalog=catalog, connection=None):
         self.root = root
@@ -77,7 +101,7 @@ class ControllerMCP(FastMCP):
         listed = await self.catalog.mcp.list_tools()
         # Heavy data/model tasks stay on the host-native route. Do not advertise
         # them on the private guest controller and fail after submission.
-        listed = [tool for tool in listed if tool.name in GUEST_TOOLS | {"surpac_stage_inputs"}]
+        listed = [forwarded_tool(tool) for tool in listed if tool.name in GUEST_TOOLS | {"surpac_stage_inputs"}]
         return listed + [Tool(name="surpac_get_execution_status",
             description="Inspect the isolated worker without starting or reconnecting Sandbox, moving host focus, or opening Surpac. Does not prove native module availability.",
             inputSchema={"type": "object", "properties": {}, "additionalProperties": False},
@@ -100,7 +124,7 @@ class ControllerMCP(FastMCP):
         except Exception as error:
             return result(dict(state="NOT_SUBMITTED", reason=str(error)), error=True)
         if name == "surpac_get_capabilities":
-            return result(dict(product="Surpac Agent", version="0.4.5", mode="isolated_controller",
+            return result(dict(product="Surpac Agent", version=PRODUCT_VERSION, mode="isolated_controller",
                 target="Surpac 2020 Windows x64", native_tools="Prepared isolated worker only",
                 generic_window_tools="Observe, focus, click, drag, scroll, literal text and allowlisted keys in the guest",
                 tool_count=len(await self.list_tools()), host_input_enabled=False,
@@ -115,7 +139,7 @@ class ControllerMCP(FastMCP):
         receipt = ledger / (call_id + ".json")
         record = dict(schema="surpac-isolated-call/v1", call_id=call_id, tool=name,
             arguments=arguments, started_at=datetime.now(timezone.utc).isoformat(), state="NOT_SUBMITTED")
-        write_new(receipt, record)
+        atomic_write_json(receipt, record)
         try:
             if name == "surpac_stage_inputs":
                 config = await asyncio.to_thread(load_controller, self.root)
@@ -124,24 +148,27 @@ class ControllerMCP(FastMCP):
                 returned = result(dict(value, host_worker_root=str(config["worker"])))
             else:
                 record["state"] = "SUBMITTING"
-                receipt.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf8")
+                atomic_write_json(receipt, record)
                 returned = await self.connection.call(name, arguments)
                 await asyncio.to_thread(verify_guest_images, self.root, returned)
-            record.update(state="RETURNED", result=returned.model_dump(mode="json", exclude_none=True))
+            record.update(state="RETURNED", result=receipt_result(returned))
             return returned
         except ExecutionUnavailable as error:
             record.update(state=error.state, reason=str(error))
             return result(dict(state=error.state, reason=str(error), receipt=str(receipt),
                 next="Preserve existing native run/command IDs. Inspect status and reconcile those IDs before retrying any uncertain write."), error=True)
-        except asyncio.CancelledError:
-            record.update(state="OUTCOME_UNKNOWN", reason="Caller stopped waiting; the original command may still be running. Reconcile its original IDs.")
+        except asyncio.CancelledError as error:
+            state = getattr(error, 'state', OUTCOME_UNKNOWN)
+            reason = ('Caller cancelled before guest dispatch' if state == NOT_SUBMITTED else
+                      'Caller stopped waiting after dispatch may have begun. Reconcile the original command IDs.')
+            record.update(state=state, reason=reason)
             raise
         except Exception as error:
             record.update(state="NOT_SUBMITTED" if name == "surpac_stage_inputs" else "OUTCOME_UNKNOWN", reason=str(error))
             return result(dict(state=record["state"], reason=str(error), receipt=str(receipt)), error=True)
         finally:
             record["completed_at"] = datetime.now(timezone.utc).isoformat()
-            receipt.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf8")
+            atomic_write_json(receipt, record)
 
 
 mcp = ControllerMCP(ROOT)

@@ -427,7 +427,9 @@ class NativeDialogServiceTest(unittest.TestCase):
         self.assertEqual(set(fake_mcp.tools.keys()), expected_tools)
 
         # Verify hints
-        self.assertTrue(fake_mcp.tools["surpac_native_dialog_observe"]["annotations"].readOnlyHint)
+        observation_annotations = fake_mcp.tools["surpac_native_dialog_observe"]["annotations"]
+        self.assertFalse(observation_annotations.readOnlyHint)
+        self.assertFalse(observation_annotations.idempotentHint)
         self.assertTrue(fake_mcp.tools["surpac_native_dialog_get_action"]["annotations"].readOnlyHint)
         self.assertFalse(fake_mcp.tools["surpac_native_dialog_act"]["annotations"].readOnlyHint)
 

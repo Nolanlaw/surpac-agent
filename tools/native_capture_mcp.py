@@ -63,7 +63,7 @@ def register(mcp, root: Path, sessions):
             raise ToolError(str(error)) from error
 
     @mcp.tool(name="surpac_capture_view", annotations=ToolAnnotations(
-        readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+        readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False))
     async def capture(params: CaptureInput):
         """See the actual active Surpac 3D viewport as inline native PNG, with source hash, pixel dimensions and viewport-plane framing. For image-based vertex addressing and drag previews supply BOTH layer and its fresh expected_digest: native geometry is checked before and after the capture and returned as captured_object. Camera fields alone omit orthographic zoom; compare framing.world_width/world_height and actual images. Plane coordinates are not surface intersections. Uses documented GIF DUMP in an owned work-copy session without Java forms, focus, physical input or Sandbox. Creates an immutable command image without editing geometry. New command_id means new pixels; the same ID returns the original snapshot. Does not show dialogs or enable host input. Reconcile unknown outcomes before another capture."""
         try:

@@ -47,7 +47,7 @@ def prepare(params,root,sessions):
 
 def register(mcp,root,sessions):
     @mcp.tool(name='surpac_prepare_survey_adjustment',annotations=ToolAnnotations(
-        readOnlyHint=False,destructiveHint=False,idempotentHint=True,openWorldHint=False))
+        readOnlyHint=False,destructiveHint=False,idempotentHint=False,openWorldHint=False))
     async def prepare_network(params:SurveyAdjustmentInput)->dict:
         """Adjust an explicit local metre 2D survey network with the optional pinned GNU Gama2.31 Windows executable, a separate GPL program not bundled with this plugin. Supply station/code identities, fixed XY, real source Z and total observation standard deviations with their evidence. Produces checked XML, report, CSV and code-group STR files; preserves missing codes and unadjusted Z. Composes with native staging, layer import, save and reopen, which must still be verified. Use when an independent method is requested or a native adjustment failed; do not hide which solver ran or invent weights. 3D height adjustment and correlated observations are outside this adapter."""
         return mutation_reply(await asyncio.to_thread(prepare,params,root,sessions))

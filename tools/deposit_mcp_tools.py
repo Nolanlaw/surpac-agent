@@ -142,7 +142,7 @@ class UpdateProfileInput(StrictInput):
 def register(mcp, root: Path):
     root=Path(root).resolve()
     from surpac_bridge.runtime import scientific_python
-    annotations=ToolAnnotations(readOnlyHint=False,destructiveHint=False,idempotentHint=True,openWorldHint=False)
+    annotations=ToolAnnotations(readOnlyHint=False,destructiveHint=False,idempotentHint=False,openWorldHint=False)
 
     async def invoke(action, params):
         directory=root/'runs/deposit-requests'

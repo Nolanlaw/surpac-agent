@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .datasets import write_json
 from .native import identifier
-from .session import SessionIdentity, NativeSessionClient, discover_sessions
+from .session import SessionIdentity, NativeSessionClient, discover_sessions, inspect_listener_security
 from .session_commands import SessionCommands, dispatcher_invoker, read_native_string, verify_geometry
 
 
@@ -26,6 +26,13 @@ def public_result(value):
     return value
 
 
+def _listener_security(identity):
+    try:
+        return inspect_listener_security(identity.port, identity.pid)
+    except OSError:
+        return dict(status='LISTENER_INSPECTION_UNAVAILABLE', port=identity.port, expected_pid=identity.pid)
+
+
 class NativeSessionCore:
     def __init__(self, project: Path):
         self.project = Path(project).resolve()
@@ -34,6 +41,7 @@ class NativeSessionCore:
     def list_sessions(self):
         return {"sessions": [{"pid": v.pid, "start_time": str(v.start_time), "version": v.version,
             "session_id": "sp-" + hashlib.sha256(v.session_id.encode()).hexdigest()[:24],
+            "listener_security": _listener_security(v),
             "connected": (self.project / "runs/surpac-session" / ("sp-" + hashlib.sha256(v.session_id.encode()).hexdigest()[:24]) / "binding.json").exists()}
             for v in discover_sessions()], "scope": "Surpac 2020 local sessions; an explicit PID is required"}
 
@@ -84,10 +92,9 @@ class NativeSessionCore:
         write_json(path, binding)
         self.sessions[alias] = manager
         return {"session_id": alias, "pid": pid, "start_time": str(identity.start_time),
-                "version": identity.version, "native": state,
+                "version": identity.version, "native": state, "listener_security": _listener_security(identity),
                 "limits": ["Original layers are retained; user mouse edits are not locked",
-                           "Point selection requires native function-centric/Orbit mode",
-                           "Native listener is not demonstrated to be restricted to localhost"]}
+                           "Point selection requires native function-centric/Orbit mode"]}
 
     def get(self, session_id):
         session_id = identifier(session_id)

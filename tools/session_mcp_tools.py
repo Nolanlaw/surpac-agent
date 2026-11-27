@@ -507,7 +507,10 @@ def mutation_reply(value):
 
 def register(mcp):
     service = SessionService()
-    hint = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+    hint = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    replay_hint = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+    destructive_hint = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
+    task_execution_hint = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
     read_hint = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
     @mcp.tool(name="surpac_list_sessions", annotations=read_hint)
@@ -515,7 +518,7 @@ def register(mcp):
         """List verified local Surpac identities. Does not open a window or implicitly choose a writer."""
         return await asyncio.to_thread(service.list_sessions)
 
-    @mcp.tool(name="surpac_connect_session", annotations=hint)
+    @mcp.tool(name="surpac_connect_session", annotations=destructive_hint)
     async def connect(params: ConnectInput) -> dict:
         """Bind an explicit existing PID to this project after native cwd readback. Never changes global settings."""
         return _public(await asyncio.to_thread(service.connect, params.pid))
@@ -541,8 +544,13 @@ def register(mcp):
             return _public(result) if action in {"state", "read_object", "get_command", "reuse_update"} else mutation_reply(result)
         call.__annotations__ = {"params": model, "return": dict}
         call.__doc__ = doc
-        readonly = action in {"state", "read_object", "get_command", "reuse_update"}
-        mcp.tool(name=name, annotations=read_hint if readonly else hint)(call)
+        if action in {"state", "read_object", "reuse_update"}:
+            annotations = read_hint
+        elif action in {"apply", "restore", "view"}:
+            annotations = destructive_hint
+        else:
+            annotations = hint
+        mcp.tool(name=name, annotations=annotations)(call)
 
     add("surpac_get_session_state", SessionInput, "state", "Read native layers, PID and camera in the bound session. Refuse while a native selection/update owns the writer lock.")
     add("surpac_get_object_state", ObjectInput, "read_object", "Read the actual native String geometry and attributes to obtain a fresh target digest. A digest records state, not geological correctness or permanent identity.")
@@ -560,12 +568,12 @@ def register(mcp):
     add("surpac_plot_section", SectionPlotInput, "plot_section", "Execute a prepared fixed native plot in one dedicated owned Surpac process with the shared writer lock. The process exits after its receipt; existing interactive sessions are untouched. Same command never launches twice. Does not reopen or approve the DWF.")
     add("surpac_finalize_section", SectionInput, "finalize_section", "Verify source and output fingerprints, native receipt identity and restoration, DWF ZIP CRC, XML, vectors, metre units and actual fit scale. Container validation is separate from fresh native reopening and geological review.")
 
-    @mcp.tool(name="surpac_plan_task", annotations=hint)
+    @mcp.tool(name="surpac_plan_task", annotations=replay_hint)
     async def plan_task(params: PlanInput) -> dict:
         """Plan a new finite composition of current typed actions. References start at the prior action receipt: e.g. {\"$step\":\"load\",\"path\":[\"output\",\"loaded\",\"layer\"]}. Every referenced step must also appear explicitly in depends_on. No scripts, shell or global recipe required."""
         return _public(await asyncio.to_thread(service.tasks.plan, params.task_id, [v.model_dump() for v in params.steps]))
 
-    @mcp.tool(name="surpac_submit_task", annotations=hint)
+    @mcp.tool(name="surpac_submit_task", annotations=task_execution_hint)
     async def submit_task(params: TaskInput) -> dict:
         """Execute a project plan once. Reuse completed receipts; unknown actions stop the chain and are never blindly replayed."""
         return mutation_reply(await asyncio.to_thread(service.tasks.submit, params.task_id))
@@ -575,7 +583,7 @@ def register(mcp):
         """Read persisted task state without executing any action."""
         return _public(await asyncio.to_thread(service.tasks.get, params.task_id))
 
-    @mcp.tool(name="surpac_save_project_recipe", annotations=hint)
+    @mcp.tool(name="surpac_save_project_recipe", annotations=replay_hint)
     async def save_recipe(params: SaveRecipeInput) -> dict:
         """Save an immutable version of a completed finite task for reuse in this project. Does not publish a global capability."""
         return _public(await asyncio.to_thread(service.save_recipe, params))
@@ -585,13 +593,13 @@ def register(mcp):
         """Read one exact project recipe version and provenance; no execution."""
         return _public(await asyncio.to_thread(service.tasks.get_recipe, params.recipe_id, params.version))
 
-    @mcp.tool(name="surpac_plan_from_recipe", annotations=hint)
+    @mcp.tool(name="surpac_plan_from_recipe", annotations=replay_hint)
     async def plan_recipe(params: ReuseRecipeInput) -> dict:
         """Create a new plan from a saved version, replacing complete step argument maps for new input. New command IDs are required for new writes; submit separately."""
         return _public(await asyncio.to_thread(service.tasks.plan_recipe, params.task_id, params.recipe_id,
             version=params.version, step_arguments=params.step_arguments))
 
-    @mcp.tool(name="surpac_store_project_record", annotations=hint)
+    @mcp.tool(name="surpac_store_project_record", annotations=replay_hint)
     async def store_record(params: StoreRecordInput) -> dict:
         """Store a compact project fact or explicitly user-confirmed rule with an existing evidence file hash. Quote only a real user instruction for rules. This records provenance, not scientific approval. Corrections use a new immutable version."""
         return _public(await asyncio.to_thread(service.store_record, params))

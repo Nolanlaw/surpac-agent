@@ -37,6 +37,28 @@ def _exited_identity(kernel, pid, start_time):
         kernel.CloseHandle(handle)
 
 
+def _lock_file_api():
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    for name, args, result in (
+        ('CreateFileW', [W.LPCWSTR, W.DWORD, W.DWORD, ctypes.c_void_p, W.DWORD, W.DWORD, W.HANDLE], W.HANDLE),
+        ('ReadFile', [W.HANDLE, ctypes.c_void_p, W.DWORD, ctypes.POINTER(W.DWORD), ctypes.c_void_p], W.BOOL),
+        ('SetFileInformationByHandle', [W.HANDLE, ctypes.c_int, ctypes.c_void_p, W.DWORD], W.BOOL),
+        ('CloseHandle', [W.HANDLE], W.BOOL),
+    ):
+        function = getattr(kernel, name)
+        function.argtypes, function.restype = args, result
+    return kernel
+
+
+def _open_lock_handle(kernel, path):
+    return kernel.CreateFileW(str(path), 0x80000000 | 0x10000, 0, None, 3, 0x200000, None)
+
+
+def _mark_lock_for_deletion(kernel, handle):
+    disposition = W.BOOL(True)
+    return kernel.SetFileInformationByHandle(handle, 4, ctypes.byref(disposition), ctypes.sizeof(disposition))
+
+
 def _reclaim_exited_read(project, path, previous):
     """Reclaim only the legacy read-only lock of an exited owned session.
 
@@ -64,16 +86,8 @@ def _reclaim_exited_read(project, path, previous):
             return False
     except (OSError, ValueError, TypeError, KeyError):
         return False
-    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-    for name, args, result in (
-        ('CreateFileW', [W.LPCWSTR, W.DWORD, W.DWORD, ctypes.c_void_p, W.DWORD, W.DWORD, W.HANDLE], W.HANDLE),
-        ('ReadFile', [W.HANDLE, ctypes.c_void_p, W.DWORD, ctypes.POINTER(W.DWORD), ctypes.c_void_p], W.BOOL),
-        ('SetFileInformationByHandle', [W.HANDLE, ctypes.c_int, ctypes.c_void_p, W.DWORD], W.BOOL),
-        ('CloseHandle', [W.HANDLE], W.BOOL),
-    ):
-        function = getattr(kernel, name)
-        function.argtypes, function.restype = args, result
-    handle = kernel.CreateFileW(str(path), 0x80000000 | 0x10000, 0, None, 3, 0x200000, None)
+    kernel = _lock_file_api()
+    handle = _open_lock_handle(kernel, path)
     if handle == ctypes.c_void_p(-1).value:
         return False
     try:
@@ -96,8 +110,7 @@ def _reclaim_exited_read(project, path, previous):
             native_pid=pid, native_start_time=str(start_time), exit_evidence=reason,
             native_commands_replayed=False)
         evidence.write_text(json.dumps(record, indent=2), encoding='utf8')
-        disposition = W.BOOL(True)
-        if not kernel.SetFileInformationByHandle(handle, 4, ctypes.byref(disposition), ctypes.sizeof(disposition)):
+        if not _mark_lock_for_deletion(kernel, handle):
             return False
     except (OSError, ValueError, TypeError):
         return False
@@ -135,15 +148,55 @@ def acquire_native_lock(project: Path, owner: dict) -> dict:
     return dict(owner)
 
 
+def _matches_owner(raw, run_id, token):
+    owner = json.loads(raw)
+    if not isinstance(owner, dict) or not isinstance(owner.get('run_id'), str) or not owner['run_id']:
+        raise ValueError('Native lock has no valid owner')
+    return owner['run_id'] == run_id and (token is None or owner.get('token') == token)
+
+
+def _release_windows_lock(path, run_id, token):
+    message = 'Native lock cannot be read; preserve it for reconciliation'
+    kernel = _lock_file_api()
+    handle = _open_lock_handle(kernel, path)
+    if handle == ctypes.c_void_p(-1).value:
+        error = ctypes.get_last_error()
+        if error in (2, 3, 32, 303):  # Missing, shared by another owner, or delete pending.
+            return False
+        raise ValueError(message) from ctypes.WinError(error)
+    try:
+        buffer, count = ctypes.create_string_buffer(4096), W.DWORD()
+        raw = bytearray()
+        while True:
+            if not kernel.ReadFile(handle, buffer, len(buffer), ctypes.byref(count), None):
+                raise ValueError(message) from ctypes.WinError(ctypes.get_last_error())
+            raw.extend(buffer.raw[:count.value])
+            if count.value < len(buffer):
+                break
+        try:
+            matches = _matches_owner(raw, run_id, token)
+        except ValueError as error:
+            raise ValueError(message) from error
+        if not matches:
+            return False
+        if not _mark_lock_for_deletion(kernel, handle):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return True
+    finally:
+        kernel.CloseHandle(handle)
+
+
 def release_native_lock(project: Path, run_id: str, token: str | None = None) -> bool:
     path = Path(project) / "runs/.native.lock"
+    if os.name == 'nt':
+        return _release_windows_lock(path, run_id, token)
     if not path.exists():
         return False
     try:
-        owner = json.loads(path.read_text(encoding="utf-8"))
+        matches = _matches_owner(path.read_text(encoding="utf-8"), run_id, token)
     except (OSError, ValueError) as error:
         raise ValueError("Native lock cannot be read; preserve it for reconciliation") from error
-    if owner.get("run_id") != run_id or (token is not None and owner.get("token") != token):
+    if not matches:
         return False
     path.unlink()
     return True

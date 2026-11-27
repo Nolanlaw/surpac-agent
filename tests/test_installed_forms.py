@@ -53,22 +53,29 @@ class InstalledFormTests(unittest.TestCase):
         _, receipt = load_form(self.forms, "Forms/Root.tcl")
         source = {key: receipt[key] for key in ("document_id", "source_sha256")}
         specs, evidence = load_parameter_specs(self.forms, "EXISTING NATIVE COMMAND", source,
-                                               forms_dir=self.forms)
+                                               forms_dir=self.forms, catalogue_forms=("Root",))
         body = render_body({}, {"frmComposite": {
             "input_file": "copy.str", "amount": 2,
             "values": {"columns": ["x", "y"], "rows": [[1, 2], [3, 4]]}}},
                            parameter_specs=specs, mode="apply")
         self.assertIn('amount="2"', body)
         self.assertIn('values=table {x y}', body)
-        self.assertEqual(evidence["association"], "CALLER_SELECTED_DECLARATION_NOT_NATIVE_EXECUTION_PROOF")
+        self.assertEqual(evidence["association"], "OFFICIAL_CATALOGUE_FORM_CONTEXT")
 
     def test_unknown_and_administrative_fields_cannot_be_supplied(self):
         _, receipt = load_form(self.forms, "Forms/Root.tcl")
         source = {key: receipt[key] for key in ("document_id", "source_sha256")}
-        specs, _ = load_parameter_specs(self.forms, "EXISTING NATIVE COMMAND", source, forms_dir=self.forms)
+        specs, _ = load_parameter_specs(self.forms, "EXISTING NATIVE COMMAND", source,
+                                       forms_dir=self.forms, catalogue_forms=("Root",))
         for field in ("license_vendor_name", "forbidden", "arbitrary"):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 render_body({}, {"frmComposite": {field: "new"}}, parameter_specs=specs)
+
+    def test_unrelated_installed_form_cannot_supply_the_commands_schema(self):
+        _, receipt = load_form(self.forms, "Forms/Root.tcl")
+        source = {key: receipt[key] for key in ("document_id", "source_sha256")}
+        with self.assertRaisesRegex(ValueError, 'no documented association'):
+            load_parameter_specs(self.forms, "EXISTING NATIVE COMMAND", source, forms_dir=self.forms)
 
     def test_cyclic_includes_are_rejected(self):
         (self.forms / "Panel.tcl").write_text("GuidoPanel panel { GuidoScript forms/Root.tcl }", encoding="utf8")

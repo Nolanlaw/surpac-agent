@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 import json
 from pathlib import Path, PureWindowsPath
 
@@ -12,12 +13,33 @@ from mcp.shared.message import SessionMessage
 from mcp.types import CallToolResult, JSONRPCMessage, JSONRPCRequest, JSONRPCResponse
 
 from .isolated_executor import load_controller, provider_environment, snapshot, validate_ready
+from .commit_boundary import NOT_SUBMITTED, OUTCOME_UNKNOWN
 
 
 class ExecutionUnavailable(ValueError):
-    def __init__(self, message: str, state="NOT_SUBMITTED"):
+    def __init__(self, message: str, state=NOT_SUBMITTED):
         super().__init__(message)
         self.state = state
+
+
+class IsolatedCallCancelled(asyncio.CancelledError):
+    def __init__(self, state):
+        super().__init__(state)
+        self.state = state
+
+
+@dataclass
+class _QueuedCall:
+    name: str
+    arguments: dict
+    future: asyncio.Future
+    started: bool = False
+    cancelled: bool = False
+
+
+def _observe_failure(future):
+    if not future.cancelled():
+        future.exception()
 
 
 def failure_detail(error: BaseException) -> str:
@@ -87,17 +109,20 @@ async def guest_session(root: Path, config: dict):
 
 
 class IsolatedConnection:
-    def __init__(self, root: Path, *, session_factory=guest_session, inspect=snapshot):
+    def __init__(self, root: Path, *, session_factory=guest_session, inspect=snapshot, max_queue_size=64):
+        if type(max_queue_size) is not int or max_queue_size < 1:
+            raise ValueError('The isolated queue must have a positive capacity')
         self.root = root
         self.session_factory = session_factory
         self.inspect = inspect
         self.state = "DISCONNECTED"
         self.error = None
-        self.queue = asyncio.Queue()
+        self.queue = asyncio.Queue(maxsize=max_queue_size)
         self.task = None
         self.ready = None
         self.identity = None
         self.start_lock = asyncio.Lock()
+        self._closing = False
 
     async def _preflight(self):
         try:
@@ -123,47 +148,73 @@ class IsolatedConnection:
                 self.ready.set_result(None)
                 while True:
                     current = await self.queue.get()
-                    if current is None:
-                        break
-                    name, arguments, future = current
-                    result = await client.call_tool(name, arguments)
-                    if not future.done():
-                        future.set_result(result)
+                    try:
+                        if current is None:
+                            break
+                        if current.cancelled:
+                            continue
+                        current.started = True
+                        result = await client.call_tool(current.name, current.arguments)
+                        current.future.set_result(result)
+                    finally:
+                        self.queue.task_done()
                     current = None
         except BaseException as error:
             self.state, self.error = "BROKEN", failure_detail(error)
             if not self.ready.done():
                 self.ready.set_exception(ExecutionUnavailable(self.error))
-            if current is not None and not current[2].done():
-                current[2].set_exception(ExecutionUnavailable(self.error, "OUTCOME_UNKNOWN"))
+            if current is not None and not current.future.done():
+                current.future.set_exception(ExecutionUnavailable(self.error, OUTCOME_UNKNOWN))
         finally:
             while not self.queue.empty():
                 queued = self.queue.get_nowait()
-                if queued is not None and not queued[2].done():
-                    queued[2].set_exception(ExecutionUnavailable("Connection ended before this queued request was submitted"))
+                self.queue.task_done()
+                if queued is not None and not queued.future.done():
+                    queued.future.set_exception(ExecutionUnavailable("Connection ended before this queued request was submitted"))
             if self.state != "BROKEN":
                 self.state = "CLOSED"
 
     async def call(self, name: str, arguments: dict):
-        async with self.start_lock:
-            if self.state in ("BROKEN", "CLOSED"):
-                raise ExecutionUnavailable("No automatic reconnect after connection loss: " + str(self.error))
-            config, identity = await self._preflight()
-            if self.task is None:
-                self.ready = asyncio.get_running_loop().create_future()
-                self.task = asyncio.create_task(self._actor(config, identity))
-            await self.ready
-            future = asyncio.get_running_loop().create_future()
-            await self.queue.put((name, arguments, future))
-        # Caller cancellation does not cancel/resend the already submitted command.
-        return await asyncio.shield(future)
+        queued = None
+        try:
+            async with self.start_lock:
+                if self._closing or self.state in ("BROKEN", "CLOSED"):
+                    raise ExecutionUnavailable("No automatic reconnect after connection loss: " + str(self.error))
+                if self.queue.full():
+                    raise ExecutionUnavailable('Isolated request queue is full')
+                config, identity = await self._preflight()
+                if self._closing:
+                    raise ExecutionUnavailable('Isolated connection is closing')
+                if self.task is None:
+                    self.ready = asyncio.get_running_loop().create_future()
+                    self.ready.add_done_callback(_observe_failure)
+                    self.task = asyncio.create_task(self._actor(config, identity))
+                await asyncio.shield(self.ready)
+                if self._closing or self.state != 'CONNECTED':
+                    raise ExecutionUnavailable('Isolated connection ended before this request was submitted')
+                queued = _QueuedCall(name, arguments, asyncio.get_running_loop().create_future())
+                try:
+                    self.queue.put_nowait(queued)
+                except asyncio.QueueFull as error:
+                    raise ExecutionUnavailable('Isolated request queue is full') from error
+            return await asyncio.shield(queued.future)
+        except asyncio.CancelledError as error:
+            if queued is not None and queued.started:
+                queued.future.add_done_callback(_observe_failure)
+                raise IsolatedCallCancelled(OUTCOME_UNKNOWN) from error
+            if queued is not None:
+                queued.cancelled = True
+                queued.future.cancel()
+            raise IsolatedCallCancelled(NOT_SUBMITTED) from error
 
     async def close(self):
+        self._closing = True
         if self.task is None:
             return
-        await self.queue.put(None)
         try:
-            await asyncio.wait_for(asyncio.shield(self.task), timeout=5)
+            async with asyncio.timeout(5):
+                await self.queue.put(None)
+                await asyncio.shield(self.task)
         except TimeoutError:
             self.task.cancel()
             await self.task

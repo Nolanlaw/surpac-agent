@@ -372,7 +372,37 @@ def load_command_source(root, function_name, source, *, library=None):
     raise ValueError('This installed passage does not document the exact requested native command')
 
 
-def load_parameter_specs(root, function_name, source, *, library=None, forms_dir=None):
+def _installed_form_association(directory, receipt, function_name, catalogue_forms, library):
+    from .native_functions import metadata_text, parse_catalogue
+    from .native_form_links import help_form_links
+
+    filename = receipt['document_id'].removeprefix('Forms/')
+    stem = Path(filename).stem
+    context = 'frm' + stem if stem.isdigit() else stem
+    share = directory.parent.parent
+    if catalogue_forms is None and directory.parent.name.casefold() == 'resource':
+        catalogue = share / 'etc/sysdefaults.ssi'
+        if catalogue.is_file() and catalogue.stat().st_size <= 4 * 1024 * 1024:
+            catalogue_forms = parse_catalogue(catalogue.read_text(encoding='utf8')).get(function_name, ())
+    if any((form[3:] if re.fullmatch(r'frm\d+', form) else form).casefold() == stem.casefold()
+           for form in catalogue_forms or ()):
+        return context, 'OFFICIAL_CATALOGUE_FORM_CONTEXT'
+    normalized = re.sub(r'[^A-Z0-9]', '', function_name.upper())
+    if normalized and re.sub(r'[^A-Z0-9]', '', stem.upper()) == normalized:
+        matches = [path for path in directory.glob('*.tcl')
+                   if re.sub(r'[^A-Z0-9]', '', path.stem.upper()) == normalized]
+        if len(matches) == 1:
+            return context, 'EXACT_NORMALISED_FORM_FILENAME'
+    help_root = library.help_root if library is not None else share / 'refman/english'
+    _, proofs = help_form_links(directory, help_root, {function_name}, metadata_text,
+                               form_paths=[directory / filename])
+    root_sha = next(item['sha256'] for item in receipt['dependencies'] if item['document_id'] == receipt['document_id'])
+    if any(proof['form_sha256'] == root_sha for proof in proofs):
+        return context, 'OFFICIAL_HELP_ID_COMMAND_LINK'
+    raise ValueError('The selected installed form has no documented association with ' + function_name)
+
+
+def load_parameter_specs(root, function_name, source, *, library=None, forms_dir=None, catalogue_forms=None):
     """Validate the existing help citation, then read those same original bytes."""
     if isinstance(source, dict) and str(source.get("document_id", "")).startswith("Forms/"):
         if set(source) != {"document_id", "source_sha256"}:
@@ -381,11 +411,16 @@ def load_parameter_specs(root, function_name, source, *, library=None, forms_dir
         from .native_functions import declared_specs
         directory = (Path(forms_dir) if forms_dir is not None else
                      surpac_executable(Path(root)).parents[2] / "share/resource/forms")
+        if not isinstance(function_name, str) or not re.fullmatch(r'[A-Z0-9][A-Z0-9 _/().-]{0,119}', function_name):
+            raise ValueError('Use an exact literal uppercase native command')
+        if not isinstance(source['source_sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', source['source_sha256']):
+            raise ValueError('Use the exact SHA256 returned by installed form discovery')
         definition, receipt = load_form(directory, source["document_id"], source["source_sha256"])
-        form_id = definition["form_id"]
-        specs = declared_specs({form_id: list(definition["fields"]) + list(definition["tables"])},
+        context, association = _installed_form_association(directory, receipt, function_name, catalogue_forms, library)
+        form_id = definition['form_id']
+        specs = declared_specs({form_id: list(definition['fields']) + list(definition['tables'])},
                                {form_id: definition})
-        return specs, dict(receipt, function_name=function_name)
+        return specs, dict(receipt, function_name=function_name, association=association, form_context=context)
     text, receipt = _load_help_source(root, source, library)
     specs = extract_parameter_specs(text, function_name)
     receipt.update(function_name=function_name, source=receipt.get("source_kind", "INSTALLED_OFFICIAL_HELP"))

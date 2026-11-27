@@ -143,11 +143,11 @@ class NormalizeInput(StrictInput):
     )
 
 
-def hints(readonly: bool, idempotent: bool = True) -> ToolAnnotations:
+def hints(readonly: bool) -> ToolAnnotations:
     return ToolAnnotations(
         readOnlyHint=readonly,
         destructiveHint=False,
-        idempotentHint=idempotent,
+        idempotentHint=readonly,
         openWorldHint=False,
     )
 
@@ -339,7 +339,7 @@ def register(mcp, project_root: Path | None = None):
         }
         return res
 
-    @mcp.tool(name="intake_normalize", annotations=hints(False, idempotent=False))
+    @mcp.tool(name="intake_normalize", annotations=hints(False))
     async def normalize(params: NormalizeInput) -> dict:
         """Normalize drillhole tables into clean standard CSVs under a fresh run ID.
 

@@ -16,6 +16,7 @@ sys.path.insert(0, str(PROJECT / "src"))
 from surpac_bridge.trajectory import desurvey
 from surpac_bridge.runtime import surpac_executable
 from surpac_bridge.native_process import launch_surpac
+from surpac_bridge.commit_boundary import atomic_write_json, read_process_start_time
 
 EXE = surpac_executable(PROJECT)
 HELD_OUT = {"RC025", "RC026", "RC027", "RC028"}
@@ -171,15 +172,21 @@ def launch(run):
     if sha(EXE) != plan["native_exe_sha256"]:
         raise ValueError("Surpac executable changed")
     marker = run / "launch.json"
+    plan_sha256 = sha(run / "plan.json")
     with marker.open("x", encoding="utf-8") as stream:
-        json.dump({"state": "LAUNCHING", "plan_sha256": sha(run / "plan.json")}, stream)
+        json.dump({"state": "LAUNCHING", "plan_sha256": plan_sha256}, stream)
     with (run / "surpac.stdout.log").open("xb") as out, (run / "surpac.stderr.log").open("xb") as err:
         child = launch_surpac(arguments, root=PROJECT, cwd=run,
                               stdout=out, stderr=err, env=child_env)
-    marker.write_text(json.dumps({"state": "RUNNING", "pid": child.pid, "argv": arguments,
-                                  "driver_override_env": override,
-                                  "execution_desktop": getattr(child, 'desktop_name', 'isolated_guest_desktop'),
-                                  "plan_sha256": sha(run / "plan.json")}), encoding="utf-8")
+    pid_start_time = read_process_start_time(child.pid)
+    if pid_start_time is not None and child.poll() is not None:
+        # The process handle returned by launch still identifies the original
+        # child. Its exit makes a subsequent PID lookup unsafe to attribute.
+        pid_start_time = None
+    atomic_write_json(marker, {"state": "RUNNING", "pid": child.pid, "pid_start_time": pid_start_time,
+                              "argv": arguments, "driver_override_env": override,
+                              "execution_desktop": getattr(child, 'desktop_name', 'isolated_guest_desktop'),
+                              "plan_sha256": plan_sha256})
     print(json.dumps({"run": run.name, "state": "RUNNING", "pid": child.pid}))
 
 

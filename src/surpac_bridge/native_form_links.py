@@ -33,7 +33,7 @@ def help_commands(raw):
     return documented_command_names(read_html_file(Path('.'), raw_bytes=raw))
 
 
-def help_form_links(forms_dir, help_root, functions, decode):
+def help_form_links(forms_dir, help_root, functions, decode, *, form_paths=None):
     """Return context→command associations, each backed by all three sources."""
     forms_dir, help_root = Path(forms_dir), Path(help_root)
     alias = help_root / 'Data/Alias.xml'
@@ -50,7 +50,7 @@ def help_form_links(forms_dir, help_root, functions, decode):
         if (key.isdigit() and not relative.is_absolute() and '..' not in relative.parts
                 and ':' not in link and '\\' not in link and relative.suffix.lower() in {'.htm', '.html'}):
             maps.setdefault(key, set()).add(relative.as_posix())
-    paths = sorted(forms_dir.glob('*.tcl'))
+    paths = sorted(forms_dir.glob('*.tcl') if form_paths is None else form_paths)
     if len(paths) > 5000:
         raise ValueError('Installed form inventory exceeds the bounded catalog')
     associations, proofs = {}, []

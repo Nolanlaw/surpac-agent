@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from surpac_bridge.trajectory import desurvey
 from surpac_bridge.native_lock import acquire_native_lock, release_native_lock
-from surpac_bridge.native import process_alive
+from surpac_bridge.commit_boundary import atomic_write_json, process_generation_alive
 from surpac_bridge.geostat import predict, equidistant_neighbourhoods
 from surpac_bridge.runtime import powershell_executable, isolate_native_config
 from course_replay import EXE, launch
@@ -39,6 +39,7 @@ from deposit_estimator_macros import estimator_settings, prediction_settings, re
 RECIPE = 'independent-deposit-v1'
 MISSING = {'', 'null', 'nan', 'na', 'n/a'}
 UNITS = {'percent', 'ppm', 'gpt', 'ppb', 'source_unit'}
+TERMINAL_JOBS = {'SUCCEEDED', 'FAILED', 'CANCELLED', 'VERIFICATION_FAILED'}
 PS = str(powershell_executable())
 IMPLEMENTATION = ('tools/deposit_workflow.py', 'tools/deposit_mcp_tools.py',
     'tools/deposit_estimator_macros.py','surpac/experiments/ok_template.tcl',
@@ -49,6 +50,7 @@ IMPLEMENTATION = ('tools/deposit_workflow.py', 'tools/deposit_mcp_tools.py',
     'src/surpac_bridge/native_process.py', 'src/surpac_bridge/execution_environment.py',
     'src/surpac_bridge/trajectory.py', 'src/surpac_bridge/geostat.py',
     'src/surpac_bridge/native_lock.py',
+    'src/surpac_bridge/commit_boundary.py',
     'surpac/experiments/deposit_estimate_template.tcl')
 
 
@@ -70,13 +72,6 @@ def save(path, value):
     text = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
     with path.open('x', encoding='utf8') as stream:
         stream.write(text)
-
-
-def replace_json(path, value):
-    path = Path(path)
-    temporary = path.with_name(path.name + '.' + uuid4().hex + '.tmp')
-    save(temporary, value)
-    temporary.replace(path)
 
 
 def identifier(value):
@@ -543,17 +538,23 @@ class DepositEngine:
         token=uuid4().hex
         acquire_native_lock(self.root,dict(run_id=run.name,recipe=RECIPE,token=token,plan_sha256=args['plan_sha256']))
         job.update(state='LAUNCHING',submitted_at=now(),lock_token=token)
-        replace_json(run/'job.json',job)
+        try:
+            atomic_write_json(run/'job.json',job)
+        except Exception:
+            release_native_lock(self.root,run.name,token)
+            raise
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 launch(run)
             launched=load(run/'launch.json')
             job.update(state='RUNNING',pid=launched['pid'])
+            if 'pid_start_time' in launched:
+                job['pid_start_time']=launched['pid_start_time']
         except Exception as error:
             job.update(state='UNKNOWN_REQUIRES_RECONCILIATION' if (run/'launch.json').exists() else 'FAILED',error=str(error))
-            if job['state']=='FAILED':
-                release_native_lock(self.root,run.name,token)
-        replace_json(run/'job.json',job)
+        atomic_write_json(run/'job.json',job)
+        if job['state']=='FAILED':
+            release_native_lock(self.root,run.name,token)
         return job
 
     def status(self, run_id):
@@ -565,6 +566,9 @@ class DepositEngine:
         self.check_hashes(run,plan['input_files'],skip=plan['mutable_native_inputs'] if (run/'launch.json').exists() else ())
         if job['state']=='SUCCEEDED':
             self.check_hashes(run,load(run/'verified.json')['output_sha256'])
+        if job['state'] in TERMINAL_JOBS:
+            release_native_lock(self.root,run.name,job.get('lock_token'))
+        if job['state']=='SUCCEEDED':
             return job
         receipt={}
         if (run/'native_receipt.tsv').exists():
@@ -597,13 +601,24 @@ class DepositEngine:
             job.update(state=receipt['state'].upper(),error=receipt.get('error'),stage=receipt.get('stage'))
         elif job['state'] in ('PREPARED','FAILED','CANCELLED'):
             return job
-        elif job.get('pid') and process_alive(job['pid']):
-            job.update(state='RUNNING',stage=receipt.get('stage'))
         else:
-            job.update(state='UNKNOWN_REQUIRES_RECONCILIATION',stage=receipt.get('stage'),
-                       error='No completed native receipt or confirmed live process; do not replay this ID')
-        replace_json(run/'job.json',job)
-        if job['state'] in ('SUCCEEDED','FAILED','CANCELLED','VERIFICATION_FAILED'):
+            # A launcher can exit after its atomic marker and before updating
+            # job.json. Recover only the PID from this job's exact launch plan.
+            if not job.get('pid') and (run/'launch.json').exists():
+                launched=load(run/'launch.json')
+                if launched.get('pid') and launched.get('plan_sha256')==job['plan_sha256']:
+                    job['pid']=launched['pid']
+                    if 'pid_start_time' in launched:
+                        job['pid_start_time']=launched['pid_start_time']
+            start_time = job.get('pid_start_time')
+            if (job.get('pid') and ('pid_start_time' not in job or start_time is not None)
+                    and process_generation_alive(job['pid'], start_time) is True):
+                job.update(state='RUNNING',stage=receipt.get('stage'))
+            else:
+                job.update(state='UNKNOWN_REQUIRES_RECONCILIATION',stage=receipt.get('stage'),
+                           error='No completed native receipt or confirmed live process; do not replay this ID')
+        atomic_write_json(run/'job.json',job)
+        if job['state'] in TERMINAL_JOBS:
             release_native_lock(self.root,run.name,job.get('lock_token'))
         return job
 

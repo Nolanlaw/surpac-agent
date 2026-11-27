@@ -12,8 +12,9 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "src"), str(ROOT)]
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
 from surpac_bridge import PRODUCT_VERSION
+from surpac_bridge.sqlite_guard import sqlite_wal_safety_report
 import product_mcp_server as native
-from isolated_mcp import ControllerMCP, result
+from isolated_mcp import ControllerMCP, forwarded_tool, result
 
 # Separate tool names preserve execution context without rewriting session IDs,
 # hidden alias registries, or silently migrating a live native session.
@@ -109,12 +110,12 @@ class AgentMCP(FastMCP):
         listed = [t for name, t in original.items() if name not in HOST_EXCLUDED]
         for name in sorted(GUI_INPUT):
             if name in original:
-                tool = original[name].model_copy(deep=True)
+                tool = forwarded_tool(original[name])
                 tool.description = "ISOLATED GUI ONLY. Use the guest session returned by surpac_gui_open_work_copy. " + (tool.description or "")
                 listed.append(tool)
         for alias, name in GUI_CONTINUATIONS.items():
             if name in original:
-                tool = original[name].model_copy(deep=True)
+                tool = forwarded_tool(original[name])
                 tool.name = alias
                 tool.description = "ISOLATED GUI WORKSPACE ONLY; host-native sessions are not transferable. " + (tool.description or "")
                 listed.append(tool)
@@ -134,6 +135,7 @@ class AgentMCP(FastMCP):
 
     def status(self):
         return dict(schema="surpac-execution-routing/v1", version=PRODUCT_VERSION, mode="native_first",
+            sqlite_runtime=sqlite_wal_safety_report(),
             native_host=dict(state="AVAILABLE_WITHOUT_SANDBOX", root=str(self.root),
                 native_tool_prefix="surpac_", data_tool_prefix="intake_", licence_and_modules="REQUIRE_NATIVE_VERIFICATION"),
             semantic_controls=dict(tool_prefix="surpac_controls_", physical_input=False, sandbox_required=False,

@@ -14,8 +14,6 @@ import sys
 import io
 
 from pydantic import BaseModel,ConfigDict,Field
-from mcp.types import ToolAnnotations
-from mcp.server.fastmcp.exceptions import ToolError
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
@@ -249,7 +247,12 @@ class PlotSectionInput(SectionJobInput):
     prepared_sha256:str=Field(pattern=r'^[a-f0-9]{64}$')
 
 def register(mcp,root):
-    annotations=ToolAnnotations(readOnlyHint=False,destructiveHint=False,idempotentHint=True,openWorldHint=False)
+    # The scientific CLI and deposit_section share the functions above. Only
+    # the host registering the MCP endpoint needs the SDK on its import path.
+    from mcp.server.fastmcp.exceptions import ToolError
+    from mcp.types import ToolAnnotations
+
+    annotations=ToolAnnotations(readOnlyHint=False,destructiveHint=False,idempotentHint=False,openWorldHint=False)
     async def invoke(action,params):
         process=await asyncio.create_subprocess_exec(str(scientific_python(root)),'-X','utf8','-B',str(root/'tools/deposit_validation_mcp.py'),
             action,'--params-json',json.dumps(params.model_dump(),ensure_ascii=False,allow_nan=False),

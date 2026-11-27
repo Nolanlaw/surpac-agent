@@ -48,8 +48,9 @@ For an unwrapped accessible window operation, surpac_controls_open_work_copy ena
 """
 mcp=FastMCP('surpac_agent',instructions=INSTRUCTIONS)
 
-def hints(readonly):
-    return ToolAnnotations(readOnlyHint=readonly,destructiveHint=False,idempotentHint=True,openWorldHint=False)
+def hints(readonly, *, destructive=False, idempotent=None):
+    return ToolAnnotations(readOnlyHint=readonly, destructiveHint=destructive,
+                           idempotentHint=readonly if idempotent is None else idempotent, openWorldHint=False)
 
 def sha(path):
     value=hashlib.sha256()
@@ -205,8 +206,11 @@ def stage_files(params: StageInput, root: Path=ROOT):
 @mcp.tool(name='surpac_get_capabilities',annotations=hints(True))
 async def capabilities() -> dict:
     """Inspect the current installation and advertised product scope, without opening Surpac. File presence is not a licence or module check."""
+    from surpac_bridge.sqlite_guard import sqlite_wal_safety_report
     exe=surpac_executable(ROOT)
     return dict(product='Surpac Agent',version=PRODUCT_VERSION,build=PRODUCT_BUILD,root=str(ROOT),
+        sqlite_runtime=sqlite_wal_safety_report(),
+        rctl_listener_security=dict(tool='surpac_list_sessions', wildcard_status='WILDCARD_BIND_WARNING', scope='IPv4'),
         execution_boundary=require_isolated_gui(ROOT) if (ROOT/'execution.local.json').is_file() else {'mode':'native_host_private_desktop','host_input_enabled':False,'sandbox_required':False},
         python=str(scientific_python(ROOT)),surpac_executable=str(exe),surpac_present=exe.is_file(),
         executable_sha256=await asyncio.to_thread(sha,exe) if exe.is_file() else None,
@@ -236,7 +240,7 @@ async def capabilities() -> dict:
         native_configuration_isolation='New owned sessions, model jobs and plot jobs use per-run SSI_ETC/SSI_PROFILES startup logicals. Pre-existing user windows retain their own startup settings; the bridge does not close them.',
         no_global_configuration_writes=True,originals_preserved=True)
 
-@mcp.tool(name='surpac_stage_inputs',annotations=hints(False))
+@mcp.tool(name='surpac_stage_inputs',annotations=hints(False, idempotent=True))
 async def stage_inputs(params: StageInput) -> dict:
     """Copy selected external project inputs into a fresh hash-checked batch. Returns paths for subsequent intake/model tools; never edits original files or guesses their meanings."""
     return await asyncio.to_thread(stage_files,params)
@@ -246,7 +250,7 @@ async def get_artifact_info(params: ArtifactInfoInput) -> dict:
     """Read SHA256 and size for one explicitly selected project-relative file under runs/ or deliverables/. DTM also reports its paired STR. ASCII DXF2000+ reports actual HEADER INSUNITS metadata, which does not confirm the source coordinate unit. A known unit may be declared in a new session_stage_inputs copy without scaling XYZ. No terminal needed; does not validate geological content or mutate the file."""
     return await asyncio.to_thread(artifact_info,params)
 
-@mcp.tool(name='surpac_stage_mesh_pair',annotations=hints(False))
+@mcp.tool(name='surpac_stage_mesh_pair',annotations=hints(False, idempotent=True))
 async def stage_pair(params: MeshPairStageInput) -> dict:
     """Copy one explicitly selected absolute DTM and its same-named STR into a fresh project batch, preserving filenames, hashes and originals. Returns project-relative paths and SHA256. The DTM may contain a filename reference, so never rename the pair or edit its header. Native compatibility must still be checked by inspect_mesh_artifact; no geological validity is inferred."""
     return await asyncio.to_thread(stage_mesh_pair,params)
@@ -271,7 +275,7 @@ class ProductPlanInput(PlanInput):
 
 # The portable catalog must not advertise actions removed from its actual backend.
 mcp.remove_tool('surpac_plan_task')
-@mcp.tool(name='surpac_plan_task',annotations=hints(False))
+@mcp.tool(name='surpac_plan_task',annotations=hints(False, idempotent=True))
 async def plan_task(params:ProductPlanInput)->dict:
     """Plan a finite composition of advertised drawing, terrain, read, edit, save and view actions. References start at the prior action receipt and must also appear in depends_on. Deposit tools are composed separately by the Agent; historical fixed-case actions are not available here."""
     return await asyncio.to_thread(session_service.tasks.plan,params.task_id,

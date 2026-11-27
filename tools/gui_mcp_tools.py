@@ -100,7 +100,8 @@ def register(mcp, root: Path, service=None):
         except (ValueError, OSError, KeyError) as error:
             raise ToolError(str(error)) from error
 
-    write = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    write = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    destructive = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
     read = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
     @mcp.tool(name="surpac_ui_begin", annotations=write)
@@ -108,17 +109,17 @@ def register(mcp, root: Path, service=None):
         """Begin generic native GUI control of an owned Surpac work copy inside the configured isolated Windows worker. Host mouse/keyboard input is refused; no silent host fallback. Pauses our other native writers until ui_end. Returns actual PID-bound windows and worker generation. Provider setup/reconnect is separate and may affect host focus. GUI is not a filesystem sandbox; preserve originals and work only on copies."""
         return await call(service.begin, params)
 
-    @mcp.tool(name="surpac_ui_observe", annotations=read)
+    @mcp.tool(name="surpac_ui_observe", annotations=write)
     async def observe(params: ObserveInput):
         """See this Surpac window: returns inline screenshot, bounded Win32 controls, window identity and an observation_id. Use for unwrapped functions, menus, dialogs and viewport picking. Coordinates are displayed image pixels. Each observation is single-use for input and expires after120s. Weak controls require a vision-capable model; do not guess unseen UI."""
         return await call(service.observe, params, images=True)
 
-    @mcp.tool(name="surpac_ui_focus", annotations=write)
+    @mcp.tool(name="surpac_ui_focus", annotations=destructive)
     async def focus(params: WindowInput):
         """Bring an exact returned Surpac window to the foreground and return a fresh screenshot. Explicit foreground action; never switches to Codex, DSH, terminals or unrelated apps. Use before input if this window is not foreground."""
         return await call(service.focus, params, images=True)
 
-    @mcp.tool(name="surpac_ui_act", annotations=write)
+    @mcp.tool(name="surpac_ui_act", annotations=destructive)
     async def act(params: ActInput):
         """Perform ONE screenshot-grounded Surpac click, literal text entry, key chord, scroll, move or drag, then return new visual feedback. No per-function macro is required. Rechecks PID generation, window bounds, focus and occlusion. INPUT_SENT proves delivery only; inspect next UI and verify artifacts. On unknown outcome inspect same command_id and observe; never blind-resend. No shell, arbitrary Tcl or app-switch actions."""
         return await call(service.act, params, images=True)
@@ -128,7 +129,7 @@ def register(mcp, root: Path, service=None):
         """Read the persisted receipt for the same GUI input without sending any input. An archived screenshot or INPUT_SENT is not current task success. Reobserve before further actions."""
         return await call(service.get_action, params)
 
-    @mcp.tool(name="surpac_ui_end", annotations=write)
+    @mcp.tool(name="surpac_ui_end", annotations=destructive)
     async def end(params: EndInput) -> dict:
         """Release this GUI coordination lease after ending native selections/forms and observing idle UI, or after normally closing its owned process. Does not cancel native functions, undo or certify work. Resume native object/file readback with fresh digests. Never delete another lock to force release."""
         return await call(service.end, params)

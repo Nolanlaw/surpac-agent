@@ -7,7 +7,7 @@ execution API.
 from __future__ import annotations
 
 import ctypes
-import hashlib
+import locale
 import os
 import socket
 import struct
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .native import SURPAC_EXE
+from .file_fingerprints import FileFingerprintCache
 
 
 _SHARED_MEMORY_SIZE = 88
@@ -29,6 +30,9 @@ _ERROR_INSUFFICIENT_BUFFER = 122
 _LOOPBACK = "127.0.0.1"
 _REQUEST_PREFIX = b"RCTL\nTCLSCRIPTBEGIN\n"
 _REQUEST_SUFFIX = b"\nTCLSCRIPTEND\n"
+_RESULT_PREFIX = b"TCLRESULTBEGIN\n"
+_RESULT_SUFFIX = b"TCLRESULTEND\n"
+_executable_fingerprints = FileFingerprintCache()
 
 
 class SessionIdentityError(RuntimeError):
@@ -131,11 +135,7 @@ def _same_path(left: str | Path, right: str | Path) -> bool:
 
 
 def _sha256_file(path: str | Path) -> str:
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return _executable_fingerprints.read(path)[1]
 
 
 def _session_id(pid: int, start_time: int, executable_fingerprint: str, version: str, port: int) -> str:
@@ -298,8 +298,8 @@ class _TcpRowOwnerPid(ctypes.Structure):
     )
 
 
-def _listener_owner_pids(port: int) -> set[int]:
-    """Return PIDs listening on this IPv4 loopback or wildcard port."""
+def _listener_bindings(port: int) -> set[tuple[str, int]]:
+    """Return the IPv4 listening addresses and owning PIDs for this port."""
     if os.name != "nt":
         raise OSError("Surpac listener ownership checks are available only on Windows")
     iphlpapi = ctypes.WinDLL("iphlpapi", use_last_error=True)
@@ -342,19 +342,35 @@ def _listener_owner_pids(port: int) -> set[int]:
     count = ctypes.c_ulong.from_buffer(buffer).value
     row_size = ctypes.sizeof(_TcpRowOwnerPid)
     first_row = ctypes.addressof(buffer) + ctypes.sizeof(ctypes.c_ulong)
-    owners: set[int] = set()
+    bindings: set[tuple[str, int]] = set()
     for index in range(count):
         address = first_row + index * row_size
         row = _TcpRowOwnerPid.from_buffer_copy(ctypes.string_at(address, row_size))
         local_port = socket.ntohs(int(row.local_port) & 0xFFFF)
-        local_address = socket.ntohl(int(row.local_address))
-        if (
-            row.state == _TCP_STATE_LISTEN
-            and local_port == port
-            and local_address in (0, 0x7F000001)
-        ):
-            owners.add(int(row.owning_pid))
-    return owners
+        if row.state == _TCP_STATE_LISTEN and local_port == port:
+            local_address = socket.inet_ntoa(struct.pack('<I', row.local_address))
+            bindings.add((local_address, int(row.owning_pid)))
+    return bindings
+
+
+def _listener_owner_pids(port: int) -> set[int]:
+    """Return the same owners reachable through the IPv4 loopback check."""
+    return {pid for address, pid in _listener_bindings(port) if address in (_LOOPBACK, '0.0.0.0')}
+
+
+def inspect_listener_security(port: int, expected_pid: int) -> dict:
+    bindings = sorted(_listener_bindings(port))
+    owners = {pid for address, pid in bindings if address in (_LOOPBACK, '0.0.0.0')}
+    if any(address == '0.0.0.0' for address, _ in bindings):
+        status = 'WILDCARD_BIND_WARNING'
+    elif owners != {expected_pid}:
+        status = 'LISTENER_OWNER_UNVERIFIED'
+    elif any(address != _LOOPBACK and pid == expected_pid for address, pid in bindings):
+        status = 'NON_LOOPBACK_BIND_WARNING'
+    else:
+        status = 'LOOPBACK_ONLY'
+    return dict(status=status, port=port, expected_pid=expected_pid, owner_matches=owners == {expected_pid},
+                bindings=[dict(address=address, pid=pid) for address, pid in bindings])
 
 
 def discover_sessions(executable: str | Path = SURPAC_EXE) -> list[SessionIdentity]:
@@ -450,6 +466,10 @@ class NativeSessionClient:
         errors are returned to the caller without an automatic retry because
         the native side may already have executed the command.
         """
+        return self.request_with_dispatch(script, None)
+
+    def request_with_dispatch(self, script: str, before_send) -> str:
+        """Let a caller persist dispatch intent immediately before the first send."""
         payload = encode_request(script)
         _validate_identity(self.identity)
         deadline = time.monotonic() + self.timeout
@@ -470,6 +490,8 @@ class NativeSessionClient:
             if _listener_owner_pids(self.identity.port) != {self.identity.pid}:
                 raise SessionIdentityError("Surpac RCTL port owner changed before request send")
             channel.settimeout(remaining())
+            if before_send is not None:
+                before_send()
             channel.sendall(payload)
             while True:
                 channel.settimeout(remaining())
@@ -483,14 +505,18 @@ class NativeSessionClient:
                     )
                 chunks.append(chunk)
 
-        if not chunks:
-            raise EOFError("Surpac closed the RCTL connection without a response")
-        try:
-            # The probe observed CP936 on this build. Business values must use
-            # UTF-8 receipt files; this return value is for diagnostic text.
-            response = b"".join(chunks).decode("cp936", "strict")
-        except UnicodeDecodeError as error:
-            raise SessionProtocolError("RCTL response ended with invalid or truncated CP936 text") from error
-        if not response.startswith("TCLRESULTBEGIN\n") or not response.endswith("TCLRESULTEND\n"):
+        response = b"".join(chunks)
+        if not response.startswith(_RESULT_PREFIX) or not response.endswith(_RESULT_SUFFIX):
             raise SessionProtocolError("RCTL response is unframed or truncated; reconcile the native receipt")
-        return response
+        # Only the diagnostic body uses the native process encoding. Business
+        # values come from the independent UTF-8 receipt files.
+        body = response[len(_RESULT_PREFIX):-len(_RESULT_SUFFIX)]
+        for encoding in dict.fromkeys(('utf-8', locale.getpreferredencoding(False), 'cp936')):
+            try:
+                diagnostic = body.decode(encoding)
+                break
+            except (UnicodeDecodeError, LookupError):
+                continue
+        else:
+            diagnostic = body.decode('utf-8', errors='backslashreplace')
+        return _RESULT_PREFIX.decode('ascii') + diagnostic + _RESULT_SUFFIX.decode('ascii')
