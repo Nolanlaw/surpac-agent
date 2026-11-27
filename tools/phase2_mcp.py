@@ -14,7 +14,9 @@ from surpac_bridge.diagnostics import EnvelopeLevel, OperationRejected, make_dia
 from surpac_bridge.form_compiler import FormCompiler, FormObservationCache, validate_form
 from surpac_bridge.operation_ledger import DispatchResult, unknown_outcome
 from surpac_bridge.operation_registry import OperationSpec
-from surpac_bridge.sidecar_blockmodel import BlockModelReader, ImmutableArtifact, MDL_PROBE, NATIVE_CSV
+from surpac_bridge.sidecar_blockmodel import (
+    BlockModelReader, ImmutableArtifact, MDL_BINARY_V1_V3_V4, MDL_PROBE, NATIVE_CSV,
+)
 from surpac_bridge.vendor_errata import default_firewall
 
 
@@ -46,7 +48,7 @@ def _schema(properties, required):
 
 def phase2_operations():
     routes = (
-        (ISSUE, 'Issue a capability token for a SHA-pinned staged STR or block CSV.',
+        (ISSUE, 'Issue a capability token for a SHA-pinned staged STR, block CSV or verified MDL.',
          _schema({**_STAGED, 'scope': _selection(mining_ir.STR_SCOPE, mining_ir.BLOCK_SCOPE),
                   'allowed_ops': {'type': 'array', 'minItems': 1, 'maxItems': 3, 'uniqueItems': True,
                                   'items': _selection(mining_ir.QUERY, mining_ir.SET_DESC, mining_ir.MIDPOINT, mining_ir.BLOCK_SCAN)}},
@@ -206,8 +208,11 @@ class Phase2Tools:
             if op_id != ISSUE:
                 return await asyncio.to_thread(self._read, op_id, args)
             scope = args['scope']
-            artifact = await asyncio.to_thread(self._staged, args, {'.str'} if scope == mining_ir.STR_SCOPE else {'.csv'})
-            target = artifact if scope == mining_ir.STR_SCOPE else BlockModelReader.open(artifact, NATIVE_CSV)
+            string_scope = scope == mining_ir.STR_SCOPE
+            target = await asyncio.to_thread(self._staged, args, {'.str'} if string_scope else {'.csv', '.mdl'})
+            if not string_scope:
+                track = MDL_BINARY_V1_V3_V4 if target.path.suffix.casefold() == '.mdl' else NATIVE_CSV
+                target = await asyncio.to_thread(BlockModelReader.open, target, track)
             capability = self.authority.issue(principal=principal, workspace_generation=generation, scope=scope,
                                               allowed_ops=args['allowed_ops'], resource=target)
             return dict(capability=capability.token, expires_at=capability.expires_at, scope=capability.scope,

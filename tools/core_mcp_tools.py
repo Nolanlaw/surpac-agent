@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from isolated_mcp import result
 from phase2_mcp import Phase2Tools, RUN as MINING_RUN, phase2_operations, read_reply
-from phase3_mcp import PHASE3_ROUTE, phase3_operations, run_phase3
+from phase3_mcp import DRILL_GEOMETRY, PHASE3_ROUTE, phase3_operations, run_phase3
 from surpac_bridge import geo_icd
 from surpac_bridge.commit_boundary import COMMITTED, NOT_SUBMITTED, OUTCOME_UNKNOWN, QUARANTINED, VERIFIED_PARTIAL
 from surpac_bridge.diagnostics import EffectState, EnvelopeLevel, OperationRejected, make_diagnostic
@@ -435,6 +435,11 @@ class CoreTools:
     async def operation_run(self, op_id, arguments, idempotency_key, workspace_generation=None):
         if op_id == "deposit.qaqc@1":
             validate_qaqc(arguments)
+        elif op_id == DRILL_GEOMETRY:
+            self.registry.get(op_id)
+            from surpac_bridge.drill_pattern_geometry import reject_explosive_geometry_inputs
+
+            reject_explosive_geometry_inputs(arguments)
         spec, params = self.registry.prepare(op_id, arguments)
         if spec.tool_name == PHASE3_ROUTE:
             if workspace_generation not in (None, 0):

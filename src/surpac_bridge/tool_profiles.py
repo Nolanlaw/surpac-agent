@@ -26,7 +26,7 @@ SURVEY_TOOLS = frozenset({
 EXTENSIONS = dict(resource=RESOURCE_TOOLS, mining=MINING_TOOLS, survey=SURVEY_TOOLS)
 
 _RESOURCE_GROUPS = frozenset({"geostat", "resource", "solid"})
-_MINING_GROUPS = _RESOURCE_GROUPS | {"openpit", "underground", "blast", "plotting"}
+_MINING_GROUPS = _RESOURCE_GROUPS | {"openpit", "underground", "blast", "plotting", "drill_pattern"}
 _SURVEY_GROUPS = frozenset({"survey", "plotting", "solid"})
 PHASE3_GROUPS = dict(core=_MINING_GROUPS | _SURVEY_GROUPS, full=_MINING_GROUPS | _SURVEY_GROUPS,
                      resource=_RESOURCE_GROUPS, mining=_MINING_GROUPS, survey=_SURVEY_GROUPS,

@@ -17,6 +17,19 @@ import zipfile
 VERSION = "3.13.17"
 URL = f"https://www.python.org/ftp/python/{VERSION}/python-{VERSION}-embed-amd64.zip"
 SHA256 = "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
+MINIMUM_RELEASE_SQLITE = (3, 51, 3)
+
+
+def verify_runtime_sqlite_version(version_info):
+    """Enforce the forward SQLite floor for the embedded release runtime."""
+    if (not isinstance(version_info, (tuple, list)) or len(version_info) != 3
+            or any(type(part) is not int or part < 0 for part in version_info)):
+        raise RuntimeError("Embedded runtime did not report a valid SQLite version")
+    version = ".".join(map(str, version_info))
+    if tuple(version_info) < MINIMUM_RELEASE_SQLITE:
+        minimum = ".".join(map(str, MINIMUM_RELEASE_SQLITE))
+        raise RuntimeError(f"Embedded SQLite {version} fails the WAL-reset release gate. Use SQLite {minimum}+.")
+    return version
 
 
 def prepare(output):
@@ -59,16 +72,24 @@ def prepare(output):
         "Lib/site-packages/win32/lib\nLib/site-packages/Pythonwin\n"
         "Lib/site-packages/pywin32_system32\n../src\n../tools\n..\n", encoding="utf8")
     probe = subprocess.run([str(output / "python.exe"), "-X", "utf8", "-B", "-c",
-        "import sys,mcp,numpy,scipy,openpyxl,pykrige,shapely,win32api; "
+        "import json,sqlite3,sys,mcp,numpy,scipy,openpyxl,pykrige,shapely,win32api; "
         "from shapely import geos_version_string; "
-        "print(sys.version); print(shapely.__version__,geos_version_string)"],
+        "print(json.dumps(dict(python=sys.version, shapely=shapely.__version__, geos=geos_version_string, "
+        "sqlite_version_info=sqlite3.sqlite_version_info)))"],
         capture_output=True, text=True, encoding="utf8", timeout=25)
     if probe.returncode:
         raise RuntimeError("Private runtime import probe failed: " + probe.stderr[-3000:])
+    try:
+        observed = json.loads(probe.stdout)
+        version = verify_runtime_sqlite_version(observed["sqlite_version_info"])
+        probe_summary = observed["python"] + "\n" + observed["shapely"] + " " + observed["geos"]
+    except (ValueError, KeyError, TypeError) as issue:
+        raise RuntimeError("Embedded runtime probe did not report its dependencies") from issue
     report = dict(state="PRIVATE_RUNTIME_IMPORTS_VERIFIED", python_url=URL,
         python_sha256=SHA256, requirements_sha256=hashlib.sha256(
             (root / "requirements-release.lock.txt").read_bytes()).hexdigest(),
-        probe=probe.stdout.strip(), global_install=False, surpac_bundled=False,
+        probe=probe_summary, sqlite_version=version, sqlite_wal_safe=True,
+        global_install=False, surpac_bundled=False,
         optional_winapp_bundled=False, native_execution_verified=False)
     (output.parent / "runtime-build.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     return report

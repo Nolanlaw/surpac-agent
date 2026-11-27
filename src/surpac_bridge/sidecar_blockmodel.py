@@ -1,4 +1,4 @@
-"""Read-only native CSV, registered MDL header and managed-reader tracks."""
+"""Read-only native CSV, MDL binary, legacy MDL probe and managed-reader tracks."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from .diagnostics import OperationRejected
 
 NATIVE_CSV = "native_export_csv"
 MDL_PROBE = "mdl_binary_probe"
+MDL_BINARY_V1_V3_V4 = "mdl_binary_v1_v3_v4_verified"
 MANAGED = "dotnet_bridge_contract"
 UNREGISTERED = "UNREGISTERED_MDL_RECORD_LAYOUT"
 MDL_V4_MAGIC = b"### Block Model ###\nVersion 4.0\n\x00"
@@ -28,6 +29,15 @@ INTERNAL_HEADER_SIZE = 0xE0
 INTERNAL_SIGNATURE_SIZE = 21
 _NATIVE_COLUMNS = {f"_{axis}cen": axis for axis in "xyz"} | {f"_{axis}ext": "d" + axis for axis in "xyz"}
 _FLOAT_COLUMNS = {"x", "y", "z", "dx", "dy", "dz", "ore_fraction", "partial_fraction"}
+_GEOMETRY_FIELDS = ("x", "y", "z", "dx", "dy", "dz")
+_MDL_MAGIC = b"### Block Model ###\n"
+_MDL_VERSIONS = {f"Version {version}\n".encode("ascii"): version for version in ("1.0", "3.0", "4.0")}
+_MDL_AUDIT_MARKER = b"\xff\xff\xff\xf0"
+_MDL_AUDIT_TAG = b"\r\n!AA!\r\n"
+_U32 = struct.Struct(">I")
+_KEY_STRUCTS = {4: _U32, 8: struct.Struct(">2I")}
+_MDL_TYPES = {1: struct.Struct(">i"), 2: struct.Struct(">d"), 3: struct.Struct(">i"),
+              4: struct.Struct(">i"), 18: struct.Struct(">f")}
 
 
 def _mdl_problem(cause):
@@ -166,10 +176,12 @@ class BlockModelReader:
     track: str
     layout: CsvLayout = field(default_factory=CsvLayout)
     managed_reader: ManagedReader | None = None
+    world_coordinates: bool = True
 
     @classmethod
-    def open(cls, immutable_artifact, adapter_fingerprint, *, layout=None, managed_reader=None):
-        if adapter_fingerprint not in {NATIVE_CSV, MDL_PROBE}:
+    def open(cls, immutable_artifact, adapter_fingerprint, *, layout=None, managed_reader=None,
+             world_coordinates=True):
+        if adapter_fingerprint not in {NATIVE_CSV, MDL_PROBE, MDL_BINARY_V1_V3_V4}:
             if (not isinstance(adapter_fingerprint, str)
                     or not re.fullmatch(r"dotnet_bridge_contract@sha256:[a-f0-9]{64}", adapter_fingerprint)
                     or managed_reader is None or managed_reader.fingerprint != adapter_fingerprint):
@@ -178,17 +190,32 @@ class BlockModelReader:
             artifact = (immutable_artifact if isinstance(immutable_artifact, ImmutableArtifact)
                         else ImmutableArtifact.pin(immutable_artifact))
         except (ValueError, OSError) as issue:
-            if adapter_fingerprint == MDL_PROBE:
+            if adapter_fingerprint in (MDL_PROBE, MDL_BINARY_V1_V3_V4):
                 raise _mdl_problem('The selected MDL artifact could not be verified.') from issue
             raise
         if adapter_fingerprint == MDL_PROBE:
             mdl_binary_probe(artifact)
-        return cls(artifact, adapter_fingerprint, layout or CsvLayout(), managed_reader)
+        elif adapter_fingerprint == MDL_BINARY_V1_V3_V4:
+            with artifact.open_binary() as stream:
+                _checked_mdl_header(stream)
+        return cls(artifact, adapter_fingerprint, layout or CsvLayout(), managed_reader, world_coordinates)
 
     def probe(self):
-        if self.track != MDL_PROBE:
-            raise ValueError("Select the mdl_binary_probe track for an MDL header")
-        return mdl_binary_probe(self.artifact)
+        """Inspect the legacy header or verify the complete record section for the direct track."""
+        if self.track == MDL_PROBE:
+            return mdl_binary_probe(self.artifact)
+        if self.track == MDL_BINARY_V1_V3_V4:
+            with self.artifact.open_binary() as stream:
+                header = _checked_mdl_header(stream)
+                records = _mdl_records(stream, header)
+                while True:
+                    try:
+                        next(records)
+                    except StopIteration as end:
+                        offset, has_audit = end.value
+                        return dict(header.metadata(), sha256=self.artifact.sha256, record_layout=self.track,
+                                    record_end=offset, has_audit_trail=has_audit)
+        raise ValueError("Select an MDL track for an MDL header")
 
     def scan(self, projection=None, bounds=None, filter_fn=None, batch_rows=50_000):
         """Yield ordered batches. Bounds select world XYZ centroids inclusively."""
@@ -205,6 +232,8 @@ class BlockModelReader:
             projection = tuple(projection)
         if self.track == NATIVE_CSV:
             yield from self._scan_csv(projection, bounds, filter_fn, batch_rows)
+        elif self.track == MDL_BINARY_V1_V3_V4:
+            yield from self._scan_mdl(projection, bounds, filter_fn, batch_rows)
         else:
             if self.managed_reader.fingerprint != self.track:
                 raise ValueError("Managed reader version changed")
@@ -215,6 +244,29 @@ class BlockModelReader:
                     if not isinstance(batch, (list, tuple)) or not 1 <= len(batch) <= batch_rows:
                         raise ValueError("Managed reader violated the batch contract")
                     yield batch
+
+    def _scan_mdl(self, projection, bounds, filter_fn, batch_rows):
+        with self.artifact.open_binary() as stream:
+            header = _checked_mdl_header(stream)
+            names = (*_GEOMETRY_FIELDS, *(attribute["name"] for attribute in header.attributes))
+            if projection is not None and not set(projection) <= set(names):
+                raise ValueError("Unknown projection field")
+            batch = []
+            for local, world, extents, attributes in _mdl_records(stream, header):
+                if bounds is not None and any(value < lo or value > hi for value, lo, hi in zip(world, *bounds)):
+                    continue
+                row = dict(zip(names, (*(world if self.world_coordinates else local), *extents, *attributes)))
+                if filter_fn is not None and not filter_fn(MappingProxyType(row)):
+                    continue
+                batch.append(row if projection is None else {key: row[key] for key in projection})
+                if len(batch) == batch_rows:
+                    self.artifact.check(stream)
+                    yield batch
+                    self.artifact.check(stream)
+                    batch = []
+            if batch:
+                self.artifact.check(stream)
+                yield batch
 
     def _scan_csv(self, projection, bounds, filter_fn, batch_rows):
         with self.artifact.open_binary() as binary:
@@ -300,20 +352,243 @@ def parse_blockmodel_data_header(header, *, layout, signature_size):
     return dict(zip(("StoreType", "StoreTypeSize", "Cols", "Rows", "Levels", "StoreByLevel"), fields))
 
 
+def _unpack_mdl(stream, field_format):
+    raw = stream.read(field_format.size)
+    if len(raw) != field_format.size:
+        raise ValueError("Truncated MDL field")
+    return field_format.unpack(raw)
+
+
+def _mdl_text(stream, *, label=False):
+    raw = bytearray()
+    while chunk := stream.peek(1):
+        end = chunk.find(b"\0")
+        if end >= 0:
+            raw.extend(stream.read(end + 1)[:-1])
+            break
+        raw.extend(stream.read(len(chunk)))
+    else:
+        raise ValueError("Unterminated MDL text")
+    if label and any(byte < 32 for byte in raw):
+        raise ValueError("MDL name or description contains a control byte")
+    try:
+        return raw.decode("gb18030")
+    except UnicodeDecodeError:
+        return raw.decode("utf-8")
+
+
+@dataclass(frozen=True)
+class _MdlHeader:
+    version: str
+    model_name: str
+    description: str
+    flags: int | None
+    user_lvl: int
+    max_lvls: tuple[int, int, int]
+    key_size: int
+    origin: tuple[float, float, float]
+    root_ext: tuple[float, float, float]
+    user_ext: tuple[float, float, float]
+    matrix: tuple[float, ...] | None
+    rotation: GridTransform | None
+    extra: int | None
+    attributes: tuple[dict, ...]
+    calculated_attributes: tuple[dict, ...]
+    attribute_groups: tuple[tuple[str, ...], ...]
+    record_offset: int
+
+    def metadata(self):
+        return dict(magic="### Block Model ###", version=self.version, model_name=self.model_name,
+                    description=self.description, flags=self.flags, user_lvl=self.user_lvl, max_lvls=self.max_lvls,
+                    key_size=self.key_size, origin=self.origin, root_ext=self.root_ext, user_ext=self.user_ext,
+                    rotated=self.rotation is not None, rotation_matrix=self.matrix, extra=self.extra,
+                    nattr=len(self.attributes) + len(self.calculated_attributes), attributes=self.attributes,
+                    calculated_attributes=self.calculated_attributes, attribute_groups=self.attribute_groups,
+                    record_offset=self.record_offset)
+
+
+def _read_mdl_header(stream):
+    if stream.read(len(_MDL_MAGIC)) != _MDL_MAGIC:
+        raise ValueError("Unrecognised MDL magic")
+    version = _MDL_VERSIONS.get(stream.readline(len(b"Version 4.0\n")))
+    if version is None:
+        raise ValueError("Unrecognised MDL version")
+    suffix = stream.read(1)
+    rotated = suffix == b"R"
+    if (rotated and stream.read(len(b"otated\n\0")) != b"otated\n\0") or (not rotated and suffix != b"\0"):
+        raise ValueError("Invalid MDL version terminator")
+    model_name, description = _mdl_text(stream, label=True), _mdl_text(stream, label=True)
+    if not model_name:
+        raise ValueError("Missing MDL model name")
+
+    flags = _unpack_mdl(stream, _U32)[0] if version == "4.0" else None
+    if version == "4.0" and flags not in (1, 2):
+        raise ValueError("Unrecognised MDL 4.0 geometry flags")
+    if flags == 2:
+        user_lvl, *levels = _unpack_mdl(stream, struct.Struct(">4I"))
+        max_lvls, key_size = tuple(levels), 8
+    else:
+        user_lvl, level = _unpack_mdl(stream, struct.Struct(">2I"))
+        max_lvls, key_size = (level, level, level), 4
+    if max(max_lvls) > 15 or 4 + sum(max_lvls) > 8 * key_size:
+        raise ValueError("MDL axis levels exceed the key width")
+
+    xyz = struct.Struct(">3d")
+    origin, root_ext = _unpack_mdl(stream, xyz), _unpack_mdl(stream, xyz)
+    user_ext = _unpack_mdl(stream, xyz) if version == "4.0" else root_ext
+    if not all(map(math.isfinite, (*origin, *root_ext, *user_ext))) or min(*root_ext, *user_ext) <= 0:
+        raise ValueError("MDL geometry requires a finite origin and finite positive extents")
+    matrix = rotation = None
+    if rotated:
+        matrix = _unpack_mdl(stream, struct.Struct(">16d"))
+        if not all(map(math.isfinite, matrix)):
+            raise ValueError("Nonfinite MDL rotation matrix")
+        rotation = GridTransform(tuple(matrix[i:i + 3] for i in (0, 4, 8)), origin)
+    extra = _unpack_mdl(stream, _U32)[0] if version == "4.0" else None
+    nattr, = _unpack_mdl(stream, _U32)
+
+    attributes, calculated_attributes = [], []
+    names = set(_GEOMETRY_FIELDS)
+    flag_and_decimals = struct.Struct(">Ii")
+    for _ in range(nattr):
+        name = _mdl_text(stream, label=True)
+        canonical = name.casefold()
+        if not name or canonical in names:
+            raise ValueError("MDL attributes require unique names distinct from geometry fields")
+        names.add(canonical)
+        aflags, adec = (0, 0) if version == "1.0" else _unpack_mdl(stream, flag_and_decimals)
+        if aflags == 1:
+            calculated_attributes.append(dict(name=name, adec=adec, expression=_mdl_text(stream)))
+            continue
+        if aflags != 0:
+            raise ValueError("Unrecognised MDL attribute flags")
+        atype, = _unpack_mdl(stream, _U32)
+        if atype not in _MDL_TYPES:
+            raise ValueError("Unrecognised MDL attribute type")
+        default = _mdl_text(stream) if atype == 3 else _unpack_mdl(stream, _MDL_TYPES[atype])[0]
+        attr_description = "" if version == "1.0" else _mdl_text(stream)
+        attributes.append(dict(name=name, atype=atype, adec=adec, default=default, description=attr_description))
+
+    groups = ()
+    if version == "4.0":
+        ngroups, = _unpack_mdl(stream, _U32)
+        groups = tuple(tuple(_mdl_text(stream, label=True) for _ in range(_unpack_mdl(stream, _U32)[0]))
+                       for _ in range(ngroups))
+    return _MdlHeader(version, model_name, description, flags, user_lvl, max_lvls, key_size,
+                      origin, root_ext, user_ext, matrix, rotation, extra, tuple(attributes),
+                      tuple(calculated_attributes), groups, stream.tell())
+
+
+def _checked_mdl_header(stream):
+    try:
+        return _read_mdl_header(stream)
+    except (ValueError, OSError) as issue:
+        raise _mdl_problem(f"Invalid MDL binary header ({issue}).") from issue
+
+
+def _mdl_indices(key, depth, header):
+    mx, my, mz = header.max_lvls
+    ix = iy = iz = 0
+    if header.version == "4.0":
+        bit = 4
+        for level in range(1, depth + 1):
+            if level <= mz:
+                iz = (iz << 1) | ((key >> bit) & 1)
+                bit += 1
+            if level <= my:
+                iy = (iy << 1) | ((key >> bit) & 1)
+                bit += 1
+            if level <= mx:
+                ix = (ix << 1) | ((key >> bit) & 1)
+                bit += 1
+    else:
+        for level in range(1, depth + 1):
+            octant = (key >> (4 + 3 * (mx - level))) & 7
+            ix = (ix << 1) | (octant >> 2)
+            iy = (iy << 1) | ((octant >> 1) & 1)
+            iz = (iz << 1) | (octant & 1)
+    return ix, iy, iz
+
+
+def _mdl_attribute_values(stream, types, string_table):
+    for field_format, atype in types:
+        value, = _unpack_mdl(stream, field_format)
+        if atype == 3:
+            if value == -len(string_table) - 1:
+                value = _mdl_text(stream)
+                string_table.append(value)
+            elif 1 <= value <= len(string_table):
+                value = string_table[value - 1]
+            else:
+                raise ValueError("Invalid MDL string table index")
+        yield value
+
+
+def _mdl_records(stream, header):
+    """Read complete records and return the record-end byte offset and audit flag."""
+    key_format = _KEY_STRUCTS[header.key_size]
+    types = tuple((_MDL_TYPES[attr["atype"]], attr["atype"]) for attr in header.attributes)
+    fixed = (struct.Struct(">" + "".join(field_format.format[1:] for field_format, _ in types))
+             if all(atype != 3 for _, atype in types) else None)
+    max_level = max(header.max_lvls)
+    sizes = [tuple(ext / (1 << min(depth, level)) for ext, level in zip(header.root_ext, header.max_lvls))
+             for depth in range(max_level + 1)]
+    string_table = []
+    try:
+        while raw_key := stream.read(header.key_size):
+            # Inspect only the next key position, even for records with inline strings.
+            if raw_key.startswith(_MDL_AUDIT_MARKER):
+                record_end = stream.tell() - len(raw_key)
+                suffix = raw_key[len(_MDL_AUDIT_MARKER):]
+                if header.key_size == 8 and suffix == b"\xff\xff\xff\xff":
+                    suffix = b""
+                suffix += stream.read(1 + len(_MDL_AUDIT_TAG) - len(suffix))
+                if suffix.startswith(_MDL_AUDIT_TAG) or suffix[1:].startswith(_MDL_AUDIT_TAG):
+                    return record_end, True
+                raise ValueError("Invalid MDL audit trailer marker")
+            if len(raw_key) != key_format.size:
+                raise ValueError("Truncated MDL block key")
+            words = key_format.unpack(raw_key)
+            key = words[0] if header.key_size == 4 else words[0] | (words[1] << 32)
+            depth = key & 15
+            if depth > max_level:
+                raise ValueError("MDL block depth exceeds the declared axis levels")
+            extents = sizes[depth]
+            indices = _mdl_indices(key, depth, header)
+            local = tuple(origin + (index + 0.5) * extent for origin, index, extent in
+                          zip(header.origin, indices, extents))
+            world = (local if header.rotation is None else
+                     header.rotation.to_world(tuple(coord - origin for coord, origin in zip(local, header.origin))))
+            if min(extents) <= 0 or not all(map(math.isfinite, (*local, *world))):
+                raise ValueError("Invalid MDL block extents or centroid")
+            values = (_unpack_mdl(stream, fixed) if fixed is not None else
+                      tuple(_mdl_attribute_values(stream, types, string_table)))
+            yield local, world, extents, values
+    except (ValueError, OSError) as issue:
+        raise _mdl_problem(f"Invalid MDL block data at byte {stream.tell()} ({issue}).") from issue
+    return stream.tell(), False
+
+
 def mdl_binary_probe(artifact, *, registered_stream_header=None):
-    """Inspect the public V4 prefix; accept an independently identified V1 stream header."""
+    """Inspect the public header and retain the legacy, unregistered record-layout marker."""
     try:
         if not isinstance(artifact, ImmutableArtifact):
             artifact = ImmutableArtifact.pin(artifact)
         with artifact.open_binary() as stream:
-            raw = stream.read(len(MDL_V4_MAGIC) + 16_384)
-        if not raw.startswith(MDL_V4_MAGIC):
-            raise ValueError("Unrecognised MDL magic or version")
-        name, description, payload = raw[len(MDL_V4_MAGIC):].split(b"\x00", 2)
-        if not name or not payload or any(byte < 32 for byte in name + description):
-            raise ValueError("Invalid MDL model name or description")
-        meta = dict(magic="### Block Model ###", version="4.0", model_name=name.decode("gb18030"), description=description.decode("gb18030"),
-                    sha256=artifact.sha256, record_layout="UNREGISTERED")
+            try:
+                meta = _read_mdl_header(stream).metadata()
+            except ValueError:
+                # V4 prefix-only probing also supports unregistered layouts.
+                stream.seek(0)
+                raw = stream.read(len(MDL_V4_MAGIC) + 16_384)
+                if not raw.startswith(MDL_V4_MAGIC):
+                    raise
+                name, description, payload = raw[len(MDL_V4_MAGIC):].split(b"\x00", 2)
+                if not name or not payload or any(byte < 32 for byte in name + description):
+                    raise ValueError("Invalid MDL model name or description")
+                meta = dict(magic="### Block Model ###", version="4.0", model_name=name.decode("gb18030"),
+                            description=description.decode("gb18030"))
+        meta.update(sha256=artifact.sha256, record_layout="UNREGISTERED")
     except (ValueError, OSError) as issue:
         raise _mdl_problem("The model lacks a complete, registered MDL 4.0 public header.") from issue
     if registered_stream_header is not None:

@@ -10,6 +10,7 @@ from surpac_bridge.tool_profiles import PHASE3_GROUPS
 
 
 PHASE3_ROUTE = "phase3"
+DRILL_GEOMETRY = "drill_pattern.design_geometry@1"
 _TEXT = {"type": "string", "minLength": 1}
 _NUMBER = {"type": "number"}
 _POSITIVE = {"type": "number", "exclusiveMinimum": 0}
@@ -89,6 +90,27 @@ _SECTOR = _object(dict(sector_id=_TEXT, from_azimuth_deg=_NONNEGATIVE, to_azimut
 _ROAD = _object(dict(road_id=_TEXT, centerline=_array(_XYZ, 2)))
 _RING = _array(_XY, 3)
 _POLYGON = {"anyOf": [_RING, _object(dict(exterior=_RING), dict(holes=_array(_RING)))]}
+_SURVEYED_HOLE = _object(dict(hole_id=_TEXT), dict(collar_xyz=_nullable(_XYZ), toe_xyz=_nullable(_XYZ)))
+_DRILL_COMMON = dict(hole_prefix=_TEXT, surveyed_holes=_array(_SURVEYED_HOLE),
+                     collar_tolerance_m=_NONNEGATIVE, toe_tolerance_m=_NONNEGATIVE)
+_DRILL_BENCH = _object(
+    dict(mode=_enum("bench_grid"), polygon_xy=_POLYGON, row_spacing_m=_POSITIVE, hole_spacing_m=_POSITIVE,
+         bench_toe_z=_NUMBER),
+    dict(**_DRILL_COMMON, bench_top_z=_NUMBER, surface_dtm=_object(_MESH), bearing_deg=_NUMBER,
+         pattern=_enum("rectangular", "staggered"), subdrill_m=_NONNEGATIVE,
+         dip_deg=dict(type="number", minimum=-90, maximum=-10), azimuth_deg=_NUMBER),
+)
+_DRILL_BENCH["oneOf"] = [{"required": ["bench_top_z"]}, {"required": ["surface_dtm"]}]
+_DRILL_FAN = _object(
+    dict(mode=_enum("ring_fan"), pivot_xyz=_XYZ, ring_azimuth_deg=_NUMBER, start_angle_deg=_NUMBER,
+         end_angle_deg=_NUMBER),
+    dict(**_DRILL_COMMON, angle_step_deg=_POSITIVE, hole_count=_COUNT,
+         target_radius_m=_POSITIVE, target_lengths_m=_array(_POSITIVE, 1)),
+)
+_DRILL_FAN["allOf"] = [
+    {"oneOf": [{"required": ["angle_step_deg"]}, {"required": ["hole_count"]}]},
+    {"oneOf": [{"required": ["target_radius_m"]}, {"required": ["target_lengths_m"]}]},
+]
 _NODE = _object(dict(node_id=_TEXT, xyz=_XYZ))
 _SEGMENT = _object(dict(segment_id=_TEXT, from_node=_TEXT, to_node=_TEXT, kind=_TEXT,
                         width_m=_POSITIVE, height_m=_POSITIVE), dict(centerline=_array(_XYZ, 2)))
@@ -216,6 +238,10 @@ _OPERATIONS = {
         "Clip NSR source blocks to SSO solids and evaluate density-supported dilution, recovery and pillars.",
         _object(dict(blocks=_array(_STOPE_BLOCK, 1), stopes=_array(_STOPE, 1), nsr_cutoff_per_t=_NUMBER),
                 dict(required_pillar_m=_POSITIVE, tolerance_m=_POSITIVE))),
+    DRILL_GEOMETRY: ("drill_pattern_geometry", "design_drill_pattern_geometry",
+        "Generate metre-XYZ bench grids or ring fans and compare measured endpoints. "
+        "The ring azimuth is the plane normal and fan angles increase upward from its right-hand strike.",
+        {"oneOf": [_DRILL_BENCH, _DRILL_FAN]}),
     "blast.audit_approved@1": ("blast_evidence", "audit_approved_blast_package",
         "Audit signed package metadata, source hole IDs and BMM survey evidence.",
         _object(dict(package=_BLAST_PACKAGE, trusted_public_keys=_mapping(_TEXT)),
@@ -265,6 +291,8 @@ def _run(op_id, parameters, root):
 async def run_phase3(op_id, parameters, root):
     try:
         return await asyncio.to_thread(_run, op_id, parameters, root)
+    except OperationRejected:
+        raise
     except ImportError as issue:
         raise OperationRejected("SURPAC_E410_SCIENTIFIC_RUNTIME", "The local engineering runtime is unavailable.") from issue
     except (ValueError, TypeError, KeyError, ArithmeticError) as issue:

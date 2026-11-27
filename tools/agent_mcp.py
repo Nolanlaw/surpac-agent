@@ -5,6 +5,7 @@ import argparse
 import asyncio
 from contextlib import asynccontextmanager
 from functools import cache
+from importlib import import_module
 from ipaddress import ip_address
 import json
 from pathlib import Path
@@ -407,6 +408,17 @@ class AgentMCP(FastMCP):
         return await self.native_call(name, arguments)
 
 
+def _preload_windows_stdio_scientific_runtime():
+    """Load SciPy Fortran/OpenBLAS extensions before stdio_server locks Windows stdin."""
+    if sys.platform != "win32":
+        return
+    for name in ("scipy.linalg", "scipy.integrate", "scipy.optimize", "scipy.stats"):
+        try:
+            import_module(name)
+        except ImportError:
+            return
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Serve the Surpac Agent MCP catalog.")
     parser.add_argument("--profile", choices=PROFILES, help="Defaults to SURPAC_TOOL_PROFILE or core.")
@@ -418,6 +430,8 @@ def main(argv=None):
         server = AgentMCP(profile=args.profile, host=args.host, port=args.port)
     except ValueError as issue:
         parser.error(str(issue))
+    if args.transport == "stdio":
+        _preload_windows_stdio_scientific_runtime()
     server.run(transport=args.transport)
 
 

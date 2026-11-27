@@ -745,7 +745,8 @@ class SnapshotTests(WorkspaceTest, unittest.TestCase):
 class Child:
     def __init__(self, launch):
         self.launch = launch
-        self.process = subprocess.Popen([sys.executable, '-I', '-c',
+        python_exe = getattr(sys, '_base_executable', sys.executable) or sys.executable
+        self.process = subprocess.Popen([python_exe, '-I', '-c',
             'from pathlib import Path; from time import sleep; Path("ready").touch(); sleep(60)'], cwd=launch.workspace,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
