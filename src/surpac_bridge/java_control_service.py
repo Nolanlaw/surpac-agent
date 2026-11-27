@@ -45,6 +45,11 @@ class JavaControlService(GuiService):
         result = self.semantic_runner({"session_id": session_id, "action": action, **arguments})
         return result["windows"] if operation == "windows" else result
 
+    def probe(self, session_id):
+        binding = self._binding(session_id)
+        return [dict(window, process_generation=window.get("process_generation",
+                    str(binding["identity"]["start_time"]))) for window in self._call(session_id, "windows")]
+
     def capture(self, session_id, window_id):
         """Read one explicit owned window without acquiring or changing a native lease."""
         from .image_artifacts import MAX_FILE_BYTES, read_png

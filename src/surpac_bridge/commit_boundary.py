@@ -50,6 +50,20 @@ def atomic_write_json(path, payload):
             temporary.unlink(missing_ok=True)
 
 
+@contextmanager
+def interprocess_lock(path):
+    """Hold an OS file lock which is released even if the writer exits."""
+    with Path(path).open('a+b') as stream:
+        if os.name == 'nt':
+            import msvcrt
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+        yield
+
+
 def _process_api():
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
     for name, args, result in (
@@ -139,14 +153,7 @@ class WorkspaceGenerationPublisher:
     @contextmanager
     def _publication_lock(self):
         self.generations.mkdir(parents=True, exist_ok=True)
-        with (self.root / '.publish.lock').open('a+b') as stream:
-            if os.name == 'nt':
-                import msvcrt
-                stream.seek(0)
-                msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+        with interprocess_lock(self.root / '.publish.lock'):
             yield
 
     @staticmethod

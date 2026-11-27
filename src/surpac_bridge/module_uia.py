@@ -102,7 +102,7 @@ def execute(root, request, backend=None):
     backend = backend or Win32DialogBackend(binding['identity'], launch)
     selected, windows = select_window(backend.get_desktop_windows(), request.get('window_id'))
     public_windows = [{'window_id': item['hwnd'], 'title': item['title'], 'class': item['class_name'],
-        'pid': item['pid']} for item in windows]
+        'pid': item['pid'], 'process_generation': str(item['process_start_time'])} for item in windows]
     if request['action'] == 'windows':
         return {'windows': public_windows}
     if selected is None:

@@ -455,13 +455,13 @@ class Win32DialogBackend(DialogBackend):
 
 
 def execute(root: Path, request: dict, backend: DialogBackend | None = None) -> dict:
-    """Execute a native dialog observe or act request."""
+    """Execute a native dialog request on the exact owned private desktop."""
     action = request.get("action")
     session_id = request.get("session_id")
     if not session_id or not isinstance(session_id, str):
         raise ValueError("Specify an exact session_id")
-    if action not in ("observe", "act"):
-        raise ValueError("Action must be 'observe' or 'act'")
+    if action not in ("windows", "observe", "act", "capture"):
+        raise ValueError("Use an owned native dialog action")
 
     if backend is None:
         binding, launch = owned_binding(root, session_id)
@@ -470,6 +470,20 @@ def execute(root: Path, request: dict, backend: DialogBackend | None = None) -> 
     windows = backend.get_desktop_windows()
     windows = [w for w in windows if backend.owns_pid(w.get("pid"))]
     dialogs = [w for w in windows if w["class_name"] == WC_DIALOG]
+    if action == "windows":
+        return {"windows": dialogs}
+    if action == "capture":
+        import base64
+        from .window_capture import capture_window_png
+
+        targets = [dialog for dialog in dialogs if dialog["hwnd"] == request.get("dialog_id")]
+        if len(targets) != 1:
+            raise ValueError("Select a current owned dialog HWND")
+        window = targets[0]
+        pixels = capture_window_png(backend, window["hwnd"])
+        if window not in backend.get_desktop_windows():
+            raise ValueError("Owned dialog changed during capture")
+        return dict(window=window, png_base64=base64.b64encode(pixels).decode("ascii"))
     main_disabled, main_hwnd = backend.is_main_window_disabled()
 
     if action == "observe":

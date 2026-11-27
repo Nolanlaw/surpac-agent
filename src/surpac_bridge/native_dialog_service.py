@@ -119,8 +119,8 @@ class NativeDialogService(GuiService):
             raise ValueError(
                 "Native dialog interaction requires an owned private-desktop copy; no user-window or physical-input fallback"
             )
-        if action not in ("observe", "act"):
-            raise ValueError("Action must be 'observe' or 'act'")
+        if action not in ("windows", "observe", "act", "capture"):
+            raise ValueError("Use an owned native dialog action")
         payload = {"session_id": session_id, "action": action, **arguments}
         return self.dialog_runner(payload)
 
@@ -142,6 +142,28 @@ class NativeDialogService(GuiService):
         if process.returncode:
             raise RuntimeError("Native dialog helper failed; no physical-input fallback: " + process.stderr[-2000:])
         return json.loads(process.stdout)
+
+    def probe(self, session_id):
+        return self._call(session_id, "windows")["windows"]
+
+    def capture(self, session_id, window_id):
+        from .image_artifacts import read_png
+        import base64
+        import hashlib
+
+        with self._serial(session_id):
+            window = self._call(session_id, "capture", dialog_id=window_id)
+            pixels = base64.b64decode(window.pop("png_base64"), validate=True)
+            directory = self._directory(session_id) / "snapshots"
+            directory.mkdir(exist_ok=True)
+            if not directory.resolve().is_relative_to(self._directory(session_id).resolve()):
+                raise ValueError("Dialog snapshot directory escapes the session")
+            path = directory / (uuid4().hex + ".png")
+            with path.open("xb") as stream:
+                stream.write(pixels)
+            metadata, _ = read_png(self.root, path.relative_to(self.root).as_posix(),
+                                   hashlib.sha256(pixels).hexdigest())
+            return dict(window=window["window"], image=metadata, physical_input_sent=False)
 
     def begin(self, session_id: str) -> dict:
         with self._serial(session_id):
