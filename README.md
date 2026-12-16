@@ -11,7 +11,7 @@
 [![MCP Core](https://img.shields.io/badge/MCP%20core-20%20tools%20%C2%B7%2021.2%20KB-7c3aed?style=flat-square)](docs/ARCHITECTURE_AND_SECURITY_WHITEPAPER.md)
 [![SQLite](https://img.shields.io/badge/SQLite-3.54.1%20WAL--safe-0891b2?style=flat-square)](tools/prepare_release_runtime.py)
 [![Platform](https://img.shields.io/badge/Surpac-2020%20x64%20Windows-475569?style=flat-square)](docs/SURPAC_2024_MIGRATION_RUNBOOK.md)
-[![License](https://img.shields.io/badge/license-All%20Rights%20Reserved%20(Private)-b45309?style=flat-square)](LICENSE)
+[![Apache License 2.0](https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square)](LICENSE)
 
 [下载离线安装包 (`v0.6.0-sota.1`)](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.6.0-sota.1) · [3 步上手](#快速开始3-步接入) · [实机验收报告](docs/LIVE_VERIFICATION_REPORT.md) · [人类 CP 双盲 PQ 指南](docs/HUMAN_PQ_EXECUTION_GUIDE.md) · [Surpac 2024 迁移清单](docs/SURPAC_2024_MIGRATION_RUNBOOK.md) · [English](README.en.md)
 
@@ -75,7 +75,7 @@ flowchart LR
 - 任一支持本地 stdio MCP 的客户端（Codex、Claude Desktop、Antigravity、DSH 等）
 
 ### 第 1 步：下载并解压离线包
-从私有 [Releases (`v0.6.0-sota.1`)](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.6.0-sota.1) 下载 `SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip` 并完整解压（请勿使用仓库网页的 Code ZIP，源码包不含独立 Python 运行时）。
+从 [Releases (`v0.6.0-sota.1`)](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.6.0-sota.1) 下载 `SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip` 并完整解压（请勿使用仓库网页的 Code ZIP，源码包不含独立 Python 运行时）。旧版安装包的许可请查阅包内的 `LICENSE`。
 
 ### 第 2 步：一键安装到独立目录
 在解压目录打开 PowerShell，指定一个**尚不存在的目标目录**与本机 `surpac2.exe` 路径：
@@ -154,5 +154,5 @@ D:\SurpacAgent\runtime\python.exe -X utf8 D:\SurpacAgent\tools\product_install.p
 
 ## 许可证与第三方声明
 
-- **版权与访问边界**：本仓库当前处于**私有未公开状态**，采用专有许可（**All Rights Reserved — 仅限内部与书面授权评估**），详见 [LICENSE](LICENSE)。
+- 本项目的原创代码和文档采用 [Apache License 2.0](LICENSE)。Copyright (c) 2026 Hongyu Wan.
 - **第三方声明与商标**：内置运行时及第三方依赖许可证、GEOVIA Surpac 独立集成声明详见 [NOTICE.md](NOTICE.md)。

@@ -1,4 +1,24 @@
-# Third-party notices
+# Surpac Agent
+
+Copyright (c) 2026 Hongyu Wan. The original project code and documentation are licensed under the [Apache License 2.0](LICENSE).
+
+GEOVIA Surpac is a commercial product and trademark of Dassault Systèmes. Surpac Agent is an independent integration and is neither affiliated with nor endorsed by Dassault Systèmes.
+
+## Engineering responsibility and disclaimer
+
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+Engineering outputs, geological models, resource estimates, survey adjustments, and
+draft blasting proposals produced with this software are technical aids only and DO
+NOT constitute statutory or professional approval. Final resource declarations,
+geotechnical sign-offs, and field blasting authorizations remain the sole
+responsibility of qualified, licensed professionals (e.g., Competent Persons / QPs
+and licensed blasting engineers) in accordance with applicable regulations and
+reporting codes (such as JORC and GB/T 17766).
+
+## Third-party notices
 
 Surpac Agent integrates with GEOVIA Surpac, which is a separate product of Dassault Systèmes. The source repository and installation bundle do not contain Surpac, its licence, or its official manual.
 

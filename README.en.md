@@ -11,7 +11,7 @@
 [![MCP Core](https://img.shields.io/badge/MCP%20core-20%20tools%20%C2%B7%2021.2%20KB-7c3aed?style=flat-square)](docs/ARCHITECTURE_AND_SECURITY_WHITEPAPER.md)
 [![SQLite](https://img.shields.io/badge/SQLite-3.54.1%20WAL--safe-0891b2?style=flat-square)](tools/prepare_release_runtime.py)
 [![Platform](https://img.shields.io/badge/Surpac-2020%20x64%20Windows-475569?style=flat-square)](docs/SURPAC_2024_MIGRATION_RUNBOOK.md)
-[![License](https://img.shields.io/badge/license-All%20Rights%20Reserved%20(Private)-b45309?style=flat-square)](LICENSE)
+[![Apache License 2.0](https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square)](LICENSE)
 
 [Windows Offline Bundle (`v0.6.0-sota.1`)](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.6.0-sota.1) · [3-Step Quickstart](#quickstart-3-steps) · [Live Verification Report](docs/LIVE_VERIFICATION_REPORT.md) · [Human CP PQ Guide](docs/HUMAN_PQ_EXECUTION_GUIDE.md) · [Surpac 2024 Migration Runbook](docs/SURPAC_2024_MIGRATION_RUNBOOK.md) · [简体中文](README.md)
 
@@ -75,7 +75,7 @@ flowchart LR
 - Any local stdio MCP client (Codex, Claude Desktop, Antigravity, DSH, etc.)
 
 ### Step 1: Download & Extract the Offline Bundle
-Download `SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip` from the private [Releases (`v0.6.0-sota.1`)](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.6.0-sota.1) page and extract it completely (do not use GitHub's source Code ZIP, which omits the private Python runtime).
+Download `SurpacAgent-0.6.0-sota.1-native-Windows-x64.zip` from the [Releases (`v0.6.0-sota.1`)](https://github.com/Nolanlaw/surpac-agent/releases/tag/v0.6.0-sota.1) page and extract it completely (do not use GitHub's source Code ZIP, which omits the bundled Python runtime). For older releases, check the `LICENSE` file included in the archive.
 
 ### Step 2: Install into a Fresh Directory
 Open PowerShell inside the extracted folder, pick a **new target directory**, and point to your local `surpac2.exe`:
@@ -154,5 +154,5 @@ The installer emits ready-to-merge snippets (`codex.config.toml`, `mcp.json`, `d
 
 ## License & Third-Party Notices
 
-- **License**: This repository is currently **private** and governed by a proprietary **All Rights Reserved (Internal and Authorized Evaluation Only)** license. See [LICENSE](LICENSE).
+- Copyright (c) 2026 Hongyu Wan. The project’s original code and documentation are licensed under the [Apache License 2.0](LICENSE).
 - **Third-Party Notices**: Bundled Python runtime/dependency license notices and independent Dassault Systèmes GEOVIA trademark attribution are documented in [NOTICE.md](NOTICE.md).
